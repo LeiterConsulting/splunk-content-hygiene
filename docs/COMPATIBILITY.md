@@ -78,6 +78,21 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.4 Literal lookup read evidence
+
+The exact build 127 archive was checked on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark at a 1280 px viewport. Both runtimes had real saved examples
+with a matching file and definition and examples with matches local to another
+app. Keyboard inspection kept the selected object, retained scan, and filter
+in scope. Eight CSV/JSON pairs matched the retained evidence and left the
+original references unresolved. No lookup rows were read, no customer search
+was run, and no customer content, retained scans, saved decisions, or app
+policies changed. Both theme preferences were restored. No restart or new scan
+was needed. Neither 10.2.5 nor 10.6 was retested. All 1,392 automated tests
+passed on the serial rerun, along with lint, branding, and archive verification.
+AppInspect pre-cert reported no errors, failures, or future failures (three
+advisories and one skip).
+
 ### 1.18.3 Navigation target evidence
 
 The exact build 126 archive was checked on Enterprise 10.2.8 and 10.4.4 in

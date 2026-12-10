@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.4 — 2026-12-10 (build 127)
+
+- Unresolved literal lookup reads in Explorer show the recorded name and
+  app, with separate captured file and definition matches. Inspect entries from
+  the requested app, exports, or other apps without reading lookup rows,
+  executing SPL, or changing the saved binding, scan, or decisions. CSV and
+  JSON preserve both the original unresolved edge and the explanation.
+
 ## 1.18.3 — 2026-12-10 (build 126)
 
 - Unresolved navigation links in Explorer show the requested app and view and

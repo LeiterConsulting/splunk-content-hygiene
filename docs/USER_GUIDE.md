@@ -319,6 +319,16 @@ original route. Even one match does not verify the binding, and a zero count
 does not prove the view is missing. Relationship exports include these details
 alongside the unchanged unresolved record.
 
+For an unresolved literal **lookup read**, **Show captured lookup matches**
+appears when the scan contains matches and separates files from definitions.
+It shows which matches were captured in the
+requested app, which were exported from another app, and which are local to
+another app. Open a listed object to see its saved details without opening
+the table or running the source search. Up to five examples of each type appear;
+counts include omitted matches. A match is not a confirmed binding, and no
+captured match does not prove the lookup is missing. Lookup writes and
+automatic lookup bindings do not use this explanation.
+
 Use **Export investigation → Dependency evidence CSV or JSON** to export this
 same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
 Relationship and impact JSON also include it. The filtered relationship export

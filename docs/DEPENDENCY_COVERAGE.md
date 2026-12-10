@@ -80,6 +80,11 @@ For a recorded unresolved navigation-menu view, Explorer can compare the exact
 canonical view name with captured shared entries in the requested app and
 exported entries elsewhere. These bounded examples are not bindings: they do
 not add graph edges, establish runtime dispatch, or change removal impact.
+For recorded unresolved literal SPL lookup reads, Explorer shows exact-name
+captured definitions and, for CSV-style names, captured files separately. An
+app-local entry in a different app explains a name match, not a binding.
+The explanation reads only saved catalog metadata; it does not execute SPL,
+read lookup rows, or change resolution, confidence, or removal impact.
 Unparsed query/fragment parameters can redirect or add consumers outside the
 literal route's app; their uncertainty is not confined to that route namespace.
 

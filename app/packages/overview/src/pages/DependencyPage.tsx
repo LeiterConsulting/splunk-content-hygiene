@@ -31,6 +31,7 @@ import {
 import { DependencyGraph } from '../components/DependencyGraph';
 import { DependencyEvidence, UnresolvedReferenceLink } from '../components/DependencyEvidence';
 import { NavigationTargetDetails } from '../components/NavigationTargetDetails';
+import { LookupReadDetails } from '../components/LookupReadDetails';
 import { ObjectFinder } from '../components/ObjectFinder';
 import { ResultPagination } from '../components/ResultPagination';
 import { PageHeader } from '../components/PageHeader';
@@ -49,8 +50,9 @@ import { useEvidenceClock } from '../components/useEvidenceClock';
 import { StatusBadge } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { buildDependencyIndex } from '../services/dependencyGraph';
-import { dependencyEvidenceCsv, objectDependencyEvidence, ObjectDependencyEvidence, readRelationshipKindFilter, relationshipKind, RelationshipKind, relationshipKindLabels, relationshipKinds, savedNavigationTarget, unresolvedReferenceNote } from '../services/objectDependencyEvidence';
+import { dependencyEvidenceCsv, objectDependencyEvidence, ObjectDependencyEvidence, readRelationshipKindFilter, relationshipKind, RelationshipKind, relationshipKindLabels, relationshipKinds, savedLookupRead, savedNavigationTarget, unresolvedReferenceNote } from '../services/objectDependencyEvidence';
 import type { NavigationTargetEvidence } from '../services/navigationTargetEvidence';
+import type { LookupReadEvidence } from '../services/lookupReadEvidence';
 import { isSavedVariableIndexReference } from '../services/indexSelectors';
 import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
@@ -181,8 +183,7 @@ function exportRelationships(
     protection: ReadonlyMap<string, PolicyProtection>,
     contexts: ReadonlyMap<string, PathContextEvidence>,
     kinds: ReadonlyMap<string, RelationshipKind>,
-    unresolvedNotes: ReadonlyMap<string, string>,
-    navigationTargets: ReadonlyMap<string, NavigationTargetEvidence>,
+    unresolvedDetails: ReadonlyMap<string, UnresolvedDetails>,
 ): void {
     downloadCsv(
         `content-hygiene-dependencies-${selected.name}.csv`,
@@ -213,6 +214,7 @@ function exportRelationships(
             'Relationship evidence kind',
             'Unresolved reference reason',
             'Requested navigation view evidence',
+            'Requested lookup read evidence',
         ],
         rows.map((row) => [
             selected.objectId,
@@ -241,10 +243,17 @@ function exportRelationships(
             JSON.stringify(protection.get(selected.objectId) ?? null), JSON.stringify(protection.get(row.objectId) ?? null),
             JSON.stringify(contexts.get(row.edge.edgeId) ?? null),
             kinds.get(row.edge.edgeId) ?? '',
-            unresolvedNotes.get(row.edge.edgeId) ?? '',
-            navigationTargets.has(row.edge.edgeId) ? JSON.stringify(navigationTargets.get(row.edge.edgeId)) : '',
+            unresolvedDetails.get(row.edge.edgeId)?.note ?? '',
+            JSON.stringify(unresolvedDetails.get(row.edge.edgeId)?.navigationTarget) ?? '',
+            JSON.stringify(unresolvedDetails.get(row.edge.edgeId)?.lookupRead) ?? '',
         ]),
     );
+}
+
+interface UnresolvedDetails {
+    note: string;
+    navigationTarget?: NavigationTargetEvidence;
+    lookupRead?: LookupReadEvidence;
 }
 
 function exportRemovalImpact(selected: ContentObject, analysis: RemovalImpactAnalysis): void {
@@ -465,18 +474,17 @@ export function DependencyPage({
     }, [selected, index, direction, allows]);
     const graphEdges = useMemo(() => Array.from(new Map(relatedRows.map(({ edge }) => [edge.edgeId, edge])).values()), [relatedRows]);
     const relationshipKindsById = useMemo(() => new Map(relatedRows.map(row => [row.edge.edgeId, relationshipKind(row.edge, index)])), [relatedRows, index]);
-    const navigationTargets = useMemo(() => {
-        const values = new Map<string, NavigationTargetEvidence>();
+    const unresolvedDetails = useMemo(() => {
+        const values = new Map<string, UnresolvedDetails>();
         relatedRows.forEach(({ edge }) => {
             if (relationshipKindsById.get(edge.edgeId) !== 'unresolved' || values.has(edge.edgeId)) { return; }
-            const evidence = savedNavigationTarget(edge, index);
-            if (evidence) { values.set(edge.edgeId, evidence); }
+            const navigationTarget = savedNavigationTarget(edge, index);
+            const lookupRead = savedLookupRead(edge, index);
+            values.set(edge.edgeId, { note: navigationTarget?.summary ?? lookupRead?.summary ?? unresolvedReferenceNote(edge, index),
+                ...(navigationTarget ? { navigationTarget } : {}), ...(lookupRead ? { lookupRead } : {}) });
         });
         return values;
     }, [relatedRows, index, relationshipKindsById]);
-    const unresolvedNotes = useMemo(() => new Map(relatedRows.flatMap(({ edge }) => relationshipKindsById.get(edge.edgeId) === 'unresolved'
-        ? [[edge.edgeId, unresolvedReferenceNote(edge, index, navigationTargets.get(edge.edgeId) ?? null)] as const] : [])),
-    [relatedRows, index, relationshipKindsById, navigationTargets]);
     let emptyRelationshipTitle = 'No relationships match these filters';
     if (relatedGroup === 'all' && kindFilter === 'all' && direction === 'inbound' && !incomingCount) { emptyRelationshipTitle = 'No incoming links found in this scan'; }
     else if (relatedGroup === 'all' && kindFilter === 'all' && direction === 'outbound' && !outgoingCount) { emptyRelationshipTitle = 'No outgoing links found in this scan'; }
@@ -706,7 +714,7 @@ export function DependencyPage({
                     selected ? (
                         <ExportMenu label="Export investigation" items={[
                             { label: 'Filtered relationships CSV', disabled: !relatedRows.length,
-                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts, relationshipKindsById, unresolvedNotes, navigationTargets) },
+                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts, relationshipKindsById, unresolvedDetails) },
                             { label: 'Filtered relationships JSON', disabled: !relatedRows.length,
                                 onClick: () =>
                                     downloadJson('content-hygiene-dependencies.json', {
@@ -715,17 +723,21 @@ export function DependencyPage({
                                         centerObject: selected,
                                         dependencyEvidence: centerEvidence,
                                         centerAppPolicyProtection: policies.protection.get(selected.objectId) ?? null,
-                                        relationships: relatedRows.map((row) => ({
-                                            ...row,
-                                            evidenceKind: relationshipKindsById.get(row.edge.edgeId),
-                                            unresolvedReason: unresolvedNotes.get(row.edge.edgeId) ?? null,
-                                            ...(navigationTargets.has(row.edge.edgeId) ? { navigationTarget: navigationTargets.get(row.edge.edgeId) } : {}),
-                                            pathContext: relationshipContexts.get(row.edge.edgeId),
-                                            appPolicyProtection: policies.protection.get(row.objectId) ?? null,
-                                            usageValidity: row.contentObject
-                                                ? usageValidity(row.contentObject)
-                                                : 'not_applicable',
-                                        })),
+                                        relationships: relatedRows.map((row) => {
+                                            const recorded = unresolvedDetails.get(row.edge.edgeId);
+                                            return {
+                                                ...row,
+                                                evidenceKind: relationshipKindsById.get(row.edge.edgeId),
+                                                unresolvedReason: recorded?.note ?? null,
+                                                ...(recorded?.navigationTarget ? { navigationTarget: recorded.navigationTarget } : {}),
+                                                ...(recorded?.lookupRead ? { lookupRead: recorded.lookupRead } : {}),
+                                                pathContext: relationshipContexts.get(row.edge.edgeId),
+                                                appPolicyProtection: policies.protection.get(row.objectId) ?? null,
+                                                usageValidity: row.contentObject
+                                                    ? usageValidity(row.contentObject)
+                                                    : 'not_applicable',
+                                            };
+                                        }),
                                     })
                                 },
                             { label: 'Dependency evidence CSV', disabled: !exportEvidence, onClick: () => {
@@ -969,7 +981,8 @@ export function DependencyPage({
                                                     </thead>
                                                     <tbody>
                                                         {pageRows.map((row) => {
-                                                            const navigationTarget = navigationTargets.get(row.edge.edgeId);
+                                                            const recorded = unresolvedDetails.get(row.edge.edgeId);
+                                                            const { navigationTarget, lookupRead } = recorded ?? {};
                                                             return (
                                                             <tr key={`${row.direction}:${row.edge.edgeId}`}>
                                                                 <td>
@@ -984,7 +997,7 @@ export function DependencyPage({
                                                                     </RowButton>
                                                                     <div>
                                                                         {row.objectType} ·{' '}
-                                                                        {row.contentObject?.app ?? navigationTarget?.requestedApp ??
+                                                                        {row.contentObject?.app ?? navigationTarget?.requestedApp ?? lookupRead?.requestedApp ??
                                                                             'Unresolved target'}
                                                                     </div>
                                                                 </td>
@@ -1007,12 +1020,13 @@ export function DependencyPage({
                                                                 </td>
                                                                 <td style={{ overflowWrap: 'anywhere' }}>
                                                                     {isSavedVariableIndexReference(row.edge)
-                                                                        ? unresolvedNotes.get(row.edge.edgeId) : row.edge.evidence}
+                                                                        ? recorded?.note : row.edge.evidence}
                                                                     {navigationTarget ? <NavigationTargetDetails evidence={navigationTarget} onInspect={(id) => inspect(id)} /> : null}
-                                                                    {!navigationTarget && unresolvedNotes.has(row.edge.edgeId) && !isSavedVariableIndexReference(row.edge)
-                                                                        ? <SmallText>{unresolvedNotes.get(row.edge.edgeId)}</SmallText> : null}
+                                                                    {lookupRead ? <LookupReadDetails evidence={lookupRead} onInspect={(id) => inspect(id)} /> : null}
+                                                                    {recorded && !navigationTarget && !lookupRead && !isSavedVariableIndexReference(row.edge)
+                                                                        ? <SmallText>{recorded.note}</SmallText> : null}
                                                                     {row.edge.sourceLocation ? <SmallText>Source: {row.edge.sourceLocation}</SmallText> : null}
-                                                                    {!row.edge.sourceLocation && unresolvedNotes.has(row.edge.edgeId) ? <SmallText>Source location was not recorded.</SmallText> : null}
+                                                                    {!row.edge.sourceLocation && recorded ? <SmallText>Source location was not recorded.</SmallText> : null}
                                                                     {relationshipContexts.get(row.edge.edgeId) ? <SmallText>{PATH_CONTEXT_LABELS[relationshipContexts.get(row.edge.edgeId)!.status]}</SmallText> : null}
                                                                 </td>
                                                                 <td>

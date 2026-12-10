@@ -5,6 +5,7 @@ import { variables } from '@splunk/themes';
 import { Card, CardBody, CardHeader, CardTitle, EvidenceList, RowButton, SmallText } from '../AppStyles';
 import { catalogCoverageLabels, evidenceCoverageLabels, evidenceDirectionLabels, ObjectDependencyEvidence, relationshipKindLabels, relationshipKinds } from '../services/objectDependencyEvidence';
 import { isSavedVariableIndexReference, savedVariableIndexNote } from '../services/indexSelectors';
+import { LookupReadDetails } from './LookupReadDetails';
 import { NavigationTargetDetails } from './NavigationTargetDetails';
 
 const DirectionGrid = styled.div`
@@ -92,8 +93,9 @@ export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }
                         {row.unresolvedExamples.map(reference => <li key={reference.id}>
                             <strong>{reference.sourceName} → {reference.targetName}</strong>{reference.sourceLocation ? ` · ${reference.sourceLocation}` : ''}
                             {reference.reason === 'conflicting_records' ? <SmallText>Conflicting records for this reference.</SmallText> : null}
-                            {reference.reason === 'ambiguous_scope' && !reference.navigationTarget ? <SmallText>Ambiguous target or namespace visibility.</SmallText> : null}
+                            {reference.reason === 'ambiguous_scope' && !reference.navigationTarget && !reference.lookupRead ? <SmallText>Ambiguous target or namespace visibility.</SmallText> : null}
                             {reference.navigationTarget ? <NavigationTargetDetails evidence={reference.navigationTarget} onInspect={onInspectSource} /> : null}
+                            {reference.lookupRead ? <LookupReadDetails evidence={reference.lookupRead} onInspect={onInspectSource} /> : null}
                             <div>{reference.reason !== 'conflicting_records' && isSavedVariableIndexReference(reference)
                                 ? savedVariableIndexNote : reference.evidence}</div>
                         </li>)}

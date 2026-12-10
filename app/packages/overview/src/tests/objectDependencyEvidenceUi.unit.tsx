@@ -14,6 +14,58 @@ jest.mock('../utils/downloadJson', () => ({ downloadJson: jest.fn() }));
 
 beforeEach(() => { jest.clearAllMocks(); window.history.replaceState(null, '', '/DependencyExplorer'); });
 
+test.each(['light', 'dark'] as const)('shows separate saved lookup file and definition matches without binding them in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('Report', 'report');
+    const file = { ...object('lookup-file', 'Lookup File'), canonicalName: 'directory.csv', name: 'Directory CSV' };
+    const definition = { ...object('lookup-definition', 'Lookup Definition'), canonicalName: 'directory.csv', name: 'Directory Definition',
+        app: 'shared', sharing: 'global' };
+    const link = { ...edge(item.objectId, 'missing::lookup_file::example::directory.csv', 'reads'), resolved: false,
+        evidence: 'SPL reads lookup file directory.csv; namespace visibility or multiple candidates prevent deterministic resolution',
+        sourceLocation: 'search:14' };
+    data.objects.push(file, definition); data.edges.push(link);
+    const original = JSON.stringify([data, saved]);
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    window.history.replaceState(null, '', `/DependencyExplorer?object=report&kind=unresolved&evidenceScan=1&scan=${data.scan.scanId}`);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText(/captured both a lookup file and a lookup definition/)).toBeVisible();
+    expect(table.getByRole('button', { name: 'Drill in' })).toBeDisabled();
+    const exportFormat = async (label: string) => {
+        await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+        await user.click(screen.getByRole('menuitem', { name: label }));
+    };
+    await exportFormat('Filtered relationships JSON');
+    const exported = jest.mocked(downloadJson).mock.calls[0][1] as {
+        relationships: Array<{ lookupRead: unknown; edge: unknown; evidenceKind: string }>;
+        dependencyEvidence: { directions: Array<{ unresolvedExamples: Array<{lookupRead?: unknown}> }> };
+    };
+    expect(exported.relationships[0]).toMatchObject({ edge: link, evidenceKind: 'unresolved',
+        lookupRead: { status: 'multiple_in_scope', files: { matches: [{ id: file.objectId }] },
+            definitions: { matches: [{ id: definition.objectId }] } } });
+    expect(exported.dependencyEvidence.directions[1].unresolvedExamples[0].lookupRead).toEqual(exported.relationships[0].lookupRead);
+    await exportFormat('Filtered relationships CSV');
+    const [, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(JSON.parse(String(rows[0][columns.indexOf('Requested lookup read evidence')]))).toEqual(exported.relationships[0].lookupRead);
+    table.getByRole('button', { name: 'Show captured lookup matches' }).focus();
+    await user.keyboard('{Enter}');
+    const files = within(table.getByRole('region', { name: 'Lookup files' }));
+    const definitions = within(table.getByRole('region', { name: 'Lookup definitions' }));
+    expect(files.getByRole('button', { name: 'Inspect captured lookup file Directory CSV in example' })).toBeVisible();
+    definitions.getByRole('button', { name: 'Inspect captured lookup definition Directory Definition in shared' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('complementary', { name: 'Details for Directory Definition' }).querySelector('h2')).toHaveFocus();
+    expect(window.location.pathname).toBe('/DependencyExplorer');
+    expect(new URLSearchParams(window.location.search).get('object')).toBe(item.objectId);
+    expect(new URLSearchParams(window.location.search).get('scan')).toBe(data.scan.scanId);
+    expect(new URLSearchParams(window.location.search).get('kind')).toBe('unresolved');
+    expect(new URLSearchParams(window.location.search).get('inspect')).toBe(definition.objectId);
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+    expect(JSON.stringify([data, saved])).toBe(original);
+}, 20000);
+
 test.each(['light', 'dark'] as const)('explains a filtered zero without hiding unfiltered evidence and exports it in %s', async scheme => {
     const user = userEvent.setup();
     const { item, data, saved } = briefFixture('Macro', 'subject');

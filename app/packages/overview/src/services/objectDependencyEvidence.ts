@@ -3,6 +3,7 @@ import { isPotentialRelation } from '../utils/dependencySemantics';
 import { SHARED_STATIC_POLICY } from './dependencyCoverage';
 import { DependencyIndex } from './dependencyGraph';
 import { isSavedVariableIndexReference, savedVariableIndexNote, unknownIndexSelection } from './indexSelectors';
+import { lookupReadEvidence, LookupReadEvidence } from './lookupReadEvidence';
 import { navigationTargetEvidence, NavigationTargetEvidence } from './navigationTargetEvidence';
 import { evidenceWindowFresh } from './usage';
 
@@ -56,11 +57,17 @@ export function savedNavigationTarget(edge: DependencyEdge, index: DependencyInd
     return navigationTargetEvidence(edge, index.objects.get(edge.sourceId)?.objectType, index.navigationViews, index.ambiguousEdgeIds.has(edge.edgeId));
 }
 
+export function savedLookupRead(edge: DependencyEdge, index: DependencyIndex): LookupReadEvidence | null {
+    if (!index.objects.has(edge.sourceId)) { return null; }
+    return lookupReadEvidence(edge, index.lookupReads, index.ambiguousEdgeIds.has(edge.edgeId));
+}
+
 /** A missing receipt is not evidence of target absence. */
-export function unresolvedReferenceNote(edge: DependencyEdge, index: DependencyIndex, navigation = savedNavigationTarget(edge, index)): string {
+export function unresolvedReferenceNote(edge: DependencyEdge, index: DependencyIndex): string {
     if (index.ambiguousEdgeIds.has(edge.edgeId)) { return 'Conflicting records for this reference.'; }
     if (isSavedVariableIndexReference(edge)) { return savedVariableIndexNote; }
-    if (navigation) { return navigation.summary; }
+    const interpreted = savedNavigationTarget(edge, index) ?? savedLookupRead(edge, index);
+    if (interpreted) { return interpreted.summary; }
     if (edge.evidence.endsWith('; namespace visibility or multiple candidates prevent deterministic resolution')) {
         return 'The saved scan could not distinguish namespace visibility from multiple possible matches.';
     }
@@ -112,7 +119,7 @@ export interface DirectionEvidence {
     catalogs: CoverageCatalog[];
     sourceCount: number | null;
     sourceExamples: Array<{ id: string; name: string; app: string }>;
-    unresolvedExamples: Array<{ id: string; sourceName: string; targetId: string; targetName: string; sourceLocation: string | null; evidence: string; reason: 'conflicting_records' | 'ambiguous_scope' | 'not_verified'; navigationTarget?: NavigationTargetEvidence }>;
+    unresolvedExamples: Array<{ id: string; sourceName: string; targetId: string; targetName: string; sourceLocation: string | null; evidence: string; reason: 'conflicting_records' | 'ambiguous_scope' | 'not_verified'; navigationTarget?: NavigationTargetEvidence; lookupRead?: LookupReadEvidence }>;
 }
 
 export type EvidenceCheck = 'references' | 'catalog' | 'source' | 'snapshot' | 'scope_limit' | 'checked_scope';
@@ -134,10 +141,11 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
         if (index.ambiguousEdgeIds.has(edge.edgeId)) { reason = 'conflicting_records'; }
         else if (edge.evidence.includes('namespace visibility or multiple candidates prevent deterministic resolution')) { reason = 'ambiguous_scope'; }
         const navigationTarget = savedNavigationTarget(edge, index);
+        const lookupRead = savedLookupRead(edge, index);
         unresolvedExamples.push({ id: edge.edgeId, sourceName: index.objects.get(edge.sourceId)?.name ?? edge.sourceId,
             targetId: edge.targetId, targetName: index.objects.get(edge.targetId)?.name ?? edge.targetId,
             sourceLocation: edge.sourceLocation ? boundedDetail(edge.sourceLocation) : null, evidence: boundedDetail(edge.evidence), reason,
-            ...(navigationTarget ? { navigationTarget } : {}) });
+            ...(navigationTarget ? { navigationTarget } : {}), ...(lookupRead ? { lookupRead } : {}) });
     });
     const reasons = (dimension?.reasons ?? []).slice(0, MAX_REASONS);
     const catalogs = [...catalogIds(reasons)].map(id => coverageCatalog(id, scan, warnings));

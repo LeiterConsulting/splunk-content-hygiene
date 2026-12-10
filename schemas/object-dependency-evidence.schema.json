@@ -102,7 +102,40 @@
         "targetId": { "type": "string" }, "targetName": { "type": "string" },
         "sourceLocation": { "$ref": "#/$defs/nullableDetail" }, "evidence": { "type": "string", "maxLength": 640 },
         "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] },
-        "navigationTarget": { "$ref": "#/$defs/navigationTarget" }
+        "navigationTarget": { "$ref": "#/$defs/navigationTarget" },
+        "lookupRead": { "$ref": "#/$defs/lookupRead" }
+      }
+    },
+    "lookupRead": {
+      "type": "object", "additionalProperties": false,
+      "required": ["requestedName", "requestedApp", "status", "files", "definitions", "summary"],
+      "properties": {
+        "requestedName": { "type": "string", "maxLength": 1024 },
+        "requestedApp": { "type": "string", "maxLength": 256 },
+        "status": { "enum": ["multiple_in_scope", "one_in_scope_unverified", "other_app_only", "none_captured"] },
+        "files": { "$ref": "#/$defs/lookupReadGroup" },
+        "definitions": { "$ref": "#/$defs/lookupReadGroup" },
+        "summary": { "type": "string" }
+      }
+    },
+    "lookupReadGroup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["applicable", "requestedAppCount", "exportedElsewhereCount", "otherAppLocalCount", "matches", "omittedCount"],
+      "properties": {
+        "applicable": { "type": "boolean" },
+        "requestedAppCount": { "$ref": "#/$defs/count" },
+        "exportedElsewhereCount": { "$ref": "#/$defs/count" },
+        "otherAppLocalCount": { "$ref": "#/$defs/count" },
+        "omittedCount": { "$ref": "#/$defs/count" },
+        "matches": { "type": "array", "maxItems": 5, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "name", "app", "sharing", "location"],
+          "properties": {
+            "id": { "type": "string" }, "name": { "type": "string" }, "app": { "type": "string" },
+            "sharing": { "enum": ["app", "global"] },
+            "location": { "enum": ["requested_app", "exported_elsewhere", "other_app_local"] }
+          }
+        } }
       }
     },
     "navigationTarget": {
