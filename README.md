@@ -22,6 +22,8 @@ The app keeps customer content read-only:
 In **Overview**, use **Find an object** to search the saved inventory, including
 protected objects and items not flagged for cleanup. Select an app by name to
 browse all of its scanned objects, review its candidates, or compare saved scans.
+In App inventory, open **Unresolved references** to see which reasons affect
+the most objects in a saved scan and drill into their evidence.
 
 In **Dependency Explorer**, check the selected object and the main removal
 blocker before opening the detailed evidence. App membership is not usage.

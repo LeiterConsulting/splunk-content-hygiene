@@ -78,6 +78,24 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.19.0 App inventory unresolved-reference queue
+
+Build 130 was checked on Enterprise 10.2.8 and 10.4.4 in Light and Dark with
+one app and one retained scan per runtime. Both runtimes showed the ranked
+reasons and opened Explorer on the same scan, source object, and reason.
+On 10.2.8, one Back restored the queue, and the group affecting more objects
+ranked higher even though another group had more references. Native CSV and
+JSON downloads on both runtimes matched the saved evidence and included all
+groups and objects, not just the visible page. The 10.4.4 scan's limited
+evidence was labeled in the queue.
+
+Review decisions, retained scans, app policies, and settings were unchanged;
+original appearance preferences were restored. There were no customer-content
+writes, new scans, or restarts. Neither 10.2.5 nor 10.6 was retested. Fifteen
+focused tests passed, along with lint, build, and archive verification.
+AppInspect pre-cert reported no errors, failures, or future failures (three
+advisories and one skip).
+
 ### 1.18.6 Unresolved reason drill-down
 
 The exact build 129 archive was checked on Enterprise 10.2.8 and 10.4.4 in

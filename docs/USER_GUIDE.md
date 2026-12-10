@@ -137,6 +137,19 @@ These are investigation aids, not deletion instructions.
 
 ## Environment Overview
 
+### Unresolved reference queue
+
+In **App inventory**, **Unresolved references** opens a queue for this app.
+Choose a retained full scan and select **Load queue**. Reasons are ranked by
+the number of distinct source objects in this app, then by reference count.
+An object can appear under multiple reasons; the overall affected-object
+count counts it once. References to targets outside the app still belong to
+their source objects. Select a reason and then a source object to open the
+exact outgoing reason filter in Explorer; Back returns to the queue.
+CSV and JSON include all reasons and sources, not just the visible page.
+Limited or unavailable evidence is not a clean result. No other scan is
+substituted, and loading the queue does not run a scan or save a decision.
+
 ### Review changes
 
 Open **Review changes** to load saved scans. Choose an app, an earlier scan,

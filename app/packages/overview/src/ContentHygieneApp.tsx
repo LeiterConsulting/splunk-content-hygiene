@@ -9,7 +9,7 @@ import { AppPolicyProvider } from './components/AppPolicyContext';
 import { getHygieneAccess } from './services/access';
 import { splunkInventoryClient } from './services/inventory';
 import { splunkReviewClient } from './services/reviews';
-import { ComparisonExplorerParams, navigateToView, readQueryParams, viewPath } from './utils/navigation';
+import { OverviewExplorerParams, navigateToView, readQueryParams, viewPath } from './utils/navigation';
 import {
     AppPage,
     InventoryClient,
@@ -67,7 +67,7 @@ export function ContentHygieneApp({
 
 const COMPARISON_ROUTE = 'contentHygieneComparisonExplorer';
 
-/** A comparison jump is the only view transition owned by this workspace.
+/** Overview investigation jumps are the only view transitions owned here.
  * Keep the original native dashboard document so Splunk Web cannot insert a
  * second document entry. All other views and new-tab links stay native. */
 function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProps, 'page'> & { initialPage: AppPage }): React.ReactElement {
@@ -78,7 +78,7 @@ function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProp
     const rememberExplorer = useCallback(() => {
         if (active.current) { explorerEntry.current = { url: window.location.href, state: window.history.state }; }
     }, []);
-    const open = useCallback((params: ComparisonExplorerParams) => navigate(() => {
+    const open = useCallback((params: OverviewExplorerParams) => navigate(() => {
         const href = viewPath('dependencies', params);
         const state = { [COMPARISON_ROUTE]: true };
         try { window.history.pushState(state, '', href); }
@@ -121,7 +121,7 @@ function ContentHygieneWorkspace({
     reviewClient = splunkReviewClient,
     openComparisonExplorer,
     onExplorerLocationChange,
-}: ContentHygieneAppProps & { openComparisonExplorer?: (params: ComparisonExplorerParams) => void; onExplorerLocationChange?: () => void }): React.ReactElement {
+}: ContentHygieneAppProps & { openComparisonExplorer?: (params: OverviewExplorerParams) => void; onExplorerLocationChange?: () => void }): React.ReactElement {
     const [snapshot, setSnapshot] = useState<InventorySnapshot | null>(null);
     const snapshotObjects = useMemo(() => new Map(snapshot?.objects.map((object) => [object.objectId, object]) ?? []), [snapshot]);
     const [access, setAccess] = useState({

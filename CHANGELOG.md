@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 — 2026-12-10 (build 130)
+
+- App inventory can open a read-only unresolved-reference queue for one
+  retained full scan. Reasons are ranked by the number of source objects
+  affected, with exact saved-scan drill-down and complete CSV/JSON exports.
+
 ## 1.18.6 — 2026-12-10 (build 129)
 
 - Dependency evidence groups unresolved references by reason and direction.

@@ -40,7 +40,7 @@ import { SummaryMetric } from '../components/SummaryMetric';
 import { AppComposition, ContentObject, InventoryClient, InventorySnapshot, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
-import { ComparisonExplorerParams, navigateToView, readQueryParam, viewPath } from '../utils/navigation';
+import { OverviewExplorerParams, navigateToView, readQueryParam, viewPath } from '../utils/navigation';
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
@@ -54,6 +54,8 @@ const candidateFindingTypes = new Set([
 const appPageSizeOptions = [5, 10, 25];
 const SnapshotChangesPanel = lazy(() => import('../components/SnapshotChangesPanel')
     .then((module) => ({ default: module.SnapshotChangesPanel })));
+const UnresolvedQueuePanel = lazy(() => import('../components/UnresolvedQueuePanel')
+    .then((module) => ({ default: module.UnresolvedQueuePanel })));
 const EMPTY_OBJECTS: ContentObject[] = [];
 const EMPTY_FINDINGS: InventorySnapshot['findings'] = [];
 
@@ -72,12 +74,13 @@ interface OverviewPageProps {
     isLoading: boolean;
     reviews: ReviewRecord[];
     inventoryClient?: InventoryClient;
-    openComparisonExplorer?: (params: ComparisonExplorerParams) => void;
+    openComparisonExplorer?: (params: OverviewExplorerParams) => void;
 }
 
 interface OverviewHistory {
     appQuery: string; appSortKey: AppSortKey; appSortDirection: SortDirection; appPageSize: number;
     appPage: number; selectedAppName: string | null; showChanges: boolean; objectQuery: string; inventoryPage: number;
+    showQueue: boolean;
 }
 
 function percentage(count: number, total: number): number {
@@ -188,11 +191,12 @@ export function OverviewPage({
     const [appPage, setAppPage] = useState(restored.appPage ?? 0);
     const [selectedAppName, setSelectedAppName] = useState<string | null>(restored.selectedAppName ?? null);
     const [showChanges, setShowChanges] = useState(restored.showChanges ?? false);
+    const [showQueue, setShowQueue] = useState(restored.showQueue ?? false);
     const [objectQuery, setObjectQuery] = useState(restored.objectQuery ?? '');
     const [inventoryPage, setInventoryPage] = useState(restored.inventoryPage ?? 0);
     const [appScope] = useState(() => readQueryParam('app'));
     useInvestigationHistory('overview', { appQuery, appSortKey, appSortDirection, appPageSize, appPage,
-        selectedAppName, showChanges, objectQuery, inventoryPage });
+        selectedAppName, showChanges, objectQuery, inventoryPage, showQueue });
     const changesButton = useRef<HTMLSpanElement | null>(null);
     const objects = snapshot?.objects ?? EMPTY_OBJECTS;
     const currentIds = useMemo(() => new Set(objects.map((object) => object.objectId)), [objects]);
@@ -267,12 +271,20 @@ export function OverviewPage({
                     <StyledButton to={viewPath('overview')}>All apps</StyledButton>
                     <StyledButton to={viewPath('candidates', { app: appScope })}>Review app candidates</StyledButton>
                     {comparisonAction}
+                    {inventoryClient?.listChangeSnapshots && inventoryClient.getSavedDependencySnapshot ?
+                        <StyledButton aria-expanded={showQueue} onClick={() => setShowQueue(value => !value)}>
+                            Unresolved references
+                        </StyledButton> : null}
                 </ButtonRow>} />
             <FilterBar aria-label="Search this app’s inventory" onSubmit={(event) => event.preventDefault()}>
                 <ObjectFinder label="Find an object in this app" objects={scopedObjects} query={objectQuery} disabled={isLoading || !snapshot}
                     onQuery={(query) => { setObjectQuery(query); setInventoryPage(0); }} onPick={openObject} />
             </FilterBar>
             {comparison}
+            {showQueue && inventoryClient ? <Suspense fallback={<SmallText role="status">Opening unresolved queue…</SmallText>}>
+                <UnresolvedQueuePanel key={appScope} app={appScope} client={inventoryClient}
+                    currentScanId={snapshot?.scan.scanId ?? ''} openExplorer={openComparisonExplorer} />
+            </Suspense> : null}
             <Card>
                 <CardHeader><CardTitle>{inventoryRows.length} {inventoryRows.length === 1 ? 'object' : 'objects'} {objectQuery.trim() ? 'matching' : 'found'}</CardTitle>
                     {inventoryRows.length > inventoryPageSize ? <ResultPagination page={currentInventoryPage} total={inventoryRows.length}
