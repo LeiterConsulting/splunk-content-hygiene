@@ -76,6 +76,10 @@ named menu views use their exact app and case: a same-name exported view in
 another app is not substituted. A workflow's declaration app is not silently
 assumed to be its runtime invoking app. Globally meaningful index/sourcetype
 references are distinct from app-scoped knowledge-object names.
+For a recorded unresolved navigation-menu view, Explorer can compare the exact
+canonical view name with captured shared entries in the requested app and
+exported entries elsewhere. These bounded examples are not bindings: they do
+not add graph edges, establish runtime dispatch, or change removal impact.
 Unparsed query/fragment parameters can redirect or add consumers outside the
 literal route's app; their uncertainty is not confined to that route namespace.
 

@@ -1,5 +1,6 @@
 import { ContentObject, DependencyEdge, HealthStatus } from '../types';
 import { isSavedVariableIndexReference } from './indexSelectors';
+import { buildNavigationViewIndex, NavigationViewIndex } from './navigationTargetEvidence';
 import { createPathContextTracker, PathContextEvidence } from './pathContext';
 
 export interface DependencyIndex {
@@ -9,18 +10,21 @@ export interface DependencyIndex {
     inbound: Map<string, DependencyEdge[]>;
     outbound: Map<string, DependencyEdge[]>;
     inboundSources: Map<string, Set<string>>;
+    navigationViews: NavigationViewIndex;
 }
 export function buildDependencyIndex(
     objects: ContentObject[],
     edges: DependencyEdge[],
 ): DependencyIndex {
+    const byId = new Map(objects.map((item) => [item.objectId, item]));
     const index: DependencyIndex = {
-        objects: new Map(objects.map((item) => [item.objectId, item])),
+        objects: byId,
         edgeById: new Map(),
         ambiguousEdgeIds: new Set(),
         inbound: new Map(),
         outbound: new Map(),
         inboundSources: new Map(),
+        navigationViews: buildNavigationViewIndex(byId.values()),
     };
     edges.forEach((edge) => {
         const previous = index.edgeById.get(edge.edgeId);

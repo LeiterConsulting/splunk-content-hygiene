@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.3 — 2026-12-10 (build 126)
+
+- Unresolved navigation links in Explorer show the requested app and view and
+  distinguish captured matches there from exact-name exports elsewhere.
+  Captured views can be inspected without opening the route, resolving the
+  binding, or changing the removal assessment. Exports retain both the saved
+  edge and the new catalog explanation.
+
 ## 1.18.2 — 2026-12-10 (build 125)
 
 - Treat dashboard index variables and incomplete variable markers as unknown

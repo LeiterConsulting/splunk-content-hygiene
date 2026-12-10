@@ -28,7 +28,9 @@ blocker before opening the detailed evidence. App membership is not usage.
 **Dependency evidence** explains whether the saved scan checked enough to
 interpret a zero count, and identifies a source, parser, or reference to inspect.
 For unresolved references, follow the suggested check to their source locations
-in the saved scan.
+in the saved scan. For navigation menu links, Explorer shows the requested app
+and view and lets you inspect captured matches without opening the route or
+treating them as confirmed dependencies.
 Large result sets open as a list; **Show dependency map** opens the graph.
 Browser Back restores your Overview and In-use report settings and reopens
 the same saved-scan comparison when those scans are still available.

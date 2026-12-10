@@ -1,6 +1,6 @@
 {
   "name": "@splunk/overview",
-  "version": "1.18.2",
+  "version": "1.18.3",
   "license": "MIT",
   "scripts": {
     "build": "node bin/build.js build && yarn types:build",

@@ -310,6 +310,15 @@ cannot establish the selected index or conclude that it is missing. The query
 location remains available. An older scan may have stored a literal miss for
 this selector; Explorer explains the limitation without changing that record.
 
+For an unresolved **Navigation Menu** link, Explorer shows the exact app and
+view requested. **Show captured view matches** lists up to five shared views
+from the same saved scan. Exact-case matches in the requested app appear first;
+matches in other apps are shown only if they were exported. Choose a match to
+inspect its saved details without moving the graph center or opening the
+original route. Even one match does not verify the binding, and a zero count
+does not prove the view is missing. Relationship exports include these details
+alongside the unchanged unresolved record.
+
 Use **Export investigation → Dependency evidence CSV or JSON** to export this
 same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
 Relationship and impact JSON also include it. The filtered relationship export

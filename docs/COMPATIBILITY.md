@@ -78,6 +78,20 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.3 Navigation target evidence
+
+The exact build 126 archive was checked on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark at a 1280 px viewport. Keyboard activation revealed captured
+matches and moved focus to object details without opening the route or changing
+the saved scan, selected object, or unresolved filter. Four pairs of CSV and
+JSON downloads agreed on the captured matches and preserved the unresolved
+bindings. Retained scans, review decisions, app policies, and app settings
+were unchanged, and the original themes were restored. No new inventory scan,
+restart, or customer-content edit was needed. Neither 10.2.5 nor 10.6 was
+retested. All 1,371 automated tests passed, along with lint, branding and archive
+verification. AppInspect pre-cert reported no errors, failures, or future
+failures, with three advisories and one skip.
+
 ### 1.18.2 Dashboard index selectors
 
 The exact build 125 archive passed 1,362 automated tests, lint, and portable

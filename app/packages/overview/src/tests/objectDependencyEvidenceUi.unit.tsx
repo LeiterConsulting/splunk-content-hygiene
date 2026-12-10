@@ -181,3 +181,45 @@ test.each([false, true])('a bookmarked evidence scope never substitutes the late
     expect(inventoryClient.runFullScan).not.toHaveBeenCalled();
     expect(reviewClient.upsertReview).not.toHaveBeenCalled();
 }, 15000);
+
+test.each(['light', 'dark'] as const)('inspects an exported candidate without following or resolving the route in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('Navigation Menu', 'menu');
+    const exported = { ...object('shared-view', 'Dashboard'), canonicalName: 'reports', name: 'Reporting View', app: 'shared', sharing: 'global' };
+    const link = { ...edge(item.objectId, 'missing::dashboard::example::reports', 'navigates_to'), resolved: false,
+        evidence: 'Declared navigates to: view reports in exact app example. This is a configured interaction, not observed execution or activity.; namespace visibility or multiple candidates prevent deterministic resolution',
+        sourceLocation: 'nav.view@name' };
+    data.objects.push(exported); data.edges.push(link);
+    const original = JSON.stringify([data, saved]);
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    window.history.replaceState(null, '', `/DependencyExplorer?object=menu&kind=unresolved&evidenceScan=1&scan=${data.scan.scanId}`);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText(/matching exported view was captured in another app/)).toBeVisible();
+    expect(table.getByText('Source: nav.view@name')).toBeVisible();
+    expect(table.getByRole('button', { name: 'Drill in' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships JSON' }));
+    expect(downloadJson).toHaveBeenCalledWith('content-hygiene-dependencies.json', expect.objectContaining({ relationships: [expect.objectContaining({
+        edge: link, evidenceKind: 'unresolved', navigationTarget: expect.objectContaining({ status: 'exported_elsewhere',
+            matches: [expect.objectContaining({ id: exported.objectId, location: 'exported_elsewhere' })] }),
+    })] }));
+    await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships CSV' }));
+    const [, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(JSON.parse(String(rows[0][columns.indexOf('Requested navigation view evidence')]))).toMatchObject({ requestedApp: 'example', requestedView: 'reports' });
+    table.getByRole('button', { name: 'Show captured view matches' }).focus();
+    await user.keyboard('{Enter}');
+    const open = table.getByRole('button', { name: 'Inspect captured view Reporting View in shared' });
+    open.focus(); await user.keyboard('{Enter}');
+    expect(screen.getByRole('complementary', { name: 'Details for Reporting View' }).querySelector('h2')).toHaveFocus();
+    expect(window.location.pathname).toBe('/DependencyExplorer');
+    expect(window.location.search).toContain('object=menu');
+    expect(window.location.search).toContain(`scan=${data.scan.scanId}`);
+    expect(window.location.search).toContain('inspect=shared-view');
+    expect(window.location.search).toContain('kind=unresolved');
+    expect(JSON.stringify([data, saved])).toBe(original);
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+}, 18000);

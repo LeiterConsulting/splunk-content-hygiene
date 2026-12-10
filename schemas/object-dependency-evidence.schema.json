@@ -101,7 +101,34 @@
         "id": { "type": "string" }, "sourceName": { "type": "string" },
         "targetId": { "type": "string" }, "targetName": { "type": "string" },
         "sourceLocation": { "$ref": "#/$defs/nullableDetail" }, "evidence": { "type": "string", "maxLength": 640 },
-        "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] }
+        "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] },
+        "navigationTarget": { "$ref": "#/$defs/navigationTarget" }
+      }
+    },
+    "navigationTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestedApp", "requestedView", "status", "inAppCount", "exportedElsewhereCount", "matches", "omittedCount", "summary"],
+      "properties": {
+        "requestedApp": { "type": "string", "maxLength": 256 },
+        "requestedView": { "type": "string", "maxLength": 1024 },
+        "status": { "enum": ["multiple_in_app", "one_in_app_unverified", "exported_elsewhere", "none_captured"] },
+        "inAppCount": { "$ref": "#/$defs/count" },
+        "exportedElsewhereCount": { "$ref": "#/$defs/count" },
+        "omittedCount": { "$ref": "#/$defs/count" },
+        "summary": { "type": "string" },
+        "matches": {
+          "type": "array", "maxItems": 5,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "name", "app", "sharing", "location"],
+            "properties": {
+              "id": { "type": "string" }, "name": { "type": "string" }, "app": { "type": "string" },
+              "sharing": { "enum": ["app", "global"] },
+              "location": { "enum": ["requested_app", "exported_elsewhere"] }
+            }
+          }
+        }
       }
     }
   }
