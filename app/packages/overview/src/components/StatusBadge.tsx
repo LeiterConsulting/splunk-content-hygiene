@@ -2,7 +2,7 @@ import React from 'react';
 import { StatusPill } from '../AppStyles';
 import { HealthStatus } from '../types';
 
-const labels: Record<HealthStatus, string> = {
+export const statusLabels: Record<HealthStatus, string> = {
     active: 'Active',
     dormant: 'Dormant',
     orphaned: 'Orphaned',
@@ -17,5 +17,5 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status }: StatusBadgeProps): React.ReactElement {
-    return <StatusPill $status={status}>{labels[status]}</StatusPill>;
+    return <StatusPill $status={status}>{statusLabels[status]}</StatusPill>;
 }

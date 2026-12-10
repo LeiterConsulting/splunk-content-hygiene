@@ -1,21 +1,34 @@
 # User guide
 
+## Find the right page
+
+- To investigate a known object, start at **Overview → Find an object**.
+  This searches all inventory, not just cleanup candidates. Select an app to
+  browse its inventoried objects and find its candidate or comparison views.
+- To see what changed, open **Overview → Review changes** and compare two scans.
+- To check an object before cleanup, open **Cleanup Candidates** and choose it.
+  **Explore dependencies** shows captured links to and from the object.
+  **Assess removal impact** explains what could break and which checks remain.
+- To return to a decision or note, open **Review Library**. A saved decision,
+  the latest evidence, and app-wide protection are separate.
+- To check whether a scan could see your content, open **View scan details**.
+  No links or activity found does not prove an object is unused.
+
 ## Start with a scan
 
-Open **Settings & Scan Status**. A bounded scan reads at most 100 records from
-each collector and is the quickest permission and connectivity check. A
-complete scan paginates through visible records up to the documented
-10,000-record cap per collector and performs dependency analysis.
+Open **Settings & Scan Status**. **Run quick scan** checks access and reads up
+to 100 items per source. **Run full inventory scan** checks objects and their
+dependencies, up to 10,000 items per source. Both show what the scan could
+check and leave Splunk objects unchanged.
 
 Keep the browser tab open while a scan runs. If any collector is incomplete,
 the scan and every page retain a visible warning. The app does not substitute
 sample data for missing results.
 
-A complete baseline remains in use after a bounded or incomplete check; the
-scan banner explains when it is being retained. Cancel stops further collection
-without replacing that baseline. Private objects are excluded from the shared
-hygiene inventory. Your assigned hygiene role determines whether collection
-and review controls are available.
+If a quick or incomplete check follows a full scan, pages keep showing the
+earlier results and say so. Cancel stops collection without replacing those
+results. Shared inventory excludes private objects. Your Content Hygiene role
+determines whether you can run scans or save reviews.
 
 ## Collect usage evidence
 
@@ -59,14 +72,11 @@ classification.
 Select an object in **Cleanup Candidates**, **Review Library** or **Dependency
 Explorer**. Its shared brief explains the current investigation in four parts:
 
-1. **Why review?** — the captured classification and first recorded reason,
-   not an independent recommendation to remove anything.
-2. **What is known?** — cached incoming/outgoing link counts and qualified
-   usage evidence. Historical or missing data does not become a zero count.
-3. **What remains uncertain?** — object coverage, freshness, usage and saved
-   review limitations. Collector warning counts describe the environment, not
-   necessarily this one object.
-4. **Suggested next check** — one explicit action to inspect evidence. It
+1. **Why review?** — why the scan flagged the object, if it did.
+2. **What did the scan find?** — links to and from other objects and activity
+   found in logs. Old or missing data is not zero.
+3. **What is still unknown?** — what the scan, logs, or review could not establish.
+4. **What should I check next?** — one action to open the right evidence. It
    never runs a scan, executes a customer search, saves a review or changes a
    retention policy.
 
@@ -86,8 +96,8 @@ Settings suggestions open scan status only; collection requires another explicit
 authorized action.
 
 In Explorer the brief follows the **inspected object**, which may differ from
-the graph center. **Inspect captured relationships** explicitly centers that
-identity and clears display filters. **Inspect evidence & changes** compares the
+the graph center. **Show all links for this object** centers that
+object and clears display filters. **View evidence and changes** compares the
 inspected identity’s saved review against its full captured direct neighborhood,
 independently of relationship display filters. In Library, changed/unverifiable
 reviews initially open **Evidence & changes**; manually selected tabs and unsaved
@@ -127,14 +137,38 @@ These are investigation aids, not deletion instructions.
 
 ## Environment Overview
 
-The **Live inventory by app** tile includes every app in the latest live
-snapshot. Search by app name, sort by app name, object count, or any displayed
+### Review changes
+
+Open **Review changes** to load saved scans. Choose an app, an earlier scan,
+and a later scan, then select **Compare scans**. From an app’s inventory,
+**Compare saved scans** starts with that app selected. Quick scans and
+usage checks do not count. The app compares shared objects in the selected
+app from the two scans.
+
+Select a finding to see returned configuration field names, recorded owner and
+sharing, state, and direct link witnesses. Consumers in other apps are shown
+first. Open **Current dependencies** or **Current removal impact** to investigate
+an identity in the inventory shown in Overview, not in the historical pair.
+Browser Back restores the selected scans and finding if they are still retained.
+If a scan expired, choose a new pair. The comparison itself cannot establish
+runtime behavior or removal eligibility, and it never changes a saved review.
+
+**Newly observed** and **No longer observed** describe what is visible in the
+pair, not a create, delete, or rename. Historical scans can lack a scanning-scope
+receipt; changing scope, incomplete analysis, and changed collector versions
+remain explicit limitations. If a snapshot expired, refresh the list. An
+empty comparison means no differences found within the returned evidence, not
+proof nothing changed. Exports include the pair, completion times, all reported
+rows, limitations, and bounded witnesses; they do not contain raw definitions.
+
+The **Inventory by app** tile includes every app in the displayed scan results.
+Search by app name, sort by app name, object count, or any displayed
 health percentage, reverse the sort direction, and choose 5, 10, or 25 rows per
 page.
 
 Select a health-composition bar to see exact counts and percentages for that
-app. Select the app name or **View app candidates** to open Cleanup Candidates
-with the app filter applied. Pagination and sorting change only the Overview
+app. Select the app name to browse its inventory, or **Review app candidates**
+to go directly to the filtered cleanup list. Pagination and sorting change only the Overview
 presentation; exports continue to include the complete live app summary.
 
 ## Cleanup Candidates
@@ -243,7 +277,16 @@ or absence from this list never establishes inactivity or removal eligibility.
 
 ## Dependency Explorer
 
-Choose a center object to see inbound and outbound relationships. Each edge
+Use **Find an object** to switch the center of the investigation. Typing only
+changes search results; the current object remains selected until you choose
+another. The object header shows the main removal blocker, including protection
+that a fresh scan cannot remove.
+
+Choose a center object to see incoming and outgoing relationships. App members
+are objects assigned to the app namespace, not proof of configuration use or
+observed execution. App and high-link objects start with the relationship list.
+Use **Show dependency map** for a map with separate counts for drawn, grouped,
+and off-page objects. Each edge
 shows direction, relation, confidence, resolution state, source location, and
 evidence.
 
@@ -895,6 +938,14 @@ for review. Switching tabs preserves an in-progress review draft.
 unfiltered removal-impact CSV/JSON. View filters never reduce impact calculations.
 
 ### Impact of removal
+
+Use **Assess removal impact** from a selected Candidate or Library review to
+go directly to readiness. In Explorer, the **Removal impact** tab assesses the
+object being inspected, even if the relationship map remains centered on a
+different object. Check the named target, readiness verdict, and suggested
+check before opening the wider evidence. **Filter relationships** changes the
+map and relationship report only; it never narrows removal impact. Use
+**Show additional views** for supplemental evidence tabs.
 
 In the **Removal impact** tab, **Impact of removal** analyzes the complete
 unfiltered relationship snapshot even when the visible graph is filtered. Its

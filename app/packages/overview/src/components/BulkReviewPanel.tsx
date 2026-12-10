@@ -213,8 +213,7 @@ export function BulkReviewPanel({
                     style={{ maxHeight: '65vh', overflowY: 'auto', overflowWrap: 'anywhere' }}
                 >
                     <SmallText>
-                        Customer knowledge objects stay read-only. This applies ordinary per-object
-                        review decisions, not an app-wide rule or removal approval.
+                        This saves a review for each selected object. It does not edit Splunk objects, set an app-wide rule, or approve removal.
                     </SmallText>
                     {policyProtected ? <InlineNotice>{policyProtected} selected objects have app-policy protection or unverified policy scope. Bulk review changes only individual decisions; it cannot override a policy or qualify policy-protected content for cleanup. Any conflict remains visible.</InlineNotice> : null}
                     {error ? <InlineNotice role="alert">{error}</InlineNotice> : null}
@@ -226,7 +225,7 @@ export function BulkReviewPanel({
                             </p>
                             <ReviewFields>
                                 <FilterField>
-                                    Bulk confirmation stage
+                                    Review stage for selected objects
                                     <Select
                                         value={stage}
                                         onChange={(event) =>
@@ -267,9 +266,7 @@ export function BulkReviewPanel({
                                 Update existing active reviews instead of skipping them
                             </Checkbox>
                             <SmallText>
-                                Archived or unverifiable histories are always skipped. Existing
-                                evidence baselines are never silently reaffirmed. New reviews
-                                capture available current evidence just as an individual save does.
+                                Archived reviews and reviews the app cannot verify are skipped. Existing saved evidence stays the same. New reviews save current evidence when available.
                             </SmallText>
                         </>
                     ) : null}
@@ -298,9 +295,7 @@ export function BulkReviewPanel({
                                 .
                             </p>
                             <InlineNotice>
-                                Each item is rechecked and saved sequentially with its original
-                                revision token. This is not atomic: completed saves remain if you
-                                stop or another item fails.
+                                Each review is checked and saved one at a time. Reviews already saved stay saved if you stop or an item fails.
                             </InlineNotice>
                             {!busy ? (
                                 <ResultPagination
@@ -359,9 +354,7 @@ export function BulkReviewPanel({
                             </p>
                             {counts.conflict || counts.unconfirmed ? (
                                 <InlineNotice>
-                                    Conflicts and unconfirmed saves are not automatically retried.
-                                    Open the individual saved record to compare before deciding what
-                                    to do next.
+                                    The app will not retry conflicts or uncertain saves. Open each affected review to see what was saved before trying again.
                                 </InlineNotice>
                             ) : null}
                             <ResultPagination

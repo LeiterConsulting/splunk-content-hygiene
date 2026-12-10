@@ -30,6 +30,6 @@ export function PathPairPicker({ index, objectId, onInspect }: { index: Dependen
         </Select></FilterField>
         {selected ? <><SmallText>Other endpoint: {selected.objectId}</SmallText><AlternativePathPanel
             key={`${direction}:${objectId}:${targetId}`} index={index} sourceId={direction === 'from' ? objectId : targetId} targetId={direction === 'from' ? targetId : objectId}
-            baselineEdgeIds={[]} onInspect={onInspect} /></> : <SmallText>Select an endpoint to begin an explicit bounded comparison.</SmallText>}
+            baselineEdgeIds={[]} onInspect={onInspect} /></> : <SmallText>Choose the other object to check for paths between them.</SmallText>}
     </WrappingEvidenceSection>;
 }

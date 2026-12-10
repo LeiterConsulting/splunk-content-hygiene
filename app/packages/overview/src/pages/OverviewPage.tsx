@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { evidenceWindowFresh } from '../services/usage';
 import {
     ButtonRow,
@@ -17,26 +17,31 @@ import {
     CompositionSegment,
     CompositionSummary,
     EmptyState,
+    FilterBar,
     Input,
     Legend,
     LegendItem,
     MetricGrid,
     RowButton,
     Select,
+    SmallText,
     StyledButton,
     Table,
     TableScroller,
     TwoColumnGrid,
 } from '../AppStyles';
 import { PageHeader } from '../components/PageHeader';
+import { ObjectFinder, normalizeObjectQuery } from '../components/ObjectFinder';
+import { ResultPagination } from '../components/ResultPagination';
 import { ExportMenu } from '../components/ExportMenu';
 import { ReviewStageBadge } from '../components/ReviewStageBadge';
 import { StatusBadge } from '../components/StatusBadge';
 import { SummaryMetric } from '../components/SummaryMetric';
-import { AppComposition, ContentObject, InventorySnapshot, ReviewRecord } from '../types';
+import { AppComposition, ContentObject, InventoryClient, InventorySnapshot, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
-import { navigateToView } from '../utils/navigation';
+import { navigateToView, readQueryParam, viewPath } from '../utils/navigation';
+import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
 const candidateFindingTypes = new Set([
@@ -47,6 +52,10 @@ const candidateFindingTypes = new Set([
     'repair_required',
 ]);
 const appPageSizeOptions = [5, 10, 25];
+const SnapshotChangesPanel = lazy(() => import('../components/SnapshotChangesPanel')
+    .then((module) => ({ default: module.SnapshotChangesPanel })));
+const EMPTY_OBJECTS: ContentObject[] = [];
+const EMPTY_FINDINGS: InventorySnapshot['findings'] = [];
 
 type AppSortKey =
     | 'app'
@@ -62,6 +71,12 @@ interface OverviewPageProps {
     snapshot: InventorySnapshot | null;
     isLoading: boolean;
     reviews: ReviewRecord[];
+    inventoryClient?: InventoryClient;
+}
+
+interface OverviewHistory {
+    appQuery: string; appSortKey: AppSortKey; appSortDirection: SortDirection; appPageSize: number;
+    appPage: number; selectedAppName: string | null; showChanges: boolean; objectQuery: string; inventoryPage: number;
 }
 
 function percentage(count: number, total: number): number {
@@ -161,78 +176,126 @@ export function OverviewPage({
     snapshot,
     isLoading,
     reviews,
+    inventoryClient,
 }: OverviewPageProps): React.ReactElement {
-    const [appQuery, setAppQuery] = useState('');
-    const [appSortKey, setAppSortKey] = useState<AppSortKey>('objectCount');
-    const [appSortDirection, setAppSortDirection] = useState<SortDirection>('desc');
-    const [appPageSize, setAppPageSize] = useState(10);
-    const [appPage, setAppPage] = useState(0);
-    const [selectedAppName, setSelectedAppName] = useState<string | null>(null);
-    const objects = snapshot?.objects ?? [];
-    const findings = snapshot?.findings ?? [];
+    const [restored] = useState(() => readInvestigationHistory<OverviewHistory>('overview'));
+    const [appQuery, setAppQuery] = useState(restored.appQuery ?? '');
+    const [appSortKey, setAppSortKey] = useState<AppSortKey>(restored.appSortKey ?? 'objectCount');
+    const [appSortDirection, setAppSortDirection] = useState<SortDirection>(restored.appSortDirection ?? 'desc');
+    const [appPageSize, setAppPageSize] = useState(restored.appPageSize ?? 10);
+    const [appPage, setAppPage] = useState(restored.appPage ?? 0);
+    const [selectedAppName, setSelectedAppName] = useState<string | null>(restored.selectedAppName ?? null);
+    const [showChanges, setShowChanges] = useState(restored.showChanges ?? false);
+    const [objectQuery, setObjectQuery] = useState(restored.objectQuery ?? '');
+    const [inventoryPage, setInventoryPage] = useState(restored.inventoryPage ?? 0);
+    const [appScope] = useState(() => readQueryParam('app'));
+    useInvestigationHistory('overview', { appQuery, appSortKey, appSortDirection, appPageSize, appPage,
+        selectedAppName, showChanges, objectQuery, inventoryPage });
+    const changesButton = useRef<HTMLSpanElement | null>(null);
+    const objects = snapshot?.objects ?? EMPTY_OBJECTS;
+    const currentIds = useMemo(() => new Set(objects.map((object) => object.objectId)), [objects]);
+    const findings = snapshot?.findings ?? EMPTY_FINDINGS;
     const currentUsage =
         snapshot?.usage?.matchesCurrentInventory && evidenceWindowFresh(snapshot.usage.windowEnd)
             ? snapshot.usage
             : null;
-    const fullAppComposition = buildAppComposition(objects);
+    const fullAppComposition = useMemo(() => buildAppComposition(objects), [objects]);
+    const comparisonApps = useMemo(() => fullAppComposition.map((entry) => entry.app).sort(), [fullAppComposition]);
+    const scopedObjects = useMemo(() => appScope ? objects.filter(object => object.app === appScope)
+        .sort((a, b) => a.name.localeCompare(b.name) || a.objectId.localeCompare(b.objectId)) : objects, [appScope, objects]);
+    const inventoryRows = useMemo(() => {
+        const search = normalizeObjectQuery(objectQuery);
+        return appScope && search ? scopedObjects.filter(object => [object.name, object.canonicalName, object.app, object.objectType]
+            .some(value => normalizeObjectQuery(value).includes(search))) : scopedObjects;
+    }, [appScope, scopedObjects, objectQuery]);
+    const inventoryPageSize = 25;
+    const currentInventoryPage = Math.min(inventoryPage, Math.max(0, Math.ceil(inventoryRows.length / inventoryPageSize) - 1));
+    const openObject = (object: ContentObject): void => navigateToView('dependencies', { object: object.objectId, scan: snapshot?.scan.scanId });
+    const comparison = showChanges && inventoryClient ? <Suspense fallback={<SmallText role="status">Opening comparison…</SmallText>}>
+        <SnapshotChangesPanel client={inventoryClient} apps={comparisonApps} initialApp={appScope}
+            currentScanId={snapshot?.scan.scanId ?? ''} currentIds={currentIds} onClose={() => {
+                setShowChanges(false); changesButton.current?.querySelector('button')?.focus();
+            }} />
+    </Suspense> : null;
+    const comparisonAction = inventoryClient?.listChangeSnapshots && inventoryClient?.getChangeSnapshot ? (
+        <span ref={changesButton}>
+            <StyledButton aria-expanded={showChanges} onClick={() => setShowChanges((value) => !value)}>
+                {appScope ? 'Compare saved scans' : 'Review changes'}
+            </StyledButton>
+        </span>
+    ) : null;
     const normalizedAppQuery = normalizeAppSearch(appQuery.trim());
-    const filteredAppComposition = fullAppComposition.filter((app) =>
+    const filteredAppComposition = useMemo(() => fullAppComposition.filter((app) =>
         normalizeAppSearch(app.app).includes(normalizedAppQuery),
-    );
-    const sortedAppComposition = sortAppComposition(
-        filteredAppComposition,
-        appSortKey,
-        appSortDirection,
-    );
+    ), [fullAppComposition, normalizedAppQuery]);
+    const sortedAppComposition = useMemo(() => sortAppComposition(filteredAppComposition, appSortKey, appSortDirection),
+        [filteredAppComposition, appSortKey, appSortDirection]);
     const appTotalPages = Math.max(1, Math.ceil(sortedAppComposition.length / appPageSize));
     const currentAppPage = Math.min(appPage, appTotalPages - 1);
     const appPageStart = currentAppPage * appPageSize;
     const appComposition = sortedAppComposition.slice(appPageStart, appPageStart + appPageSize);
     const selectedApp = filteredAppComposition.find((app) => app.app === selectedAppName) ?? null;
-    const reviewByObject = new Map(reviews.map((review) => [review.objectId, review]));
-    const candidateIds = new Set(
-        findings
-            .filter((finding) => candidateFindingTypes.has(finding.findingType))
-            .map((finding) => finding.objectId),
-    );
-    const findingByObject = new Map(findings.map((finding) => [finding.objectId, finding]));
-    const reviewTargets = objects
-        .filter(
-            (contentObject) =>
-                candidateIds.has(contentObject.objectId) ||
-                ['dormant', 'orphaned', 'broken', 'unowned'].includes(contentObject.healthStatus),
-        )
-        .sort(
-            (left, right) =>
-                (findingByObject.get(right.objectId)?.abandonmentConfidence ??
-                    right.abandonmentConfidence ??
-                    -1) -
-                (findingByObject.get(left.objectId)?.abandonmentConfidence ??
-                    left.abandonmentConfidence ??
-                    -1),
-        )
-        .slice(0, 5);
-    const protectedCount = objects.filter((contentObject) => contentObject.protected).length;
-    const unknownCount = objects.filter(
-        (contentObject) => contentObject.healthStatus === 'unknown',
-    ).length;
-    const ownershipGapCount = objects.filter(
-        (contentObject) => contentObject.owner === null && contentObject.sharing === 'user',
-    ).length;
+    const reviewByObject = useMemo(() => new Map(reviews.map((review) => [review.objectId, review])), [reviews]);
+    const { reviewTargets, findingByObject } = useMemo(() => {
+        const byId = new Map(findings.map(finding => [finding.objectId, finding]));
+        const candidateIds = new Set(findings.filter(finding => candidateFindingTypes.has(finding.findingType)).map(finding => finding.objectId));
+        const score = (object: ContentObject): number => byId.get(object.objectId)?.abandonmentConfidence ?? object.abandonmentConfidence ?? -1;
+        const targets = objects.filter(object => candidateIds.has(object.objectId) || ['dormant', 'orphaned', 'broken', 'unowned'].includes(object.healthStatus))
+            .sort((left, right) => score(right) - score(left)).slice(0, 5);
+        return { reviewTargets: targets, findingByObject: byId };
+    }, [objects, findings]);
+    const { protectedCount, unknownCount, ownershipGapCount } = useMemo(() => objects.reduce((counts, object) => ({
+        protectedCount: counts.protectedCount + Number(object.protected),
+        unknownCount: counts.unknownCount + Number(object.healthStatus === 'unknown'),
+        ownershipGapCount: counts.ownershipGapCount + Number(object.owner === null && object.sharing === 'user'),
+    }), { protectedCount: 0, unknownCount: 0, ownershipGapCount: 0 }), [objects]);
 
     const noCurrentUsageValue = snapshot?.usage ? 'Historical' : 'Not measured';
     const noCurrentUsageHint = snapshot?.usage
         ? `Earlier evidence ended ${new Date(snapshot.usage.windowEnd).toLocaleDateString()}; collect a fresh window`
-        : 'Collect a bounded usage window from Settings';
+        : 'Check recent activity in Settings';
+
+    if (appScope) {
+        let inventoryEmptyTitle = 'The scan found no objects in this app';
+        if (isLoading) { inventoryEmptyTitle = 'Loading inventory…'; }
+        else if (scopedObjects.length) { inventoryEmptyTitle = 'No matching objects'; }
+        return <>
+            <PageHeader title={`App inventory: ${appScope}`} subtitle="Browse objects found in this app, including protected objects and objects not flagged for cleanup."
+                actions={<ButtonRow>
+                    <StyledButton to={viewPath('overview')}>All apps</StyledButton>
+                    <StyledButton to={viewPath('candidates', { app: appScope })}>Review app candidates</StyledButton>
+                    {comparisonAction}
+                </ButtonRow>} />
+            <FilterBar aria-label="Search this app’s inventory" onSubmit={(event) => event.preventDefault()}>
+                <ObjectFinder label="Find an object in this app" objects={scopedObjects} query={objectQuery} disabled={isLoading || !snapshot}
+                    onQuery={(query) => { setObjectQuery(query); setInventoryPage(0); }} onPick={openObject} />
+            </FilterBar>
+            {comparison}
+            <Card>
+                <CardHeader><CardTitle>{inventoryRows.length} {inventoryRows.length === 1 ? 'object' : 'objects'} {objectQuery.trim() ? 'matching' : 'found'}</CardTitle>
+                    {inventoryRows.length > inventoryPageSize ? <ResultPagination page={currentInventoryPage} total={inventoryRows.length}
+                        pageSize={inventoryPageSize} onChange={setInventoryPage} /> : null}
+                </CardHeader>
+                {inventoryRows.length ? <TableScroller role="region" aria-label="Objects in this app"><Table>
+                    <thead><tr><th scope="col">Object</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+                    <tbody>{inventoryRows.slice(currentInventoryPage * inventoryPageSize, (currentInventoryPage + 1) * inventoryPageSize).map(object => <tr key={object.objectId}>
+                        <td><RowButton onClick={() => openObject(object)}>{object.name}</RowButton></td>
+                        <td>{object.objectType}</td><td><StatusBadge status={object.healthStatus} /></td>
+                    </tr>)}</tbody>
+                </Table></TableScroller> : <EmptyState><div><strong>{inventoryEmptyTitle}</strong>
+                    {!isLoading && !scopedObjects.length ? <p>The app may be hidden from this scan. This does not mean the app is empty.</p> : null}</div></EmptyState>}
+            </Card>
+        </>;
+    }
 
     return (
         <>
             <PageHeader
                 title="Environment Overview"
-                subtitle="Understand what was collected from Splunk, what has been analyzed, and where evidence is still missing."
+                subtitle="Find a Splunk object to see its dependencies and assess removal impact. Browse apps or review objects flagged by the last scan."
                 actions={
                     <ButtonRow>
-                        <StyledButton onClick={() => navigateToView('inuse')}>In-use content report</StyledButton>
+                        {comparisonAction}
                         <ExportMenu label="Export environment summary" disabled={!snapshot} items={[
                             { label: 'Environment summary CSV', onClick: () =>
                                 downloadCsv(
@@ -290,34 +353,40 @@ export function OverviewPage({
                 }
             />
 
+            <FilterBar aria-label="Find an inventory object" onSubmit={(event) => event.preventDefault()}>
+                <ObjectFinder label="Find an object" objects={objects} query={objectQuery} disabled={isLoading || !snapshot}
+                    scopeHelp="Search all objects in the saved inventory, not just cleanup candidates." onQuery={setObjectQuery}
+                    onPick={(object) => object.objectType === 'App' ? navigateToView('overview', { app: object.app }) : openObject(object)} />
+            </FilterBar>
+            {comparison}
             <MetricGrid aria-label="Environment summary">
                 <SummaryMetric
-                    label="Cached objects"
+                    label="Objects found"
                     value={snapshot ? numberFormatter.format(objects.length) : '—'}
-                    hint="Live objects in the latest scan snapshot"
+                    hint="Objects visible to the scan"
                 />
                 <SummaryMetric
-                    label="Analysis findings"
+                    label="Findings"
                     value={snapshot ? numberFormatter.format(findings.length) : '—'}
-                    hint="Conclusions backed by cached analysis evidence"
+                    hint="Items the scan flagged, such as broken references"
                     accent="warning"
                 />
                 <SummaryMetric
                     label="Relationships"
                     value={snapshot ? numberFormatter.format(snapshot.scan.edgeCount) : '—'}
-                    hint="Directional dependency edges found by analysis"
+                    hint="Captured links, including app membership and potential dependencies"
                     accent="info"
                 />
                 <SummaryMetric
                     label="Ownership gaps"
                     value={snapshot ? numberFormatter.format(ownershipGapCount) : '—'}
-                    hint="User-scoped objects without a resolvable owner"
+                    hint="User-owned objects whose owner could not be found"
                     accent="info"
                 />
                 <SummaryMetric
                     label="Review library"
                     value={numberFormatter.format(reviews.length)}
-                    hint="App-local investigation and confirmation records"
+                    hint="Decisions and notes saved in Content Hygiene"
                     accent="info"
                 />
                 <SummaryMetric
@@ -331,13 +400,13 @@ export function OverviewPage({
                     }
                     hint={
                         currentUsage
-                            ? `${currentUsage.coverage} ${currentUsage.windowDays}-day source window; observed/eligible objects`
+                            ? `Objects with activity / objects checked over ${currentUsage.windowDays} days · ${currentUsage.coverage} coverage`
                             : noCurrentUsageHint
                     }
                     accent={currentUsage?.coverage === 'complete' ? 'positive' : 'warning'}
                 />
                 <SummaryMetric
-                    label="Awaiting analysis"
+                    label="Status unknown"
                     value={snapshot ? numberFormatter.format(unknownCount) : '—'}
                     hint={`${numberFormatter.format(protectedCount)} protected objects are excluded from cleanup review`}
                     accent="positive"
@@ -347,7 +416,7 @@ export function OverviewPage({
             <TwoColumnGrid>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Live inventory by app</CardTitle>
+                        <CardTitle>Inventory by app</CardTitle>
                         <Legend aria-label="Health legend">
                             <LegendItem $status="active">Active</LegendItem>
                             <LegendItem $status="dormant">Needs review</LegendItem>
@@ -362,9 +431,9 @@ export function OverviewPage({
                                 <strong>
                                     {isLoading
                                         ? 'Loading live inventory…'
-                                        : 'No live inventory is cached'}
+                                        : 'No inventory results yet'}
                                 </strong>
-                                <p>Run a bounded live scan from Settings to populate this view.</p>
+                                <p>Run an inventory scan from Settings to see your apps here.</p>
                             </div>
                         </EmptyState>
                     ) : (
@@ -464,9 +533,9 @@ export function OverviewPage({
                                         >
                                             <RowButton
                                                 type="button"
-                                                title={`View cleanup candidates for ${app.app}`}
+                                                title={`Browse inventory for ${app.app}`}
                                                 onClick={() =>
-                                                    navigateToView('candidates', {
+                                                    navigateToView('overview', {
                                                         app: app.app,
                                                     })
                                                 }
@@ -521,6 +590,7 @@ export function OverviewPage({
                                             <CompositionDetailsHeader>
                                                 <strong>{selectedApp.app}</strong>
                                                 <ButtonRow>
+                                                    <StyledButton to={viewPath('overview', { app: selectedApp.app })}>Browse app objects</StyledButton>
                                                     <StyledButton
                                                         type="button"
                                                         onClick={() =>
@@ -626,19 +696,19 @@ export function OverviewPage({
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Evidence-backed review targets</CardTitle>
+                        <CardTitle>Objects to review</CardTitle>
                         <StyledButton type="button" onClick={() => navigateToView('candidates')}>
-                            View all
+                            View all candidates
                         </StyledButton>
                     </CardHeader>
                     {reviewTargets.length === 0 ? (
                         <EmptyState>
                             <div>
-                                <strong>No live cleanup findings are cached</strong>
+                                <strong>No review candidates found</strong>
                                 <p>
                                     {snapshot?.scan.analysisStatus === 'pending'
-                                        ? 'Inventory exists, but dependency and usage analysis is still pending.'
-                                        : 'The latest analysis did not produce cleanup candidates.'}
+                                        ? 'The inventory is available, but analysis has not finished.'
+                                        : 'The displayed scan did not flag candidates. This does not mean every object is safe to remove.'}
                                 </p>
                             </div>
                         </EmptyState>

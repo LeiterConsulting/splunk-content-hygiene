@@ -20,6 +20,7 @@ import {
     RowButton,
     Score,
     Select,
+    SmallText,
     StyledButton,
     Table,
     TableScroller,
@@ -40,7 +41,7 @@ import { useReviewNavigation } from '../components/ReviewNavigationContext';
 import { useSelectionFocus } from '../components/useSelectionFocus';
 import { useSelectionLocation } from '../components/useSelectionLocation';
 import { ReviewStageBadge } from '../components/ReviewStageBadge';
-import { StatusBadge } from '../components/StatusBadge';
+import { StatusBadge, statusLabels } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { reviewStageOptions } from '../services/reviews';
 import { usageEvidenceState, usageValidity } from '../services/usage';
@@ -116,15 +117,15 @@ function noCandidatesMessage(
 ): string {
     if (!snapshot) {
         return isLoading
-            ? 'Loading live inventory…'
-            : 'No live inventory is cached. Run a bounded live scan from Settings.';
+            ? 'Loading inventory…'
+            : 'No scan results yet. Run an inventory scan from Settings.';
     }
     if (candidateCount > 0) {
-        return 'Clear one or more filters to broaden the review.';
+        return 'Clear a filter to see more candidates.';
     }
     return snapshot.scan.analysisStatus === 'pending'
-        ? 'No live cleanup findings are cached. Usage and dependency analysis is still pending.'
-        : 'The latest live analysis did not produce cleanup candidates.';
+        ? 'The scan has not finished checking for candidates.'
+        : 'This scan did not flag any candidates. That does not mean all objects are safe to remove.';
 }
 
 function exportCandidates(
@@ -368,6 +369,9 @@ export function CandidatesPage({
         ),
     );
     const emptyMessage = noCandidatesMessage(snapshot, isLoading, candidates.length);
+    let emptyHeading = 'No candidates shown';
+    if (query.trim()) { emptyHeading = 'No candidates match your search'; }
+    else if (candidates.length) { emptyHeading = 'No candidates match these filters'; }
     const briefAction = (action: BriefAction): void => {
         if (!selected) { return; }
         if (action === 'usage' || action === 'decision') {
@@ -386,7 +390,7 @@ export function CandidatesPage({
         <>
             <PageHeader
                 title="Cleanup Candidates"
-                subtitle="Review evidence-backed findings from the latest live snapshot. Customer content remains read-only."
+                subtitle="Choose an object to see why it was flagged, what depends on it, and what to check before removal. This page does not change Splunk objects."
                 actions={!selected ?
                     <ExportMenu label="Export filtered candidates" disabled={!filteredCandidates.length} items={[
                         { label: 'Candidates CSV', onClick: () =>
@@ -440,7 +444,7 @@ export function CandidatesPage({
                         <option value="all">All statuses</option>
                         {candidateStatusOptions.map((status) => (
                             <option value={status} key={status}>
-                                {status}
+                                {statusLabels[status]}
                             </option>
                         ))}
                     </Select>
@@ -558,7 +562,7 @@ export function CandidatesPage({
             </FilterBar>
             </div>
 
-            {!selected ? <ButtonRow role="region" aria-label="Bulk candidate selection">
+            {!selected && filteredCandidates.length ? <ButtonRow role="region" aria-label="Bulk candidate selection">
                 <span>{bulkObjects.length} selected of {filteredCandidates.length} filtered candidates</span>
                 <StyledButton disabled={!canWriteReviews || !filteredCandidates.length} onClick={() => selectBulk(filteredCandidates.map((object) => object.objectId), true)}>Select all {filteredCandidates.length} filtered results</StyledButton>
                 <StyledButton disabled={!bulkObjects.length} onClick={() => setBulkSelection({ scope: bulkScope, ids: new Set() })}>Clear selection</StyledButton>
@@ -569,7 +573,7 @@ export function CandidatesPage({
                 <Card hidden={Boolean(selected)}>
                     <CardHeader>
                         <CardTitle ref={listTitle} tabIndex={-1}>
-                            {filteredCandidates.length} live candidate
+                            {filteredCandidates.length} candidate
                             {filteredCandidates.length === 1 ? '' : 's'}
                         </CardTitle>
                         {filteredCandidates.length > 0 ? (
@@ -584,8 +588,12 @@ export function CandidatesPage({
                     {filteredCandidates.length === 0 ? (
                         <EmptyState>
                             <div>
-                                <strong>No candidates to display</strong>
+                                <strong>{emptyHeading}</strong>
                                 <p>{emptyMessage}</p>
+                                {snapshot ? <><p>This list only includes objects flagged for review. Search the inventory to find any object the scan saw.</p>
+                                    <StyledButton onClick={() => navigate(() => navigateToView('overview', { app: appFilter === 'all' ? null : appFilter }))}>
+                                        {appFilter === 'all' ? 'Search all inventory' : 'Browse app inventory'}
+                                    </StyledButton></> : null}
                             </div>
                         </EmptyState>
                     ) : (
@@ -597,11 +605,11 @@ export function CandidatesPage({
                                         <th scope="col">Object</th>
                                         <th scope="col">Type</th>
                                         <th scope="col">Owner</th>
-                                        <th scope="col">Last used</th>
+                                        <th scope="col">Last activity found</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">Review</th>
-                                        <th scope="col">Confidence</th>
-                                        <th scope="col">Impact</th>
+                                        <th scope="col">Confidence it may be unused</th>
+                                        <th scope="col">Removal impact</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -690,8 +698,8 @@ export function CandidatesPage({
                             <StatusBadge status={selected.healthStatus} />
                             </div>
                             <ButtonRow>
-                                <StyledButton type="button" onClick={() => navigate(() => navigateToView('dependencies', { object: selected.objectId, scan: snapshot?.scan.scanId }))}>Explore dependencies</StyledButton>
-                                {reviewByObject.has(selected.objectId) ? <StyledButton onClick={() => navigate(() => navigateToView('reviews', { object: selected.objectId }))}>Open in review library</StyledButton> : null}
+                                <StyledButton type="button" $primary onClick={() => navigate(() => navigateToView('dependencies', { object: selected.objectId, scan: snapshot?.scan.scanId }))}>Explore dependencies</StyledButton>
+                                <StyledButton type="button" onClick={() => navigate(() => navigateToView('dependencies', { object: selected.objectId, scan: snapshot?.scan.scanId, tab: 'impact' }))}>Assess removal impact</StyledButton>
                                 <ExportMenu label="Export this object" items={[
                                     { label: 'Selected finding CSV', onClick: () => exportCandidates([selected], findingsByObject, reviewByObject, policies.protection) },
                                     { label: 'Selected finding JSON', onClick: () => exportCandidatesJson([selected], findingsByObject, reviewByObject, snapshot?.scan.scanId ?? null, policies.protection) },
@@ -731,7 +739,7 @@ export function CandidatesPage({
                             <div ref={usageTarget} tabIndex={-1} aria-label="Usage evidence details"><UsageEvidencePanel contentObject={selected} /></div>
                         </DetailSection>
                         <DetailSection>
-                            <strong>Recorded evidence</strong>
+                            <strong>Why this was flagged</strong>
                             <EvidenceList>
                                 {selectedEvidence.map((evidence) => (
                                     <li key={evidence}>{evidence}</li>
@@ -739,9 +747,10 @@ export function CandidatesPage({
                             </EvidenceList>
                         </DetailSection>
                         <DetailSection>
-                            <strong>Independent scores</strong>
+                            <strong>What the scores mean</strong>
+                            <SmallText>The scores help decide what to review first. A high score does not mean an object is safe to remove.</SmallText>
                             <FactGrid>
-                                <dt>Abandonment confidence</dt>
+                                <dt>Confidence it may be unused</dt>
                                 <dd>
                                     {formatScore(
                                         selectedFinding?.abandonmentConfidence ??
@@ -757,7 +766,7 @@ export function CandidatesPage({
                             </FactGrid>
                         </DetailSection>
                         <DetailSection>
-                            <strong>Suggested review action</strong>
+                            <strong>What to check next</strong>
                             <p>{selectedFinding?.suggestedAction ?? selected.suggestedAction}</p>
                         </DetailSection>
                         </WorkspaceTabs.Panel>
@@ -775,7 +784,7 @@ export function CandidatesPage({
                             />
                             </div>
                         </WorkspaceTabs.Panel>
-                        <WorkspaceTabs.Panel panelId="history" label="Revision history">
+                        <WorkspaceTabs.Panel panelId="history" label="Revision history" secondary>
                             <ReviewHistoryPanel objectId={selected.objectId} />
                         </WorkspaceTabs.Panel>
                         </WorkspaceTabs>

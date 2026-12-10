@@ -30,12 +30,12 @@ test.each(['light', 'dark'] as const)('brief discloses provenance with native ke
     const input = { identity, object: item, scan: data.scan, review: saved, now };
     render(frame(scheme, <InvestigationBrief {...input} onAction={action} />));
     expect(brief().getByText('Confirmed eligible')).toBeVisible();
-    expect(brief().getByText(/Current — unchanged within captured coverage/)).toBeVisible();
-    expect(brief().getByText(/This page reads a cache, not the live object/)).toBeVisible();
+    expect(brief().getByText(/Current — no change found in the scan/)).toBeVisible();
+    expect(brief().getByText(/This is a summary of saved scan results/)).toBeVisible();
     expect(screen.queryByText('scan-fixture')).not.toBeInTheDocument();
-    const expand = brief().getByRole('button', { name: 'Inspect brief evidence and provenance' }); expand.focus(); await user.keyboard('{Enter}');
+    const expand = brief().getByRole('button', { name: 'Show evidence details' }); expand.focus(); await user.keyboard('{Enter}');
     expect(brief().getByText('scan-fixture')).toBeVisible();
-    await user.click(brief().getByRole('button', { name: 'Inspect captured relationships' }));
+    await user.click(brief().getByRole('button', { name: 'Show all links for this object' }));
     expect(action).toHaveBeenCalledWith('relationships');
     const report = investigationBrief(input);
     await user.click(brief().getByRole('button', { name: 'Export brief' })); await user.click(screen.getByRole('menuitem', { name: 'Investigation brief JSON' }));
@@ -49,7 +49,7 @@ test.each(['light', 'dark'] as const)('Candidates opens selected usage, then exa
     const user = userEvent.setup(); const { item, data } = briefFixture('Report'); item.usageEvidence = null;
     window.history.replaceState(null, '', '/?object=subject'); const bytes = JSON.stringify(data);
     render(frame(scheme, <CandidatesPage {...writes} snapshot={data} isLoading={false} reviews={[]} />));
-    await user.click(brief().getByRole('button', { name: 'Inspect usage evidence' }));
+    await user.click(brief().getByRole('button', { name: 'View usage evidence' }));
     await waitFor(() => expect(screen.getByLabelText('Usage evidence details')).toHaveFocus());
     expect(screen.getByRole('tab', { name: 'Candidate evidence' })).toHaveAttribute('aria-selected', 'true');
     expect(JSON.stringify(data)).toBe(bytes); expect(writes.onSaveReview).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ test.each(['light', 'dark'] as const)('an unverified review store is never label
     expect(brief().getByText('Unknown — library not verified')).toBeVisible();
     expect(brief().getByText('Cannot verify')).toBeVisible();
     expect(brief().queryByText('No saved decision')).not.toBeInTheDocument();
-    expect(brief().getByRole('button', { name: 'Inspect saved review status' })).toBeEnabled();
+    expect(brief().getByRole('button', { name: 'View saved review status' })).toBeEnabled();
 });
 
 test('Candidates’ changed-review suggestion honors the existing unsaved-draft guard', async () => {
@@ -70,7 +70,7 @@ test('Candidates’ changed-review suggestion honors the existing unsaved-draft 
     render(frame('dark', <CandidatesPage {...writes} snapshot={data} isLoading={false} reviews={[review(item.objectId)]} />));
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     await user.type(screen.getByRole('textbox', { name: 'Investigation note' }), ' unsaved');
-    await user.click(brief().getByRole('button', { name: 'Inspect evidence & changes' }));
+    await user.click(brief().getByRole('button', { name: 'View evidence and changes' }));
     expect(screen.getByRole('dialog')).toBeVisible(); expect(navigateToView).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByRole('textbox', { name: 'Investigation note' })).toHaveValue('Original rationale unsaved');
@@ -83,7 +83,7 @@ test.each(['light', 'dark'] as const)('Library starts on changed evidence but pr
     const page = (record = saved) => frame(scheme, <ReviewLibraryPage {...writes} snapshot={data} isLoading={false} loadError={null} reviews={[record]} />);
     const { rerender } = render(page());
     expect(screen.getByRole('tab', { name: 'Evidence & changes' })).toHaveAttribute('aria-selected', 'true');
-    await user.click(brief().getByRole('button', { name: 'Inspect evidence & changes' }));
+    await user.click(brief().getByRole('button', { name: 'View evidence and changes' }));
     await waitFor(() => expect(screen.getByLabelText('Review evidence details')).toHaveFocus());
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     const note = screen.getByRole('textbox', { name: 'Investigation note' }); await user.type(note, ' draft');
@@ -97,7 +97,8 @@ test.each(['light', 'dark'] as const)('Library never uses historical fallback co
     const user = userEvent.setup(); const { saved } = briefFixture(); window.history.replaceState(null, '', '/?object=subject');
     render(frame(scheme, <ReviewLibraryPage {...writes} snapshot={snapshot([])} isLoading={false} loadError={null} reviews={[saved]} />));
     expect(brief().getByText('Current relationship counts are unknown.')).toBeVisible();
-    expect(brief().getByText(/current state cannot be established/)).toBeVisible();
+    expect(brief().getByText(/cannot confirm its current state/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
     expect(screen.getAllByText('Unknown — current object not observed')).toHaveLength(2);
     expect(screen.getByText(/Current field and usage evidence is unavailable/)).toBeVisible();
@@ -111,10 +112,10 @@ test.each(['light', 'dark'] as const)('Explorer brief and Changes follow inspect
     render(frame(scheme, <DependencyPage {...writes} snapshot={data} isLoading={false} reviews={[saved]} />));
     await user.click(screen.getByRole('button', { name: 'Inspect neighbor' }));
     expect(brief().getByRole('heading', { name: 'Investigation brief: neighbor' })).toBeVisible();
-    await user.click(brief().getByRole('button', { name: 'Inspect evidence & changes' }));
+    await user.click(brief().getByRole('button', { name: 'View evidence and changes' }));
     await waitFor(() => expect(screen.getByLabelText('Review evidence details')).toHaveFocus());
     expect(screen.getByText('Investigated object: neighbor')).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Selected object' })).toHaveTextContent('root');
+    expect(screen.getByRole('combobox', { name: 'Find an object' })).toHaveAccessibleDescription('Viewing root. Choose a result to switch objects.');
     expect(JSON.stringify([data, saved])).toBe(bytes); expect(writes.onSaveReview).not.toHaveBeenCalled();
 });
 
@@ -124,8 +125,8 @@ test.each(['light', 'dark'] as const)('Explorer relationship suggestion explicit
     window.history.replaceState(null, '', '/?object=root&direction=outbound');
     render(frame(scheme, <DependencyPage {...writes} snapshot={data} isLoading={false} reviews={[]} />));
     await user.click(screen.getByRole('button', { name: 'Inspect neighbor' }));
-    await user.click(brief().getByRole('button', { name: 'Inspect captured relationships' }));
-    expect(screen.getByRole('combobox', { name: 'Selected object' })).toHaveTextContent('neighbor');
+    await user.click(brief().getByRole('button', { name: 'Show all links for this object' }));
+    expect(screen.getByRole('combobox', { name: 'Find an object' })).toHaveAccessibleDescription('Viewing neighbor. Choose a result to switch objects.');
     expect(new URLSearchParams(window.location.search).get('direction')).toBe('all');
     expect(writes.onSaveReview).not.toHaveBeenCalled();
 });

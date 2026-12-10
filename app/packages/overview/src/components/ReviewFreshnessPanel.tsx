@@ -57,8 +57,7 @@ export function ReviewFreshnessPanel({
                 <ReviewFreshnessBadge status={comparison.status} />
             </ButtonRow>
             <SmallText>
-                Evidence status is separate from your saved decision. Current means unchanged within
-                supported inventory coverage, not safe to remove or live verification.
+                Your decision is unchanged. “Current” means the scan found no change in the evidence it could check. It does not mean the object is safe to remove.
             </SmallText>
             <ReviewCoveragePanel current={comparison.current?.coverage} baseline={comparison.baseline?.evidence.coverage}
                 canDrillTo={canDrillTo} onDrillTo={onDrillTo} />
@@ -67,11 +66,11 @@ export function ReviewFreshnessPanel({
                 <dd>
                     {comparison.baseline
                         ? `${comparison.baseline.capturedAt} by ${comparison.baseline.capturedBy}`
-                        : 'No supported baseline'}
+                        : 'No past evidence to compare'}
                 </dd>
-                <dt>Baseline scan</dt>
+                <dt>Scan saved with review</dt>
                 <dd>{comparison.baseline?.evidence.scanId ?? 'Not captured'}</dd>
-                <dt>Compared scan</dt>
+                <dt>Scan used for comparison</dt>
                 <dd>{comparison.comparedScanId ?? 'Unavailable'}</dd>
             </DefinitionList>
             <ul>
@@ -81,7 +80,7 @@ export function ReviewFreshnessPanel({
             </ul>
             {comparison.limitations.length ? (
                 <InlineNotice>
-                    <strong>Verification limits</strong>
+                    <strong>What could not be checked</strong>
                     <ul>
                         {(showAllLimits ? comparison.limitations : comparison.limitations.slice(0, 4)).map((reason) => (
                             <li key={reason}>{reason}</li>
@@ -92,10 +91,7 @@ export function ReviewFreshnessPanel({
                 </InlineNotice>
             ) : null}
             <SmallText>
-                Fingerprints cover returned configuration and parsed direct relationships, not
-                lookup contents, external callers, scripts, or unsupported dynamic references.
-                Changes to those require separate investigation. No longer observed never means
-                deleted.
+                This compares settings and direct links found by the scan. Check lookup contents, scripts, external users, and links built at runtime separately. An object not seen in the scan may still exist.
             </SmallText>
             <ButtonRow>
                 <StyledButton

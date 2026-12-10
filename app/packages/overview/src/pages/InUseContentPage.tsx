@@ -42,6 +42,8 @@ import { InventorySnapshot, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
 import { navigateToView, readQueryParam } from '../utils/navigation';
+import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
+import { evidenceWindowFresh } from '../services/usage';
 
 function reasonLabel(row: InUseRow): string {
     return (
@@ -152,23 +154,29 @@ export function InUseContentPage({
     const { navigate } = useReviewNavigation();
     const policies = useContext(AppPolicyContext);
     const now = useEvidenceClock();
-    const [mode, setMode] = useState(readQueryParam('object') ? 'selected' : 'evidence');
+    const [restored] = useState(() => readInvestigationHistory<{
+        mode: string; startIds: string[]; activity: InUseOptions['activity']; includeRetained: boolean; successfulOnly: boolean;
+        findStart: string; pickerId: string; type: string; app: string; query: string; page: number; inspectedId: string;
+    }>('inuse'));
+    const [mode, setMode] = useState(restored.mode ?? (readQueryParam('object') ? 'selected' : 'evidence'));
     const [startIds, setStartIds] = useState<string[]>(() =>
-        readQueryParam('object') ? [readQueryParam('object')] : [],
+        restored.startIds ?? (readQueryParam('object') ? [readQueryParam('object')] : []),
     );
     const [activity, setActivity] = useState<InUseOptions['activity']>(
-        readQueryParam('activity') === 'none' ? 'none' : 'all',
+        restored.activity ?? (readQueryParam('activity') === 'none' ? 'none' : 'all'),
     );
-    const [includeRetained, setIncludeRetained] = useState(true);
-    const [successfulOnly, setSuccessfulOnly] = useState(false);
-    const [findStart, setFindStart] = useState('');
-    const [pickerId, setPickerId] = useState('');
-    const [type, setType] = useState('all');
-    const [app, setApp] = useState('all');
-    const [query, setQuery] = useState('');
+    const [includeRetained, setIncludeRetained] = useState(restored.includeRetained ?? true);
+    const [successfulOnly, setSuccessfulOnly] = useState(restored.successfulOnly ?? false);
+    const [findStart, setFindStart] = useState(restored.findStart ?? '');
+    const [pickerId, setPickerId] = useState(restored.pickerId ?? '');
+    const [type, setType] = useState(restored.type ?? 'all');
+    const [app, setApp] = useState(restored.app ?? 'all');
+    const [query, setQuery] = useState(restored.query ?? '');
     const [filterNotice, setFilterNotice] = useState('');
-    const [page, setPage] = useState(0);
-    const [inspectedId, setInspectedId] = useState('');
+    const [page, setPage] = useState(restored.page ?? 0);
+    const [inspectedId, setInspectedId] = useState(restored.inspectedId ?? '');
+    useInvestigationHistory('inuse', { mode, startIds, activity, includeRetained, successfulOnly, findStart, pickerId,
+        type, app, query, page, inspectedId });
     const [requestedScanId] = useState(() => readQueryParam('scan'));
     const pathIndex = useMemo(() => snapshot ? buildDependencyIndex(snapshot.objects, snapshot.edges) : null, [snapshot]);
     const report = useMemo(
@@ -201,6 +209,13 @@ export function InUseContentPage({
             policies.store,
         ],
     );
+    let emptyReportMessage = 'No starting objects match the activity and Retain options you selected. Adjust those options or choose starting objects yourself. Missing observations are not evidence of inactivity.';
+    if (report?.rows.length) { emptyReportMessage = 'No objects match the display filters. Clear a filter to see the report results.'; }
+    else if (mode === 'selected') {
+        emptyReportMessage = startIds.length ? 'The current scan could not verify the selected starting objects. Choose an object from the current inventory.' : 'Choose at least one starting object to see what it requires.';
+    } else if (activity !== 'none' && (!report?.usage?.matchesCurrentInventory || !evidenceWindowFresh(report.usage.windowEnd, now))) {
+        emptyReportMessage = 'There is no current activity evidence for this inventory and no matching Retain decisions in this report. Choose starting objects or check activity in Settings. This does not show that objects are unused.';
+    }
     const objects = useMemo(
         () => new Map(snapshot?.objects.map((object) => [object.objectId, object]) ?? []),
         [snapshot],
@@ -260,7 +275,7 @@ export function InUseContentPage({
         <>
             <PageHeader
                 title="In-use & required content"
-                subtitle="Observed activity, individual Retain decisions, app-wide policies, and their supported outbound requirements. Customer content stays read-only."
+                subtitle="See objects with recorded activity or a decision to keep them, plus the objects they depend on."
                 actions={
                     <ExportMenu
                         label="Export required-content report"
@@ -421,7 +436,7 @@ export function InUseContentPage({
             {mode === 'selected' ? (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Explicit starting objects</CardTitle>
+                        <CardTitle>Objects you chose</CardTitle>
                     </CardHeader>
                     <ButtonRow>
                         {startIds.map((id) => (
@@ -436,33 +451,27 @@ export function InUseContentPage({
                         ))}
                         {!startIds.length ? (
                             <p>
-                                Choose a starting object. No unrelated object is selected
-                                automatically.
+                                Choose an object to see what it depends on.
                             </p>
                         ) : null}
                         <p>
-                            Picker shows up to 200 matches; refine the search. Explicit selection
-                            does not claim observed activity.
+                            The picker shows up to 200 matches. Narrow your search if needed. Selecting an object does not mean it was used.
                         </p>
                     </ButtonRow>
                 </Card>
             ) : (
                 <p>
-                    Only current, attributable observations count. Saved-search telemetry does not
-                    distinguish scheduled from manual saved-search executions. Historical activity
-                    is not silently reused.
+                    Only recent activity that can be matched to an object counts. The logs do not tell us whether a saved search ran on a schedule or by hand.
                 </p>
             )}
             <InlineNotice role="status">
                 <strong>
                     {report?.truncated
-                        ? 'Truncated footprint — incomplete results'
-                        : 'Partial coverage — not a migration manifest'}
+                        ? 'The report hit a limit'
+                        : 'The report may miss some dependencies'}
                 </strong>
                 <p>
-                    Absence from this report is not proof of inactivity or removal eligibility.
-                    Individual Retain and app-policy retention are separate from observed usage. Review the coverage and
-                    limitations below before relying on this list.
+                    An object missing from this list may still be in use. A decision to keep it is separate from recorded activity. Do not use this list alone to plan a migration or removal.
                 </p>
             </InlineNotice>
             {report && requestedScanId && requestedScanId !== report.scanId ? (
@@ -470,8 +479,7 @@ export function InUseContentPage({
                     <strong>Inventory changed since the originating investigation</strong>
                     <p>
                         The link came from scan {requestedScanId}; this report uses {report.scanId}.
-                        Explicit starting identities are preserved; missing definitions are
-                        disclosed rather than substituted.
+                        Your starting objects stay selected. The report marks any that this scan could not find.
                     </p>
                 </InlineNotice>
             ) : null}
@@ -481,22 +489,22 @@ export function InUseContentPage({
                         <SummaryMetric
                             label="Starting objects"
                             value={String(report.rootCount)}
-                            hint="Deduplicated observed, retained, or explicit roots"
+                            hint="Objects with activity, a keep decision, or your selection"
                         />
                         <SummaryMetric
-                            label="Included identities"
+                            label="Objects in the report"
                             value={String(report.rows.length)}
-                            hint="Roots plus every traversed supported dependency"
+                            hint="Starting objects plus the dependencies found"
                         />
                         <SummaryMetric
-                            label="Traversed references"
+                            label="Dependency links followed"
                             value={String(report.relationships.length)}
-                            hint="Outbound only; containment is excluded"
+                            hint="Follows what each object uses; app membership is not a dependency"
                         />
                         <SummaryMetric
                             label="Coverage limitations"
                             value={String(report.gaps.length)}
-                            hint="Explicit gaps, not hidden exclusions"
+                            hint="Parts of the report that could not be checked"
                         />
                     </MetricGrid>
                     <Card>
@@ -696,13 +704,12 @@ export function InUseContentPage({
                                 </StyledButton>
                             </FilterBar>
                             <p>
-                                Display filters do not change the dependency closure. Exports
-                                identify full versus filtered scope.
+                                Filters change what you see, not which dependencies the report checks. Exports say whether they include all or only matching results.
                             </p>
                             <Card>
                                 <CardHeader>
                                     <CardTitle ref={listTitle} tabIndex={-1}>
-                                        {filtered.length} included identities
+                                        {filtered.length} objects shown
                                     </CardTitle>
                                     <ResultPagination
                                         page={currentPage}
@@ -760,6 +767,7 @@ export function InUseContentPage({
                                                             <td>
                                                                 {row.via ? (
                                                                     <RowButton
+                                                                        aria-label={`Inspect starting path through ${rows.get(row.via.parentId)?.name ?? row.via.parentId}`}
                                                                         onClick={() =>
                                                                             setInspectedId(
                                                                                 row.via!.parentId,
@@ -789,7 +797,7 @@ export function InUseContentPage({
                                         <p>
                                             {isLoading
                                                 ? 'Loading verified inventory…'
-                                                : 'No identities match this starting set and display scope. Collect current usage, include Retain decisions, or explicitly choose starting objects. Missing observations are not evidence of inactivity.'}
+                                                : emptyReportMessage}
                                         </p>
                                     </EmptyState>
                                 )}
@@ -806,9 +814,7 @@ export function InUseContentPage({
                             ))}
                         </EvidenceList>
                         <p>
-                            Full JSON includes all diagnostics, parameters, root reasons, and
-                            traversed relationships. CSV parent/root IDs preserve a compact witness
-                            chain; export coverage CSV alongside object CSV.
+                            Full JSON includes settings, limits, and dependency paths. If you use CSV, export the coverage report alongside the object list.
                         </p>
                     </Card>
                 </>
@@ -818,7 +824,7 @@ export function InUseContentPage({
                         <p>
                             {isLoading
                                 ? 'Loading verified inventory…'
-                                : 'No verified snapshot is cached. Run a live scan from Settings.'}
+                                : 'No inventory results yet. Run a scan from Settings.'}
                         </p>
                     </EmptyState>
                 </Card>

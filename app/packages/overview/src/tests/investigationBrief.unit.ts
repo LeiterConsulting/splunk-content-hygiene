@@ -13,7 +13,7 @@ test('a brief preserves a saved decision, uses the shared comparison and never g
     expect(report.decision.evidenceStatus).toBe('current');
     expect(report.known).toMatchObject({ incoming: 0, outgoing: 0, usageValidity: 'unsupported' });
     expect(report.nextCheck.action).toBe('relationships');
-    expect(report.limitation).toMatch(/not live verification, complete dependency coverage or removal approval/);
+    expect(report.limitation).toMatch(/does not approve removal/);
     expect(JSON.stringify([item, data, saved])).toBe(bytes);
 });
 
@@ -22,7 +22,7 @@ test('a projection without graph and caller diagnostics produces the same select
     const full = investigationBrief({ identity, object: item, scan: data.scan, review: saved, now });
     const projected = { ...item }; delete projected.callerContext;
     expect(investigationBrief({ identity, object: projected, scan: data.scan, review: saved, now })).toEqual(full);
-    expect(full.known.usageLabel).toMatch(/5 attributable activity/);
+    expect(full.known.usageLabel).toMatch(/5 activity records/);
     expect(full.nextCheck.action).toBe('relationships');
 });
 
@@ -32,14 +32,14 @@ test.each([null, undefined])('no current object (%s) is unknown, never a histori
     expect(report.object.presence).toBe('not_observed');
     expect(report.known.incoming).toBeNull(); expect(report.known.outgoing).toBeNull();
     expect(report.decision.stage).toBe('confirmed_eligible'); expect(report.decision.evidenceStatus).toBe('cannot_verify');
-    expect(report.nextCheck.action).toBe('changes'); expect(report.uncertainty.preview).toMatch(/Removal, rename and visibility remain unverified/);
+    expect(report.nextCheck.action).toBe('changes'); expect(report.uncertainty.preview).toMatch(/may have been renamed, removed, or hidden/);
 });
 
 test('unavailable inventory does not establish current presence or absence', () => {
     const { item, saved, now, identity } = briefFixture();
     const report = investigationBrief({ identity, object: item, review: saved, now });
     expect(report.object.presence).toBe('unavailable'); expect(report.known.incoming).toBeNull();
-    expect(report.uncertainty.preview).toMatch(/Current inventory is unavailable/);
+    expect(report.uncertainty.preview).toMatch(/Scan results are unavailable/);
 });
 
 test.each(['identity', 'scan'])('mismatched %s cannot supply current counts', mismatch => {
@@ -47,7 +47,7 @@ test.each(['identity', 'scan'])('mismatched %s cannot supply current counts', mi
     if (mismatch === 'identity') { item.objectId = 'different'; } else { item.inventoryScanId = 'different'; }
     const report = investigationBrief({ identity, object: item, scan: data.scan, review: saved, now });
     expect(report.object.presence).toBe('unavailable'); expect(report.known.incoming).toBeNull();
-    expect(report.uncertainty.preview).toMatch(/provenance does not match/);
+    expect(report.uncertainty.preview).toMatch(/belongs to a different object or scan/);
 });
 
 test('a different identity’s review is ignored without changing it', () => {
@@ -98,7 +98,7 @@ test.each(['expired', 'invalid', 'future', 'retained', 'failed', 'errors'])('sna
     const report = investigationBrief({ identity, object: item, scan: data.scan, now });
     if (state === 'retained') { expect(report.snapshot.retainedBaseline).toBe(true); }
     else { expect(report.nextCheck.action).toBe('scan'); }
-    expect(report.limitation).toMatch(/do not collect data or save a decision/);
+    expect(report.limitation).toMatch(/without running a scan or saving a decision/);
 });
 
 test('global partial status does not replace object-scoped coverage or the appropriate next check', () => {
@@ -119,7 +119,7 @@ test.each(['not_measured', 'historical', 'modified', 'expired', 'partial', 'zero
     if (state === 'partial') { item.usageEvidence!.coverage = 'partial'; item.usageEvidence!.observationCount = 0; }
     if (state === 'zero') { item.usageEvidence!.observationCount = 0; }
     const report = investigationBrief({ identity, object: item, scan: data.scan, now });
-    expect(report.known.usageLabel).toMatch(state === 'zero' ? /does not prove/ : /unknown|cannot establish/);
+    expect(report.known.usageLabel).toMatch(state === 'zero' ? /may still be in use/ : /not been checked|too old|do not cover/);
     expect(report.nextCheck.action).toBe(state === 'zero' ? 'relationships' : 'usage');
 });
 

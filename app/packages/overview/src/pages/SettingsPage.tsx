@@ -29,24 +29,26 @@ import {
     InventorySnapshot,
     ReviewRecord,
     ScanProgress,
+    ScanSummary,
     UsageSummary,
     UsageWindowDays,
 } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
+import { readQueryParam } from '../utils/navigation';
 
 const collections = [
-    ['ch_objects', 'Normalized content inventory', 'Defined'],
-    ['ch_edges', 'Directional dependency evidence', 'Defined'],
+    ['ch_objects', 'Objects found by scans', 'Defined'],
+    ['ch_edges', 'Links between objects', 'Defined'],
     ['ch_findings', 'Scan-specific review findings', 'Defined'],
     ['ch_owners', 'Ownership summaries', 'Defined'],
-    ['ch_usage_evidence', 'Bounded usage observations and source coverage', 'Defined'],
+    ['ch_usage_evidence', 'Activity counts and dates covered by the logs', 'Defined'],
     ['ch_exemptions', 'Protected-content and review exemptions', 'Defined'],
-    ['ch_scan_runs', 'Scan lifecycle and warnings', 'Defined'],
+    ['ch_scan_runs', 'Scan status and warnings', 'Defined'],
     ['ch_settings', 'Application settings', 'Defined'],
     ['ch_reviews', 'Preserved legacy review decisions (read-only in the app)', 'Defined'],
-    ['ch_review_revisions', 'Conflict-safe review revision journal', 'Defined'],
-    ['ch_app_policy_revisions', 'Independent exact-app retention policy history', 'Defined'],
+    ['ch_review_revisions', 'Saved review history', 'Defined'],
+    ['ch_app_policy_revisions', 'History of app-wide rules', 'Defined'],
 ];
 
 interface SettingsPageProps {
@@ -63,19 +65,26 @@ function startingStage(
     usageWindowDays: UsageWindowDays,
 ): string {
     if (mode === 'bounded') {
-        return 'Starting bounded live inventory';
+        return 'Starting quick scan';
     }
     if (mode === 'full') {
-        return 'Starting complete live inventory';
+        return 'Starting full inventory scan';
     }
-    return `Starting ${usageWindowDays}-day usage evidence scan`;
+    return `Checking ${usageWindowDays} days of activity`;
+}
+
+function scanTypeLabel(type?: ScanSummary['scanType']): string {
+    if (type === 'bounded') { return 'Quick scan'; }
+    if (type === 'full') { return 'Full inventory scan'; }
+    if (type === 'usage') { return 'Usage check'; }
+    return type ?? 'Not run';
 }
 
 function inventoryMatchLabel(usage: UsageSummary | null | undefined): string {
     if (!usage) {
         return '—';
     }
-    return usage.matchesCurrentInventory ? 'Current inventory' : 'Earlier inventory snapshot';
+    return usage.matchesCurrentInventory ? 'Matches the displayed scan' : 'From an earlier scan';
 }
 
 export function SettingsPage({
@@ -91,7 +100,9 @@ export function SettingsPage({
     const [isRunning, setIsRunning] = useState(false);
     const [runningMode, setRunningMode] = useState<'bounded' | 'full' | 'usage' | null>(null);
     const [usageWindowDays, setUsageWindowDays] = useState<UsageWindowDays>(90);
-    const displayedScan = snapshot?.latestCheck ?? snapshot?.scan ?? null;
+    const [requestedScanDetails, setRequestedScanDetails] = useState(() => readQueryParam('scanDetails'));
+    const displayedScan = requestedScanDetails && snapshot?.scan.scanId === requestedScanDetails
+        ? snapshot.scan : snapshot?.latestCheck ?? snapshot?.scan ?? null;
     let runFreshness = 'Not measured';
     if (snapshot?.usage) {
         runFreshness =
@@ -105,6 +116,7 @@ export function SettingsPage({
         : 0;
 
     const handleRunScan = async (mode: 'bounded' | 'full' | 'usage'): Promise<void> => {
+        setRequestedScanDetails('');
         setIsRunning(true);
         setRunningMode(mode);
         setScanError(null);
@@ -138,7 +150,7 @@ export function SettingsPage({
         <>
             <PageHeader
                 title="Settings & Scan Status"
-                subtitle="Verify cached-data freshness and collector readiness without launching work during navigation."
+                subtitle="See when the app last checked your Splunk data. Start an inventory or activity check here when you need one."
                 actions={
                     <ExportMenu label="Export scan report" disabled={!displayedScan} items={[
                         { label: 'Scan report CSV', onClick: () =>
@@ -207,13 +219,12 @@ export function SettingsPage({
 
             <InlineNotice>
                 {snapshot
-                    ? 'Every page is reading this live KV Store snapshot. Inventory scans collect configuration and dependencies; an on-demand usage scan runs bounded read-only searches against native Splunk telemetry and stores only derived evidence in app-local KV Store.'
-                    : 'No fallback dataset is used. Run a bounded scan for a quick check or a complete scan for paginated inventory and dependency analysis. Neither scan changes customer content.'}
+                    ? 'Pages show saved scan results. Inventory checks what exists and how it connects. Usage checks recent activity in Splunk logs. Neither changes your Splunk objects.'
+                    : 'Start with a quick scan to check access, or run a full scan to build the inventory. Neither changes your Splunk objects.'}
             </InlineNotice>
             {!canCollect ? (
                 <InlineNotice>
-                    Collection requires the Content Hygiene operator role. Your current role can
-                    review the verified inventory.
+                    You can view scan results. To run a scan, ask a Content Hygiene operator.
                 </InlineNotice>
             ) : null}
             {isRunning ? (
@@ -231,7 +242,7 @@ export function SettingsPage({
             {(snapshotLoadError || scanError) && (
                 <SpacedBlock>
                     <InlineNotice role="alert">
-                        {scanError ?? `Live snapshot is unavailable: ${snapshotLoadError}`}
+                        {scanError ?? `Could not load scan results: ${snapshotLoadError}`}
                     </InlineNotice>
                 </SpacedBlock>
             )}
@@ -255,7 +266,7 @@ export function SettingsPage({
                 <TwoColumnGrid>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Latest scan</CardTitle>
+                            <CardTitle>{requestedScanDetails && displayedScan?.scanId === requestedScanDetails ? 'Scan used for this inventory' : 'Latest scan'}</CardTitle>
                             <ButtonRow>
                                 <StyledButton
                                     type="button"
@@ -264,8 +275,8 @@ export function SettingsPage({
                                     onClick={() => handleRunScan('bounded')}
                                 >
                                     {runningMode === 'bounded'
-                                        ? 'Running bounded scan…'
-                                        : 'Run bounded live scan'}
+                                        ? 'Running quick scan…'
+                                        : 'Run quick scan'}
                                 </StyledButton>
                                 <StyledButton
                                     type="button"
@@ -274,18 +285,25 @@ export function SettingsPage({
                                 >
                                     {runningMode === 'full'
                                         ? 'Running full scan…'
-                                        : 'Run complete live scan'}
+                                        : 'Run full inventory scan'}
                                 </StyledButton>
                             </ButtonRow>
                         </CardHeader>
                         <CardBody>
+                            {requestedScanDetails && displayedScan && displayedScan.scanId !== requestedScanDetails ? <InlineNotice>The requested scan is not in the current inventory. Details below are for a different scan.</InlineNotice> : null}
+                            {displayedScan?.warnings.length ? <CollapsiblePanel appearance="subtle" title={`Scan warnings (${displayedScan.warnings.length})`}
+                                defaultOpen={Boolean(requestedScanDetails)} renderChildrenWhenCollapsed={false}>
+                                <SmallText>Warnings explain what this scan could not verify. Check the affected source before relying on a missing object or link. A new scan can update results, but does not fix permissions or unsupported checks.</SmallText>
+                                <EvidenceList>{[...new Set(displayedScan.warnings)].map(warning => <li key={warning}>{warning}</li>)}</EvidenceList>
+                            </CollapsiblePanel> : null}
+                            <SmallText>A quick scan checks access and reads up to 100 items per source. A full scan reads up to 10,000 per source and reports any gaps. Keep this tab open while scanning.</SmallText>
                             <DefinitionList>
                                 <dt>Scan ID</dt>
                                 <dd>{displayedScan?.scanId ?? '—'}</dd>
                                 <dt>Status</dt>
                                 <dd>{displayedScan?.status ?? 'Not run'}</dd>
                                 <dt>Scan type</dt>
-                                <dd>{displayedScan?.scanType ?? 'Not run'}</dd>
+                                <dd>{scanTypeLabel(displayedScan?.scanType)}</dd>
                                 <dt>Objects</dt>
                                 <dd>{displayedScan?.objectCount.toLocaleString() ?? '—'}</dd>
                                 <dt>Relationships</dt>
@@ -297,13 +315,13 @@ export function SettingsPage({
                                 <dt>Warnings</dt>
                                 <dd>{displayedScan?.warningCount ?? '—'}</dd>
                                 <dt>Data source</dt>
-                                <dd>{snapshot ? 'Live Splunk data' : 'None'}</dd>
+                                <dd>{snapshot ? 'Saved results from Splunk' : 'None'}</dd>
                                 <dt>Review library</dt>
                                 <dd>{reviews.length.toLocaleString()}</dd>
                             </DefinitionList>
                             {displayedScan?.collectorVersions?.props_precedence === '1.0.0' ? <section aria-label="Shared props scan diagnostics">
                                 <CollapsiblePanel appearance="subtle" title="Shared props context diagnostics">
-                                    <SmallText>Scan-time shared stanza observations, not runtime execution or complete effective-props coverage. Unverified and truncated contexts do not establish absence.</SmallText>
+                                    <SmallText>These checks show shared props rules the scan could read. They do not prove which rules ran or rule out links the scan did not find.</SmallText>
                                     <DefinitionList>
                                         <dt>Pattern/default coverage</dt><dd>{displayedScan.collectorVersions?.props_patterns === '1.0.0' ? 'Bounded caller matching recorded' : 'Not recorded; run a complete scan'}</dd>
                                         <dt>Producer-domain coverage</dt><dd>{displayedScan.collectorVersions?.props_domains === '1.0.0' ? 'Bounded same-dimension/default compatibility recorded' : 'Not recorded; run a complete scan'}</dd>
@@ -338,16 +356,6 @@ export function SettingsPage({
                                     <SmallText>Producer domains use declared field/output/namespace indexes, up to 5,000 candidates per source and 100,000 per scan. Bounded intersection processes at most 65,536 states per pair, two million work units per source and 20 million per scan. Defaults are only explicitly captured shared declarations. No event samples or lookup rows are read.</SmallText>
                                 </CollapsiblePanel>
                             </section> : null}
-                            {displayedScan && displayedScan.warnings.length > 0 ? (
-                                <SpacedBlock>
-                                    <strong>Collector warnings</strong>
-                                    <EvidenceList>
-                                        {displayedScan.warnings.map((warning) => (
-                                            <li key={warning}>{warning}</li>
-                                        ))}
-                                    </EvidenceList>
-                                </SpacedBlock>
-                            ) : null}
                         </CardBody>
                     </Card>
 
@@ -356,7 +364,7 @@ export function SettingsPage({
                             <CardTitle>Usage evidence</CardTitle>
                             <ButtonRow>
                                 <FilterField>
-                                    Observation window
+                                    Days to check
                                     <Select
                                         aria-label="Usage observation window"
                                         value={usageWindowDays}
@@ -388,28 +396,26 @@ export function SettingsPage({
                         </CardHeader>
                         <CardBody>
                             <InlineNotice>
-                                This operation creates bounded, on-demand Splunk search jobs. It
-                                does not edit, disable, or delete customer content. Raw user SPL and
-                                actor lists are not persisted.
+                                This checks Splunk logs for activity. It does not run your saved searches or change your objects. Only summary results are saved, not users’ raw searches or lists of users who ran them.
                             </InlineNotice>
                             <DefinitionList>
-                                <dt>Latest usage run</dt>
+                                <dt>Usage check ID</dt>
                                 <dd>{snapshot?.usage?.runId ?? 'Not run'}</dd>
                                 <dt>Status</dt>
                                 <dd>{snapshot?.usage?.status ?? 'Not run'}</dd>
                                 <dt>Coverage</dt>
                                 <dd>{snapshot?.usage?.coverage ?? 'Not measured'}</dd>
-                                <dt>Window</dt>
+                                <dt>Days checked</dt>
                                 <dd>
                                     {snapshot?.usage
                                         ? `${snapshot.usage.windowDays} days`
                                         : 'Not measured'}
                                 </dd>
-                                <dt>Eligible objects</dt>
+                                <dt>Objects that can be checked</dt>
                                 <dd>
                                     {snapshot?.usage?.eligibleObjectCount.toLocaleString() ?? '—'}
                                 </dd>
-                                <dt>Complete-window objects</dt>
+                                <dt>Objects with logs for the full period</dt>
                                 <dd>
                                     {snapshot?.usage?.fullyCoveredObjectCount.toLocaleString() ??
                                         '—'}
@@ -420,14 +426,14 @@ export function SettingsPage({
                                 </dd>
                                 <dt>Inventory match</dt>
                                 <dd>{inventoryMatchLabel(snapshot?.usage)}</dd>
-                                <dt>Run freshness</dt>
+                                <dt>How recent the results are</dt>
                                 <dd>{runFreshness}</dd>
                                 <dt>Window ended</dt>
                                 <dd>{snapshot?.usage?.windowEnd ?? 'Not measured'}</dd>
                             </DefinitionList>
                             {snapshot?.usage?.sources.length ? (
                                 <SpacedBlock>
-                                    <strong>Telemetry sources</strong>
+                                    <strong>Logs checked</strong>
                                     <EvidenceList>
                                         {snapshot.usage.sources.map((source) => (
                                             <li key={source.sourceId}>
@@ -461,20 +467,20 @@ export function SettingsPage({
                         </CardHeader>
                         <CardBody>
                             <DefinitionList>
-                                <dt>Support baseline</dt>
+                                <dt>Minimum version</dt>
                                 <dd>Splunk Enterprise 10.2.5 or later; see the compatibility policy for exact tested builds.</dd>
                                 <dt>Frontend</dt>
                                 <dd>Splunk UI Toolkit / React</dd>
                                 <dt>App ID</dt>
                                 <dd>content_hygiene</dd>
-                                <dt>Safety boundary</dt>
-                                <dd>Read-only customer content</dd>
-                                <dt>Bounded scan limit</dt>
-                                <dd>100 records per collector</dd>
-                                <dt>Complete scan cap</dt>
-                                <dd>10,000 records per collector</dd>
-                                <dt>Execution model</dt>
-                                <dd>Explicit, browser-session scan</dd>
+                                <dt>Changes to Splunk objects</dt>
+                                <dd>None. Reviews are saved only in Content Hygiene.</dd>
+                                <dt>Quick scan limit</dt>
+                                <dd>100 records per source</dd>
+                                <dt>Full scan limit</dt>
+                                <dd>10,000 records per source</dd>
+                                <dt>When scans run</dt>
+                                <dd>Only when started here. Keep this tab open.</dd>
                                 <dt>Interaction coverage</dt>
                                 <dd>Declared navigation/workflow targets only. No link, field token or workflow search is executed.</dd>
                             </DefinitionList>
@@ -487,7 +493,7 @@ export function SettingsPage({
                 <SpacedBlock>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Latest collector results</CardTitle>
+                            <CardTitle>What each source returned</CardTitle>
                         </CardHeader>
                         <TableScroller>
                             <Table>
@@ -528,7 +534,7 @@ export function SettingsPage({
             <SpacedBlock>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Application-owned collections</CardTitle>
+                        <CardTitle>Data stored by Content Hygiene</CardTitle>
                     </CardHeader>
                     <TableScroller>
                         <Table>

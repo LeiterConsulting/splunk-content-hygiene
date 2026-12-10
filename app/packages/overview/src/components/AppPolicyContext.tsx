@@ -45,7 +45,7 @@ export function AppPolicyProvider({ enabled, canManage, snapshot, reviews, revie
         ...(enabled ? { refresh, save } : {}) }), [store, protection, canManage, loading, enabled, refresh, save, reviews, reviewsVerified]);
     return <AppPolicyContext.Provider value={value}>
         {enabled && !store.verified ? <InlineNotice role={loading ? 'status' : 'alert'}>
-            {store.error} Policy status is unknown, not “unprotected.” Individual reviews are unchanged.
+            {store.error} We cannot tell whether app-wide protection applies. Saved reviews are unchanged.
         </InlineNotice> : null}
         {children}
     </AppPolicyContext.Provider>;
@@ -56,7 +56,7 @@ export function AppRetentionNotice({ object }: { object: ContentObject }): React
     const reason = protection.get(object.objectId);
     if (!reason?.blocksCleanup) { return null; }
     return <InlineNotice aria-label="App retention policy protection">
-        <strong>{reason.status === 'retained' ? 'Retained by app policy.' : 'Policy protection needs verification.'}</strong> {reason.detail}
+        <strong>{reason.status === 'retained' ? 'Protected by an app-wide rule.' : 'Check whether app-wide protection applies.'}</strong> {reason.detail}
         {reason.policy ? <span> Policy revision {reason.policy.revision_number} · {reason.policy.updated_by} · {reason.policy.updated_at}.</span> : null}
     </InlineNotice>;
 }

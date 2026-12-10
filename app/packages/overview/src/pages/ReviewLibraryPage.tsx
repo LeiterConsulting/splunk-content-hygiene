@@ -305,7 +305,7 @@ export function ReviewLibraryPage({
 
     if (isLoading && !snapshot) {
         return <>
-            <PageHeader title="Review Library" subtitle="Loading verified inventory and saved review evidence." />
+            <PageHeader title="Review Library" subtitle="Loading scan results and saved reviews." />
             <Card><EmptyState><div>
                 <strong>Loading review evidence…</strong>
                 <p>Saved decisions remain unchanged. Object presence is not yet known.</p>
@@ -313,11 +313,28 @@ export function ReviewLibraryPage({
         </>;
     }
 
+    if (!reviews.length && !selectedReview) {
+        let title = 'No saved reviews yet';
+        if (isLoading) { title = 'Loading the review library…'; }
+        else if (loadError) { title = 'Review status is unavailable'; }
+        return <>
+            <PageHeader title="Review Library" subtitle="Find saved decisions and notes without changing the original Splunk objects." />
+            {loadError ? <InlineNotice role="alert">{loadError}</InlineNotice> : null}
+            <Card><EmptyState><div>
+                <strong>{title}</strong>
+                <p>{isLoading || loadError ? 'Saved decisions remain unchanged.' : 'Open a candidate or find an object in Explorer. Use Review decision to save a note or decision here.'}</p>
+                {!isLoading && loadError && workflow.refresh ? <StyledButton onClick={() => workflow.refresh!().catch(() => undefined)}>Retry loading reviews</StyledButton> : null}
+                {!isLoading && !loadError ? <StyledButton $primary onClick={() => navigate(() => navigateToView('candidates'))}>Find candidates</StyledButton> : null}
+            </div></EmptyState></Card>
+            <AppPoliciesPanel snapshot={snapshot} />
+        </>;
+    }
+
     return (
         <>
             <PageHeader
                 title="Review Library"
-                subtitle="Build a durable, app-local investigation queue without modifying any Splunk knowledge object."
+                subtitle="Find saved decisions and notes. Check whether the evidence has changed before using a past decision."
                 actions={!selectedReview ?
                     <ButtonRow>
                         <StyledButton onClick={() => navigate(() => navigateToView('inuse', { activity: 'none' }))}>Retained content report</StyledButton>
@@ -354,33 +371,33 @@ export function ReviewLibraryPage({
             {!selectedReview ? <AppPoliciesPanel snapshot={snapshot} /> : null}
             <MetricGrid aria-label="Review workflow summary">
                 <SummaryMetric
-                    label="Active library records"
+                    label="Active reviews"
                     value={activeReviews.length.toLocaleString()}
-                    hint={`${reviews.length - activeReviews.length} archived; decisions and history remain durable`}
+                    hint={`${reviews.length - activeReviews.length} archived (history kept)`}
                     accent="info"
                 />
                 <SummaryMetric
                     label="Investigating"
                     value={stageCount('investigating').toLocaleString()}
-                    hint="Evidence collection in progress"
+                    hint="Still being checked"
                     accent="warning"
                 />
                 <SummaryMetric
                     label="Awaiting owner"
                     value={stageCount('awaiting_owner').toLocaleString()}
-                    hint="Needs content-owner confirmation"
+                    hint="Waiting for the object’s owner"
                     accent="warning"
                 />
                 <SummaryMetric
                     label="Confirmed eligible"
                     value={stageCount('confirmed_eligible').toLocaleString()}
-                    hint="Saved decision; check current evidence before relying on it"
+                    hint="Reviewer decision, not permission to remove"
                     accent="positive"
                 />
                 <SummaryMetric
                     label="Retain / blocked"
                     value={(stageCount('retain') + stageCount('blocked')).toLocaleString()}
-                    hint="Excluded or prevented from cleanup"
+                    hint="Marked to keep or not ready for cleanup"
                     accent="neutral"
                 />
             </MetricGrid>
@@ -535,8 +552,7 @@ export function ReviewLibraryPage({
                                         : 'No matching review records'}
                                 </strong>
                                 <p>
-                                    Add a candidate or dependency object to the library, or clear
-                                    the filters.
+                                    {libraryFilter === 'active' && !activeReviews.length ? 'No active reviews. Choose Archived reviews to see retained history.' : 'Clear a filter to see more saved reviews.'}
                                 </p>
                             </div>
                         </EmptyState>
@@ -621,10 +637,10 @@ export function ReviewLibraryPage({
                             </ButtonRow>
                             </div>
                             <ButtonRow>
-                                <StyledButton disabled={!objectById.has(selectedReview.objectId)}
+                                <StyledButton $primary disabled={!objectById.has(selectedReview.objectId)}
                                     onClick={() => navigate(() => navigateToView('dependencies', { object: selectedReview.objectId, scan: snapshot?.scan.scanId }))}>Explore dependencies</StyledButton>
                                 <StyledButton disabled={!objectById.has(selectedReview.objectId)}
-                                    onClick={() => navigate(() => navigateToView('candidates', { object: selectedReview.objectId }))}>View candidate evidence</StyledButton>
+                                    onClick={() => navigate(() => navigateToView('dependencies', { object: selectedReview.objectId, scan: snapshot?.scan.scanId, tab: 'impact' }))}>Assess removal impact</StyledButton>
                                 <ExportMenu label="Export this review" items={[
                                     { label: 'Selected review CSV', onClick: () => exportReviews([selectedReview], objectById, freshness, Boolean(snapshot), policies.protection) },
                                     { label: 'Selected review JSON', onClick: () => downloadJson('content-hygiene-review.json', { exportedAt: new Date().toISOString(), review: selectedReview, currentObject: objectById.get(selectedReview.objectId) ?? null, reviewEvidenceStatus: freshness.get(selectedReview.objectId), appPolicyProtection: policies.protection.get(selectedReview.objectId) ?? null }) },
@@ -633,8 +649,8 @@ export function ReviewLibraryPage({
                         </WorkspaceHeader>
                         {!selectedIsPresent ? <InlineNotice>
                             {snapshot
-                                ? 'This object is not visible in the latest cached scan. Its saved decision and historical health are retained; they are not a current inventory confirmation.'
-                                : 'Inventory is unavailable. This saved decision is retained; current object presence and health are unknown.'}
+                                ? 'This scan did not see the object. It may still exist. The saved decision is unchanged.'
+                                : 'Scan results are unavailable. The saved decision is still here, but we cannot check the object now.'}
                         </InlineNotice> : null}
                         <DetailSection>
                         <InvestigationBrief identity={{ objectId: selectedReview.objectId, name: selectedIsPresent ? selectedObject.name : selectedReview.objectName, objectType: selectedReview.objectType, app: selectedReview.app }}
@@ -663,7 +679,7 @@ export function ReviewLibraryPage({
                             />
                             </div>
                         </WorkspaceTabs.Panel>
-                        <WorkspaceTabs.Panel panelId="details" label="Object & usage details">
+                        <WorkspaceTabs.Panel panelId="details" label="Object & usage details" secondary>
                             <FactGrid>
                                 <dt>Type</dt>
                                 <dd>{selectedReview.objectType}</dd>
@@ -707,15 +723,15 @@ export function ReviewLibraryPage({
                                     <InlineNotice>Current field and usage evidence is unavailable. Historical review facts above are preserved, not a current inventory confirmation.</InlineNotice>}
                             </div>
                         </WorkspaceTabs.Panel>
-                        <WorkspaceTabs.Panel panelId="paths" label="Dependency paths">
+                        <WorkspaceTabs.Panel panelId="paths" label="Dependency paths" secondary>
                             {pathIndex && selectedIsPresent ? <PathPairPicker key={selectedReview.objectId} index={pathIndex} objectId={selectedReview.objectId}
                                 onInspect={id => navigate(() => navigateToView('dependencies', { object: id, scan: snapshot?.scan.scanId }))} /> :
                                 <InlineNotice>Current inventory is unavailable for this identity. The saved decision remains unchanged; no current path can be inferred from the historical review.</InlineNotice>}
                         </WorkspaceTabs.Panel>
-                        <WorkspaceTabs.Panel panelId="history" label="Revision history">
+                        <WorkspaceTabs.Panel panelId="history" label="Revision history" secondary>
                             <ReviewHistoryPanel objectId={selectedReview.objectId} />
                         </WorkspaceTabs.Panel>
-                        <WorkspaceTabs.Panel panelId="context" label="Caller context">
+                        <WorkspaceTabs.Panel panelId="context" label="Caller context" secondary>
                             {selectedIsPresent ? <CallerContextPanel key={selectedReview.objectId} object={selectedObject} /> :
                                 <InlineNotice>This object is not present in the current inventory. Its saved decision is preserved; current caller diagnostics are unavailable, not inferred from historical review data.</InlineNotice>}
                         </WorkspaceTabs.Panel>

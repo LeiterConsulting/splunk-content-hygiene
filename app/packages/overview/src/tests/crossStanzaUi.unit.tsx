@@ -55,7 +55,7 @@ test.each(['light', 'dark'] as const)('conditional order is keyboard accessible,
 });
 test.each(['light', 'dark'] as const)('legacy snapshots and empty recorded comparisons keep uncertainty explicit in %s', async scheme => {
     const user = userEvent.setup(); const { rerender } = render(frame(scheme, <CrossStanzaPropsPanel />));
-    expect(screen.getByText(/Not recorded by this snapshot/)).toBeVisible();
+    expect(screen.getByText(/This scan did not record the comparison/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Inspect cross-stanza order (0)' }));
     expect(screen.getByText(/No recorded comparison does not establish absence/)).toBeVisible();
     rerender(frame(scheme, <CrossStanzaPropsPanel rows={[]} />)); expect(screen.getByText('0 conditional order observation(s) · 0 unverified')).toBeVisible();
@@ -98,7 +98,9 @@ test.each(['light', 'dark'] as const)('Explorer and required-content export exac
 test.each(['light', 'dark'] as const)('Library preserves a v6 decision and exports current conditional context in %s', async scheme => {
     const { calculated, data, saved } = await evidenceFixture(); const user = userEvent.setup(); const original = JSON.stringify(saved);
     render(frame(scheme, <ReviewLibraryPage {...actions} snapshot={data} isLoading={false} loadError={null} reviews={[saved]} />));
-    await user.click(screen.getByRole('button', { name: calculated.name })); await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
+    await user.click(screen.getByRole('button', { name: calculated.name }));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
+    await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
     const region = screen.getByRole('region', { name: 'Cross-stanza props order' }); await user.click(within(region).getByRole('button', { name: 'Inspect cross-stanza order (1)' }));
     expect(within(region).getByRole('link', { name: 'higher-binding' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export this review' })); await user.click(screen.getByRole('menuitem', { name: 'Selected review JSON' }));

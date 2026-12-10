@@ -1,5 +1,6 @@
 import React from 'react';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
+import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import { ScanBanner, ScanMeta, SourceBadge, StyledButton } from '../AppStyles';
 import { ScanSummary } from '../types';
 import { navigateToView } from '../utils/navigation';
@@ -20,24 +21,18 @@ interface ScanStatusBannerProps {
     loadError: string | null;
 }
 
-function scanTitle(status: ScanSummary['status']): string {
-    if (status === 'partial') {
-        return 'Live inventory has coverage limitations';
-    }
-    if (status === 'failed') {
-        return 'Latest live inventory scan failed';
-    }
-    if (status === 'running') {
-        return 'Live inventory scan in progress';
-    }
-    return 'Live inventory cache ready';
+function scanTitle(scan: ScanSummary): string {
+    if (scan.status === 'failed') { return 'Inventory scan failed'; }
+    if (scan.status === 'running') { return 'Inventory scan in progress'; }
+    if (scan.status === 'partial' || scan.analysisStatus !== 'complete') { return 'Some inventory evidence is incomplete'; }
+    return 'Saved inventory ready';
 }
 
 function emptyScanTitle(isLoading: boolean, loadError: string | null): string {
     if (isLoading) {
-        return 'Loading live inventory';
+        return 'Loading inventory';
     }
-    return loadError ? 'Live inventory unavailable' : 'No live inventory cached';
+    return loadError ? 'Inventory unavailable' : 'No inventory scan yet';
 }
 
 function emptyScanMessage(isLoading: boolean, loadError: string | null): string {
@@ -45,8 +40,25 @@ function emptyScanMessage(isLoading: boolean, loadError: string | null): string 
         return loadError;
     }
     return isLoading
-        ? 'Reading application-owned KV Store collections.'
-        : 'Run a bounded live scan from Settings to populate the interface.';
+        ? 'Opening the saved scan results.'
+        : 'Go to Settings to run a scan. Scans do not change Splunk objects.';
+}
+
+function missingChecks(scan: ScanSummary): string[] {
+    const has = (keys: string[]): boolean =>
+        keys.every((key) => Object.prototype.hasOwnProperty.call(scan.collectorCounts, key));
+    const recorded = (key: string, version = '1.0.0'): boolean => scan.collectorVersions?.[key] === version;
+    return [
+        !has(['event_types', 'tag_bindings']) ? 'Event types and tags' : '',
+        !has(['field_extractions', 'field_aliases', 'calculated_fields', 'field_transforms']) ||
+            !['1.2.0', '1.3.0', '1.4.0'].includes(scan.collectorVersions?.field_lineage ?? '') ? 'Field extraction, lookup outputs, and related field checks' : '',
+        !recorded('props_precedence') ? 'Which shared props rules take priority' : '',
+        !recorded('props_cross_stanza') ? 'Priority between different matching props rules' : '',
+        !recorded('props_patterns') ? 'Props rules with patterns or defaults' : '',
+        !recorded('props_domains') ? 'Where field-producing rules could overlap' : '',
+        !recorded('props_callers') ? 'Searches that could use both field rules' : '',
+        !has(['workflow_actions', 'navigation']) || !recorded('interaction_dependencies', '1.0.1') ? 'Workflow actions and app navigation links' : '',
+    ].filter(Boolean);
 }
 
 export function ScanStatusBanner({
@@ -57,59 +69,36 @@ export function ScanStatusBanner({
     const { navigate } = useReviewNavigation();
     if (scan) {
         const timestamp = scan.completedAt ?? scan.startedAt;
-        let fieldNotice: string | null = null;
-        if (!['field_extractions', 'field_aliases', 'calculated_fields', 'field_transforms'].every(collector => Object.prototype.hasOwnProperty.call(scan.collectorCounts, collector))) {
-            fieldNotice = 'This snapshot predates field-lineage coverage. Run a new complete scan from Settings; existing decisions and baselines are unchanged.';
-        } else if (!['1.2.0', '1.3.0', '1.4.0'].includes(scan.collectorVersions?.field_lineage ?? '')) {
-            if (scan.collectorVersions?.field_lineage === '1.1.0') {
-                fieldNotice = 'This snapshot lacks current lookup-output and configuration-context evidence. Run a new complete scan; existing decisions and captured baselines are preserved.';
-            } else {
-                fieldNotice = 'This snapshot lacks current extraction-output attribution. Run a new complete scan from Settings; existing decisions and captured evidence are preserved.';
-            }
-        }
+        const missing = missingChecks(scan);
         let bannerState: 'ready' | 'warning' | 'error' = 'ready';
         if (scan.status === 'failed') { bannerState = 'error'; }
         else if (scan.status === 'partial' || scan.warningCount > 0 || scan.analysisStatus !== 'complete') { bannerState = 'warning'; }
         return (
             <ScanBanner aria-label="Scan status" $state={bannerState}>
                 <div>
-                    <strong>{scanTitle(scan.status)}</strong>
+                    <strong>{scanTitle(scan)}</strong>
+                    {scan.status === 'partial' || scan.analysisStatus !== 'complete' ? <div>Use these results to investigate. Missing objects or links are not evidence that they don’t exist.</div> : null}
                     {scan.retainedBaseline ? (
                         <div>
-                            A verified full-scan baseline is retained; a newer bounded or partial
-                            check did not replace it.
-                        </div>
-                    ) : null}
-                    {!['event_types', 'tag_bindings'].every(collector => Object.prototype.hasOwnProperty.call(scan.collectorCounts, collector)) ? (
-                        <div>
-                            This snapshot predates event-type/tag coverage. Run a new complete scan from Settings; existing review decisions are preserved.
-                        </div>
-                    ) : null}
-                    {fieldNotice ? <div>{fieldNotice}</div> : null}
-                    {scan.collectorVersions?.props_precedence !== '1.0.0' ? <div>This snapshot predates shared props precedence checks. Run a new complete scan; existing decisions and baselines are preserved.</div> : null}
-                    {scan.collectorVersions?.props_cross_stanza !== '1.0.0' ? <div>This snapshot lacks current conditional cross-stanza props comparisons. Run a new complete scan; existing decisions and baselines are unchanged.</div> : null}
-                    {scan.collectorVersions?.props_patterns !== '1.0.0' ? <div>This snapshot predates bounded props pattern/default caller coverage. Run a new complete scan; existing decisions and baselines are unchanged.</div> : null}
-                    {scan.collectorVersions?.props_domains !== '1.0.0' ? <div>This snapshot predates bounded props producer-domain compatibility. Run a new complete scan; existing decisions and baselines are unchanged.</div> : null}
-                    {scan.collectorVersions?.props_callers !== '1.0.0' ? <div>This snapshot predates caller-scoped cross-dimension producer evidence. Run a new complete scan; existing decisions and baselines are unchanged.</div> : null}
-                    {!['workflow_actions', 'navigation'].every(collector => Object.prototype.hasOwnProperty.call(scan.collectorCounts, collector)) || scan.collectorVersions?.interaction_dependencies !== '1.0.1' ? (
-                        <div>
-                            This snapshot predates current workflow/navigation coverage. Run a new complete scan from Settings; individual decisions, policy history and captured baselines are unchanged.
+                            Showing an earlier full scan. The newer check did not replace it.
                         </div>
                     ) : null}
                     <ScanMeta>
                         <span>
-                            {numberFormatter.format(scan.objectCount)} cached inventory objects
+                            {numberFormatter.format(scan.objectCount)} objects in this scan
                         </span>
                         <span aria-hidden="true">•</span>
-                        <span>{scan.warningCount} collector warnings</span>
-                        <span aria-hidden="true">•</span>
-                        <span>Analysis {scan.analysisStatus.replace(/_/g, ' ')}</span>
+                        <span>{scan.warningCount} scan {scan.warningCount === 1 ? 'warning' : 'warnings'}</span>
                     </ScanMeta>
+                    {missing.length ? <CollapsiblePanel appearance="subtle" title={`Checks not recorded (${missing.length})`} renderChildrenWhenCollapsed={false}>
+                        <p>A new full scan can check these areas. Your saved decisions and review evidence stay unchanged.</p>
+                        <ul>{missing.map((label) => <li key={label}>{label}</li>)}</ul>
+                    </CollapsiblePanel> : null}
                 </div>
                 <ScanMeta>
-                    <SourceBadge>Collected from Splunk</SourceBadge>
-                    <span>Snapshot captured {dateFormatter.format(new Date(timestamp))}</span>
-                    <StyledButton appearance="standalone" onClick={() => navigate(() => navigateToView('settings'))}>View scan details</StyledButton>
+                    <SourceBadge>Splunk scan results</SourceBadge>
+                    <span>Collected {dateFormatter.format(new Date(timestamp))}</span>
+                    <StyledButton appearance="standalone" onClick={() => navigate(() => navigateToView('settings', { scanDetails: scan.scanId }))}>View scan details</StyledButton>
                 </ScanMeta>
             </ScanBanner>
         );

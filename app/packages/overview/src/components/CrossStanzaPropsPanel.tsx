@@ -19,9 +19,9 @@ export function CrossStanzaPropsPanel({ rows, truncated = false }: { rows?: Cros
     const displayed = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
     return <WrappingEvidenceSection aria-label="Cross-stanza props order">
         <strong>Cross-stanza props order</strong>
-        <SmallText>{rows === undefined ? 'Not recorded by this snapshot. Run a new complete scan; saved decisions are unchanged.' :
+        <SmallText>{rows === undefined ? 'This scan did not record the comparison. A new full scan can check it. Saved decisions stay unchanged.' :
             `${rows.filter(row => row.status !== 'unverified').length} conditional order observation(s) · ${rows.filter(row => row.status === 'unverified').length} unverified`}</SmallText>
-        {truncated ? <SmallText role="status">Cross-stanza evidence reached a work or size ceiling. Additional contexts remain unverified.</SmallText> : null}
+        {truncated ? <SmallText role="status">This check hit a limit. Some rule comparisons are still unknown.</SmallText> : null}
         <CollapsiblePanel appearance="subtle" title={`Inspect cross-stanza order (${rows?.length ?? 0})`}>
             <SmallText>{CROSS_STANZA_LIMITATION}</SmallText>
             {rows?.length ? <>
@@ -36,7 +36,7 @@ export function CrossStanzaPropsPanel({ rows, truncated = false }: { rows?: Cros
                     <SmallText>{row.app} · {row.attribute} · {row.sourceLocation}</SmallText>
                     <SmallText>{crossStanzaReasonLabels[row.reason]}</SmallText>
                     {['priority', 'ascii'].includes(row.reason) ? <SmallText>Captured priority: this stanza {row.stanzaPriority ?? 'unverified'} · highest captured stanza {row.selectedPriority ?? 'unverified'}.</SmallText> : null}
-                    <SmallText>Declared conjunction: {row.selectors.length ? row.selectors.map(item => `${item.field}=${item.value}`).join(' AND ') : 'Not established by the supported grammar'}</SmallText>
+                    <SmallText>Search filters used: {row.selectors.length ? row.selectors.map(item => `${item.field}=${item.value}`).join(' AND ') : 'The app could not read the filters'}</SmallText>
                     <SmallText>Caller: <Link to={objectLink(row.callerObjectId)}>{row.callerObjectId}</Link></SmallText>
                     {row.status === 'lower' && row.selectedObjectId ? <SmallText>Higher captured binding: <Link to={objectLink(row.selectedObjectId)}>{row.selectedObjectId}</Link></SmallText> : null}
                     {row.competingObjectIds.length ? <CollapsiblePanel appearance="subtle" title={`Captured comparison members (${row.competingObjectIds.length})`}>

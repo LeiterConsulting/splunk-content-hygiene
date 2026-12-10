@@ -48,7 +48,7 @@ export function ReviewNavigationProvider({ children }: { children: React.ReactNo
             returnFocus={() => origin.current?.isConnected && origin.current.focus()}
             style={{ width: 520, maxWidth: 'calc(100vw - 32px)' }}>
             <Modal.Header title={draft.current.kind === 'policy' ? 'Leave unsaved policy changes?' : 'Leave unsaved review changes?'} />
-            <Modal.Body data-content-hygiene-portal="true">{draft.current.kind === 'policy' ? 'Your app retention policy draft has unsaved changes. Stay to save it, or discard this draft and continue. Saved policies and individual decisions will not be changed.' : 'Your investigation note, stage, or reviewer has unsaved changes. Stay to save them, or discard this draft and continue. The saved decision will not be changed.'}</Modal.Body>
+            <Modal.Body data-content-hygiene-portal="true">{draft.current.kind === 'policy' ? 'Your policy edits are not saved. Keep editing to save them, or discard the draft. The saved policy stays as it was.' : 'Your review edits are not saved. Keep editing to save them, or discard the draft. The saved review stays as it was.'}</Modal.Body>
             <Modal.Footer>
                 <StyledButton onClick={() => { const action = pending; draft.current.onDiscard?.(); draft.current = { ...draft.current, dirty: false }; origin.current = null; setPending(null); action?.(); }}>Discard draft and continue</StyledButton>
                 <StyledButton $primary onClick={() => setPending(null)}>Keep editing</StyledButton>

@@ -58,32 +58,32 @@ export const reviewStageOptions: Array<{
     {
         value: 'triage',
         label: 'Triage',
-        description: 'Saved for initial review and prioritization.',
+        description: 'Needs a first look.',
     },
     {
         value: 'investigating',
         label: 'Investigating',
-        description: 'Dependency, usage, and ownership evidence is under review.',
+        description: 'Checking links, activity, or ownership.',
     },
     {
         value: 'awaiting_owner',
         label: 'Awaiting owner',
-        description: 'An owner or subject-matter expert must confirm intent.',
+        description: 'Waiting for someone who knows this object to confirm what to do.',
     },
     {
         value: 'confirmed_eligible',
         label: 'Confirmed eligible',
-        description: 'Review evidence supports eligibility for a future cleanup process.',
+        description: 'The review supports planning cleanup. This does not approve removal.',
     },
     {
         value: 'retain',
         label: 'Retain',
-        description: 'The object was reviewed and should remain in place.',
+        description: 'Keep this object.',
     },
     {
         value: 'blocked',
         label: 'Blocked',
-        description: 'A dependency, policy, or missing evidence blocks a decision.',
+        description: 'Do not plan cleanup until the issue is resolved.',
     },
 ];
 

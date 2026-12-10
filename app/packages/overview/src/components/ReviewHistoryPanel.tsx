@@ -32,14 +32,11 @@ export function ReviewHistoryPanel({ objectId }: { objectId: string }): React.Re
             </StyledButton>
             {open ? <div id={panelId}>
                 <SmallText>
-                    Revisions are ordered by their server-enforced sequence, not the browser clock.
-                    New reviewer names and timestamps come from the authenticated server coordinator.
-                    Archiving preserves prior decisions. Privileged administrators can still alter KV data;
-                    this is application history, not a tamper-proof audit system.
+                    See who saved each change and when. The server sets the order and records the reviewer and time for new changes. Archiving keeps this history. Administrators with storage access can still change it, so it is not a tamper-proof audit log.
                 </SmallText>
                 {loading ? <SmallText role="status">Loading saved revisions…</SmallText> : null}
                 {error ? <InlineNotice role="alert">{error}</InlineNotice> : null}
-                {loaded && !rows.length ? <SmallText>No revision events yet. The original legacy record is preserved separately; the first edit starts its revision history.</SmallText> : null}
+                {loaded && !rows.length ? <SmallText>No changes saved yet. The original review is kept; its history starts with the first edit.</SmallText> : null}
                 <ButtonRow>
                     <StyledButton disabled={loading} onClick={() => load().catch(() => undefined)}>Refresh history</StyledButton>
                     <StyledButton disabled={!rows.length} onClick={() => downloadJson('content-hygiene-review-revisions.json', { objectId, exportedAt: new Date().toISOString(), revisions: rows, moreAvailable: nextBefore !== null })}>Export loaded revisions JSON</StyledButton>

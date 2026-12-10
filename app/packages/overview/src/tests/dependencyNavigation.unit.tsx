@@ -47,7 +47,7 @@ test.each(['light', 'dark'] as const)('an unavailable requested object never sub
     expect(screen.getByText('Requested object is unavailable')).toBeVisible();
     expect(screen.queryByText('Dependency graph center')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export investigation' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Review center object' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Review decision' })).not.toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get('object')).toBe(requested);
     expect(window.location.hash).toBe('#workspace');
 });
@@ -78,6 +78,7 @@ test('an excluded requested object remains selected in the URL until the user br
 
 test('changing the center group does not silently retarget the requested object', async () => {
     open(report.objectId); const user = userEvent.setup(); render(view(snapshot));
+    await user.click(screen.getByRole('button', { name: 'Filter objects' }));
     await user.click(screen.getByRole('combobox', { name: 'Center group' }));
     await user.click(screen.getByRole('option', { name: 'Candidate group: broken' }));
     expect(screen.getByText('Requested object is outside the center group')).toBeVisible();
@@ -102,6 +103,22 @@ test('a new scan cannot silently replace a requested object that disappeared', (
     expect(screen.getByText('Requested object is unavailable')).toBeVisible();
     expect(screen.queryByText('Dependency graph center')).not.toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get('object')).toBe(report.objectId);
+});
+
+test.each(['light', 'dark'] as const)('removal impact targets the inspected identity and preserves it on reload in %s', async (scheme) => {
+    const user = userEvent.setup();
+    open(report.objectId, { inspect: other.objectId, tab: 'object' });
+    const { unmount } = render(view(snapshot, false, scheme));
+    expect(screen.queryByRole('combobox', { name: 'Direction' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Assess removal impact' }));
+    expect(screen.getByLabelText('Removal impact details')).toHaveAttribute('data-investigation-object-id', other.objectId);
+    expect(screen.getByText(/^Checking/)).toHaveTextContent(other.name);
+    expect(new URLSearchParams(window.location.search).get('object')).toBe(report.objectId);
+    unmount();
+    render(view(snapshot, false, scheme));
+    expect(screen.getByRole('tab', { name: 'Removal impact' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/^Checking/)).toHaveTextContent(other.name);
+    expect(actions.onSaveReview).not.toHaveBeenCalled();
 });
 
 test('history navigation updates the requested center instead of restoring a stale center into the URL', () => {
@@ -140,12 +157,12 @@ test.each(['Report', 'Alert', 'Saved Search'])('candidate-to-Explorer %s handoff
     const [, params] = jest.mocked(navigateToView).mock.calls[0];
     open(String(params!.object), { scan: String(params!.scan) }); render(view(data));
     expect(within(center()).getByRole('heading', { name: target.name })).toBeVisible();
-    expect(within(center()).getByText(`${type} · example · 0 inbound · 0 outbound`)).toBeVisible();
+    expect(within(center()).getByText(`${type} · example · 0 incoming links · 0 outgoing links`)).toBeVisible();
 });
 
 test('Back keeps a dirty decision and URL together until discard is confirmed', async () => {
     const user = userEvent.setup(); open(report.objectId); render(view(snapshot));
-    await user.click(screen.getByRole('button', { name: 'Review center object' }));
+    await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     await user.type(screen.getByRole('textbox', { name: 'Investigation note' }), 'Unsaved evidence');
     open(other.objectId); fireEvent.popState(window);
     await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());

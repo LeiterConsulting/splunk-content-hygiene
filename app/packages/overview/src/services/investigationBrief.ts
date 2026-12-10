@@ -16,7 +16,7 @@ export interface InvestigationBriefInput {
     protection?: PolicyProtection | null;
     now?: number;
 }
-export const BRIEF_LIMITATION = 'This is a summary of captured evidence, not live verification, complete dependency coverage or removal approval. Suggested checks only open evidence; they do not collect data or save a decision.';
+export const BRIEF_LIMITATION = 'This is a summary of saved scan results. It can miss dependencies and does not approve removal. Suggested checks open evidence without running a scan or saving a decision.';
 export const BRIEF_TEXT_LIMIT = 320;
 export const BRIEF_REASON_LIMIT = 6;
 const compact = (value: string): string => value.length > BRIEF_TEXT_LIMIT
@@ -24,13 +24,13 @@ const compact = (value: string): string => value.length > BRIEF_TEXT_LIMIT
 const stamp = (value: string | null | undefined): string | null => value && Number.isFinite(Date.parse(value)) ? value : null;
 const count = (value: number | undefined): number | null => Number.isSafeInteger(value) && value! >= 0 ? value! : null;
 const whyLabels: Record<ContentObject['healthStatus'], string> = {
-    active: 'No cleanup concern is currently flagged; this object was selected for investigation.',
-    dormant: 'Available evidence identifies a review candidate, not proof that it is unused.',
-    orphaned: 'Captured relationship evidence identifies a concern to investigate.',
-    broken: 'A captured reference needs investigation; this is not a removal recommendation.',
-    unowned: 'Ownership needs confirmation before relying on a cleanup decision.',
-    protected: 'Built-in or system protection applies; this is not a routine cleanup candidate.',
-    unknown: 'Available evidence does not support a firm current classification.',
+    active: 'The scan did not flag this object for cleanup.',
+    dormant: 'The scan flagged this object for review. It may still be in use.',
+    orphaned: 'The scan found a possible problem with this object’s links.',
+    broken: 'The scan could not resolve a reference. Check it before considering removal.',
+    unowned: 'Confirm who owns this object before planning cleanup.',
+    protected: 'Built-in or system content is protected from routine cleanup.',
+    unknown: 'The scan did not have enough evidence to classify this object.',
 };
 
 /** Selected cached object only. No graph reconstruction, native reads or writes. */
@@ -52,26 +52,26 @@ export function investigationBrief(input: InvestigationBriefInput) {
     else if (!scan || scopeMismatch || supplied && !matched) { presence = 'unavailable'; }
     const validity = object ? usageValidity(object, scan?.scanId, now) : null;
     const usage = object?.usageEvidence;
-    let usageLabel = 'Current usage is unknown because the current object cannot be verified.';
-    if (validity === 'unsupported') { usageLabel = 'Direct usage telemetry is not attributable to this object type; investigate its callers.'; }
-    else if (validity === 'not_measured') { usageLabel = 'No usage window has been measured; inactivity is unknown.'; }
-    else if (validity && validity !== 'current') { usageLabel = 'Historical usage cannot establish current activity or inactivity.'; }
+    let usageLabel = 'Current activity is unknown because the scan could not verify this object.';
+    if (validity === 'unsupported') { usageLabel = 'Activity cannot be measured directly for this type. Check what uses it.'; }
+    else if (validity === 'not_measured') { usageLabel = 'Activity has not been checked.'; }
+    else if (validity && validity !== 'current') { usageLabel = 'The activity results are too old or do not match this scan.'; }
     else if (usage) {
-        if (usage.observationCount > 0) { usageLabel = `${usage.observationCount.toLocaleString()} attributable activity observation(s) in the captured ${usage.windowDays}-day window (${usage.coverage} source coverage).`; }
-        else if (usage.coverage === 'complete') { usageLabel = 'No activity observed in the covered window; this does not prove the object is unused.'; }
-        else { usageLabel = 'No activity observed, but the source window is incomplete; inactivity is unknown.'; }
+        if (usage.observationCount > 0) { usageLabel = `${usage.observationCount.toLocaleString()} activity records in ${usage.windowDays} days (${usage.coverage} log coverage).`; }
+        else if (usage.coverage === 'complete') { usageLabel = 'No activity found in the period checked. The object may still be in use.'; }
+        else { usageLabel = 'No activity found, but the logs do not cover the full period.'; }
     }
     const issues: string[] = [];
     if (!reviewsVerified) { issues.push('Saved review status is unverified while the library is loading or unavailable; no missing decision is inferred.'); }
     if (!object) {
-        if (scopeMismatch || supplied && !matched) { issues.push('Object identity or source-scan provenance does not match this investigation.'); }
-        else if (scan) { issues.push('This identity is not observed in the cached inventory. Removal, rename and visibility remain unverified.'); }
-        else { issues.push('Current inventory is unavailable. Saved identity and decisions are not current presence evidence.'); }
+        if (scopeMismatch || supplied && !matched) { issues.push('The evidence belongs to a different object or scan.'); }
+        else if (scan) { issues.push('This scan did not see the object. It may have been renamed, removed, or hidden from the scan.'); }
+        else { issues.push('Scan results are unavailable. A saved decision does not tell us whether the object still exists.'); }
     }
     if (review && comparison.status !== 'current') { issues.push(...comparison.reasons, ...comparison.limitations); }
     if (input.review && !review) { issues.push('The supplied review belongs to another identity; no decision is inferred from it.'); }
-    if (scan && !snapshotRecent) { issues.push('Snapshot age does not meet the existing seven-day freshness check, or its timestamp is invalid.'); }
-    if (scan?.retainedBaseline) { issues.push('The latest check retained an earlier inventory baseline; this is not a newly completed observation.'); }
+    if (scan && !snapshotRecent) { issues.push('The scan is more than seven days old, or its date is unknown.'); }
+    if (scan?.retainedBaseline) { issues.push('The newer check did not replace these earlier scan results.'); }
     const scanUnusable = Boolean(scan && (scan.errors.length || !['succeeded', 'partial'].includes(scan.status) || !['complete', 'partial'].includes(scan.analysisStatus)));
     if (scanUnusable) { issues.push('The snapshot reports collection/analysis failure or errors. Inspect scan coverage before interpreting missing evidence.'); }
     if (object) { issues.push(...(object.reviewEvidence?.limitations ?? [])); }
@@ -93,7 +93,7 @@ export function investigationBrief(input: InvestigationBriefInput) {
     let protectionLabel: string | null = null;
     if (policyMismatch) { protectionLabel = 'Retention policy scope cannot be matched to this identity; protection is unverified.'; }
     else if (protection?.conflict) { protectionLabel = 'Saved eligibility conflicts with app retention. Both remain unchanged; resolve protection explicitly before cleanup.'; }
-    else if (protection?.status === 'retained') { protectionLabel = 'An exact-app Retain policy applies independently of the saved individual decision.'; }
+    else if (protection?.status === 'retained') { protectionLabel = 'An app-wide rule protects this object. Your saved decision is separate.'; }
     else if (protection && ['scope_unverified', 'store_unverified'].includes(protection.status)) { protectionLabel = 'App retention protection cannot be verified; absence of protection is not established.'; }
     if (protectionLabel && (policyMismatch || protection?.conflict || protection?.status === 'scope_unverified' || protection?.status === 'store_unverified')) { issues.unshift(protectionLabel); }
     if (object?.protected) { protectionLabel = ['Built-in/system protection applies.', protectionLabel].filter(Boolean).join(' '); }
@@ -101,15 +101,15 @@ export function investigationBrief(input: InvestigationBriefInput) {
     const outgoing = object ? count(object.outboundReferences) : null;
     if (object && (incoming === null || outgoing === null)) { issues.push('Captured relationship counts cannot be verified. Unknown counts are not zero links.'); }
     let nextCheck: { action: BriefAction; label: string; reason: string };
-    if (!object) { nextCheck = review ? { action: 'changes', label: 'Inspect evidence & changes', reason: 'Compare the saved identity and evidence without assuming the object was removed.' }
-        : { action: 'scan', label: 'Inspect scan coverage', reason: 'Check the captured inventory and visibility before relying on this identity. Opening Settings does not run a scan.' }; }
-    else if (review && ['needs_review', 'cannot_verify'].includes(comparison.status)) { nextCheck = { action: 'changes', label: 'Inspect evidence & changes', reason: 'Review the changed or unverifiable evidence before relying on the saved decision.' }; }
-    else if (!reviewsVerified) { nextCheck = { action: 'decision', label: 'Inspect saved review status', reason: 'Inspect the unverified library status before assuming this object has no saved decision. This does not save a review.' }; }
-    else if (policyMismatch || protection?.conflict || protection?.status === 'scope_unverified' || protection?.status === 'store_unverified') { nextCheck = { action: 'decision', label: 'Inspect decision & protection', reason: 'Inspect the preserved decision and retention context; this action does not change either.' }; }
-    else if (!snapshotRecent || scan?.retainedBaseline || scanUnusable) { nextCheck = { action: 'scan', label: 'Inspect snapshot coverage & freshness', reason: 'Inspect the capture time, coverage and scan status. Any new collection requires a separate explicit action.' }; }
-    else if (validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && usage?.coverage !== 'complete') { nextCheck = { action: 'usage', label: 'Inspect usage evidence', reason: 'Check the source window and freshness before interpreting activity or inactivity.' }; }
-    else if (!coverage || coverage.policy !== SHARED_STATIC_POLICY || Object.values(coverage).some(area => typeof area === 'object' && area.status !== 'complete') || object.analysisWarnings?.length || object.reviewEvidence?.limitations.length || incoming === null || outgoing === null) { nextCheck = { action: 'coverage', label: 'Inspect dependency evidence', reason: 'Inspect this object’s captured source and coverage limits; missing links are not absence.' }; }
-    else { nextCheck = { action: 'relationships', label: 'Inspect captured relationships', reason: 'Open this object’s unfiltered captured links. Static references do not establish execution or complete consumers.' }; }
+    if (!object) { nextCheck = review ? { action: 'changes', label: 'View evidence and changes', reason: 'Check the saved review and what the scan could see.' }
+        : { action: 'scan', label: 'Check what the scan could see', reason: 'Check when the scan ran and what it could read.' }; }
+    else if (review && ['needs_review', 'cannot_verify'].includes(comparison.status)) { nextCheck = { action: 'changes', label: 'View evidence and changes', reason: 'Check what changed or could not be checked before relying on the saved decision.' }; }
+    else if (!reviewsVerified) { nextCheck = { action: 'decision', label: 'View saved review status', reason: 'Check whether the library loaded before assuming there is no saved decision.' }; }
+    else if (policyMismatch || protection?.conflict || protection?.status === 'scope_unverified' || protection?.status === 'store_unverified') { nextCheck = { action: 'decision', label: 'View decision and protection', reason: 'Check the review and the rule that may protect this object.' }; }
+    else if (!snapshotRecent || scan?.retainedBaseline || scanUnusable) { nextCheck = { action: 'scan', label: 'Check the scan date and warnings', reason: 'Before using these results, check whether the scan is recent and complete.' }; }
+    else if (validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && usage?.coverage !== 'complete') { nextCheck = { action: 'usage', label: 'View usage evidence', reason: 'Check the dates and coverage before drawing a conclusion about activity.' }; }
+    else if (!coverage || coverage.policy !== SHARED_STATIC_POLICY || Object.values(coverage).some(area => typeof area === 'object' && area.status !== 'complete') || object.analysisWarnings?.length || object.reviewEvidence?.limitations.length || incoming === null || outgoing === null) { nextCheck = { action: 'coverage', label: 'View dependency evidence', reason: 'Check what the scan could read and what links it might have missed.' }; }
+    else { nextCheck = { action: 'relationships', label: 'Show all links for this object', reason: 'See the links this scan found, without filters. The links do not show what actually ran.' }; }
     const allIssues = [...new Set(issues)];
     const evidenceStatus = !reviewsVerified && !review ? 'cannot_verify' : comparison.status;
     let stageLabel = reviewsVerified ? 'No saved decision' : 'Unknown — library not verified';
@@ -122,7 +122,7 @@ export function investigationBrief(input: InvestigationBriefInput) {
         object: { objectId: identity.objectId, name: identity.name, objectType: identity.objectType, app: identity.app, presence, healthStatus: object?.healthStatus ?? null },
         snapshot: { scanId: scan?.scanId ?? null, capturedAt, ageState, retainedBaseline: Boolean(scan?.retainedBaseline), globalWarningCount: scan?.warningCount ?? null },
         decision: { stage: review?.stage ?? null, label: `${review?.removed ? 'Archived — ' : ''}${stageLabel}`, archived: Boolean(review?.removed), verified: reviewsVerified, evidenceStatus, evidenceLabel: reviewValidityLabels[evidenceStatus] },
-        why: { summary: object ? whyLabels[object.healthStatus] : 'The saved or requested identity is retained, but its current state cannot be established.', recordedReason: object?.evidence[0] ? compact(object.evidence[0]) : null },
+        why: { summary: object ? whyLabels[object.healthStatus] : 'The app can show the selected identity but cannot confirm its current state.', recordedReason: object?.evidence[0] ? compact(object.evidence[0]) : null },
         known: { incoming, outgoing, usageValidity: validity, usageLabel, usageWindowEnded: usage?.windowEnd ?? null },
         uncertainty: { count: allIssues.length, summaries: allIssues.slice(0, BRIEF_REASON_LIMIT).map(compact), moreAvailable: allIssues.length > BRIEF_REASON_LIMIT || allIssues.some(row => row.length > BRIEF_TEXT_LIMIT), preview: allIssues.length ? compact(allIssues[0]) : 'No additional issue recorded in these captured checks; runtime and external consumers remain unverified.' },
         protection: protectionLabel,

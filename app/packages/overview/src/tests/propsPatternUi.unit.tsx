@@ -34,9 +34,10 @@ test.each(['light', 'dark'] as const)('scope labels and keyboard disclosure dist
 });
 test.each(['light', 'dark'] as const)('old scan requests explicit pattern/default refresh without changing decisions in %s', async scheme => {
     const { data } = await fieldInvestigationFixture(); const { rerender } = render(frame(scheme, <ScanStatusBanner scan={data.scan} isLoading={false} loadError={null} />));
-    expect(screen.getByText(/predates bounded props pattern\/default caller coverage/)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Checks not recorded/ }));
+    expect(screen.getByText('Props rules with patterns or defaults')).toBeVisible();
     rerender(frame(scheme, <ScanStatusBanner scan={{ ...data.scan, collectorVersions: { ...data.scan.collectorVersions, props_patterns: '1.0.0' } }} isLoading={false} loadError={null} />));
-    expect(screen.queryByText(/predates bounded props pattern\/default caller coverage/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Props rules with patterns or defaults')).not.toBeInTheDocument();
 });
 async function defaultEvidenceFixture() {
     const { data, calculated, saved } = await fieldInvestigationFixture();
@@ -59,7 +60,9 @@ test.each(['light', 'dark'] as const)('Explorer CSV/JSON preserve compact defaul
 test.each(['light', 'dark'] as const)('Library details and JSON preserve compact default evidence and the v7 review in %s', async scheme => {
     const { data, calculated, saved, baseline } = await defaultEvidenceFixture(); const user = userEvent.setup(); const bytes = JSON.stringify(saved);
     render(frame(scheme, <ReviewLibraryPage {...actions} snapshot={data} isLoading={false} loadError={null} reviews={[saved]} />));
-    await user.click(screen.getByRole('button', { name: calculated.name })); await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
+    await user.click(screen.getByRole('button', { name: calculated.name }));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
+    await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
     expect(screen.getByText(/\[default\] · potential shared fallback/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export this review' })); await user.click(screen.getByRole('menuitem', { name: 'Selected review JSON' }));
     expect(downloadJson).toHaveBeenCalledWith('content-hygiene-review.json', expect.objectContaining({ currentObject: expect.objectContaining({ fieldLineage: calculated.fieldLineage }),

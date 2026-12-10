@@ -414,6 +414,25 @@ export interface InventorySnapshot {
     owners: OwnerSummary[];
 }
 
+/** The cache-only projection used to compare returned evidence, not usage or review state. */
+export interface ChangeSnapshotInfo {
+    scanId: string;
+    completedAt: string;
+    limited: boolean;
+    scopeDigest: string | null;
+    collectorVersions: Record<string, string>;
+}
+
+export type ChangeSnapshotObject = Pick<ContentObject,
+    'objectId' | 'name' | 'objectType' | 'app' | 'owner' | 'sharing' |
+    'enabled' | 'scheduled' | 'configurationFingerprint'>;
+
+export interface ChangeSnapshot {
+    info: ChangeSnapshotInfo;
+    objects: ChangeSnapshotObject[];
+    edges: Pick<DependencyEdge, 'sourceId' | 'targetId' | 'relation' | 'confidence' | 'resolved' | 'sourceLocation'>[];
+}
+
 export type ReviewStage =
     'triage' | 'investigating' | 'awaiting_owner' | 'confirmed_eligible' | 'retain' | 'blocked';
 
@@ -491,6 +510,8 @@ export interface InventoryClient {
     isAvailable: () => boolean;
     cancelScan?: () => void;
     getLatestSnapshot: (page?: AppPage) => Promise<InventorySnapshot | null>;
+    listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
+    getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runFullScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runUsageScan: (

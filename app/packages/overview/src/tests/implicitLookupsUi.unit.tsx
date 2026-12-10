@@ -37,7 +37,7 @@ test.each(['light', 'dark'] as const)('Explorer exports potential callers and re
     const user = userEvent.setup(); const bytes = JSON.stringify(saved);
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(automatic.objectId)}`);
     render(frame(<DependencyPage {...actions} snapshot={data} isLoading={false} />, scheme));
-    expect(screen.getByText('Configuration is not execution evidence')).toBeVisible();
+    expect(screen.getByText('These links show what is configured, not what ran')).toBeVisible();
     expect(screen.getByText('Potential — not observed execution')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export investigation' }));
     await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships CSV' }));
@@ -76,7 +76,7 @@ test.each(['light', 'dark'] as const)('required-content report retains potential
     const user = userEvent.setup();
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(caller.objectId)}`);
     render(frame(<InUseContentPage snapshot={data} isLoading={false} reviews={[saved]} reviewsVerified />, scheme));
-    expect(screen.getByRole('heading', { name: '4 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '4 objects shown' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: file.name }));
     expect(screen.getByText('Potential implicit dependency — not observed execution')).toBeVisible();
     expect(screen.getAllByText(/Potential requirement \(medium witness confidence\)/).length).toBeGreaterThan(0);

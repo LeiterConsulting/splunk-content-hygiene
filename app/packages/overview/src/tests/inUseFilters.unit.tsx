@@ -37,20 +37,20 @@ test.each(['light', 'dark'] as const)('invalid type/app filters recover when Ret
     render(frame(data, scheme));
     await choose(user, 'Included type', 'Lookup file');
     await choose(user, 'Included app', 'lookup_app');
-    expect(screen.getByRole('heading', { name: '1 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 objects shown' })).toBeVisible();
     await user.click(screen.getByRole('checkbox', { name: 'Include active Retain decisions and app policies' }));
     expect(screen.getByRole('combobox', { name: 'Included type' })).toHaveTextContent('All types');
     expect(screen.getByRole('combobox', { name: 'Included app' })).toHaveTextContent('All apps');
-    expect(screen.getByRole('heading', { name: '1 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 objects shown' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Observed' })).toBeVisible();
     expect(screen.getByText(/Included type and app filters were reset/).closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
     // Restoring the old roots must not reactivate the obsolete stored filters.
     await user.click(screen.getByRole('checkbox', { name: 'Include active Retain decisions and app policies' }));
-    expect(screen.getByRole('heading', { name: '3 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '3 objects shown' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Included app' })).toHaveTextContent('All apps');
     await user.click(screen.getByRole('button', { name: 'Lookup file: 1' }));
     expect(screen.queryByText(/Included type and app filters were reset/)).not.toBeInTheDocument();
-    expect(screen.getByText('Partial coverage — not a migration manifest')).toBeVisible();
+    expect(screen.getByText('The report may miss some dependencies')).toBeVisible();
 });
 
 test.each(['light', 'dark'] as const)('valid filters and text search survive snapshot changes in %s', async (scheme) => {
@@ -106,7 +106,25 @@ test.each(['light', 'dark'] as const)('switching to explicit roots cannot strand
     expect(screen.getByRole('combobox', { name: 'Included app' })).toHaveTextContent('All apps');
     await choose(user, 'Starting object', 'Observed · Dashboard · dashboard_app');
     await user.click(screen.getByRole('button', { name: 'Add starting object' }));
-    expect(screen.getByRole('heading', { name: '1 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 objects shown' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Observed' })).toBeVisible();
+});
+
+test('returning to an in-use history entry restores roots and the inspected row', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(frame(data, 'dark'));
+    await choose(user, 'Starting set', 'Explicitly selected objects');
+    await choose(user, 'Starting object', 'Observed · Dashboard · dashboard_app');
+    await user.click(screen.getByRole('button', { name: 'Add starting object' }));
+    await user.click(screen.getByRole('button', { name: 'Observed' }));
+    const original = window.history.state;
+    unmount();
+    window.history.replaceState(null, '', '/DependencyExplorer');
+    window.history.replaceState(original, '', '/');
+    render(frame(data, 'dark'));
+    expect(screen.getByRole('combobox', { name: 'Starting set' })).toHaveTextContent('Explicitly selected objects');
+    expect(screen.getByRole('button', { name: 'Back to required-content results' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Back to required-content results' }));
     expect(screen.getByRole('button', { name: 'Observed' })).toBeVisible();
 });
 

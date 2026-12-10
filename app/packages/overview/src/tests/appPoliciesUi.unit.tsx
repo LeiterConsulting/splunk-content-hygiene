@@ -38,7 +38,7 @@ test.each(['light', 'dark'] as const)('exact-app preview requires explicit curre
     await user.click(screen.getByRole('option', { name: 'example — example' }));
     const trigger = screen.getByRole('button', { name: 'Preview app policy' });
     await user.click(trigger);
-    const dialog = screen.getByRole('dialog', { name: 'Exact-app retention policy' });
+    const dialog = screen.getByRole('dialog', { name: 'Keep content in this app' });
     expect(within(dialog).getByText(/1 visible saved Confirmed eligible decisions would conflict/)).toBeVisible();
     const submit = within(dialog).getByRole('button', { name: 'Confirm policy revision' });
     expect(submit).toBeDisabled(); expect(within(dialog).getByText(app.objectId, { exact: true })).toBeVisible();

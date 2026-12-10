@@ -44,14 +44,14 @@ function PolicyEditor({ app, expected, snapshot, onClose, returnFocus }: { app: 
         if (!saving && !dirty) { onClose(); }
         else if (!saving) { setError('Your policy draft is unsaved. Use Discard policy draft to close without changing the saved policy, or keep editing.'); }
     }} style={{ width: 'min(900px, calc(100vw - 32px))' }}>
-        <Modal.Header title="Exact-app retention policy" />
+        <Modal.Header title="Keep content in this app" />
         <Modal.Body data-content-hygiene-portal="true">
-            <SmallText>App-local protection only. No customer content or individual review decision is changed.</SmallText>
+            <SmallText>This rule protects content in Content Hygiene. It does not edit Splunk objects or individual reviews.</SmallText>
             <DefinitionList>
-                <dt>Exact app namespace</dt><dd>{app.app}</dd>
+                <dt>App the rule applies to</dt><dd>{app.app}</dd>
                 <dt>App identity</dt><dd>{appPolicyIdentity(app.app)}</dd>
-                <dt>Preview</dt><dd>{preview.length.toLocaleString()} currently visible shared objects, including the App object. Future shared objects in this exact namespace are included while active.</dd>
-                <dt>Policy precedence</dt><dd>Policy retention is an additional protective reason. Individual stages, notes, assignees, baselines and history remain unchanged. A Confirmed eligible decision cannot override an active policy.</dd>
+                <dt>Objects covered</dt><dd>{preview.length.toLocaleString()} visible shared objects, including the app itself. While active, the rule also covers new shared objects in this app.</dd>
+                <dt>How this affects reviews</dt><dd>Saved reviews stay unchanged. An active rule still protects objects marked Confirmed eligible.</dd>
                 <dt>Individual eligibility decisions</dt><dd>{scopePreview.decisionsVerified ? `${scopePreview.eligibilityIds.length} visible saved Confirmed eligible decisions would conflict while this policy is active.` : 'The loaded individual decisions cannot be fully verified; the conflict count is unknown, not zero.'} Confirmation does not resolve or rewrite individual decisions.</dd>
                 <dt>Inventory scope</dt><dd>{snapshot?.scan.scanId ?? 'Unavailable'} · only visible shared objects. Private content, renamed app IDs, activity and complete dependency closure are not established.</dd>
             </DefinitionList>
@@ -121,7 +121,7 @@ export function AppPoliciesPanel({ snapshot }: { snapshot: InventorySnapshot | n
     };
     const countLabel = workflow.store.verified ? `${workflow.store.heads.filter(row => row.state === 'active').length} active` : 'unavailable';
     return <Card aria-label="App-wide retention policies"><CardBody><CollapsiblePanel title={`App-wide retention policies (${countLabel})`}>
-        <SmallText>Separate, reversible protection for current and future shared content in an exact app namespace. Never a bulk overwrite of Review Library decisions or proof of usage.</SmallText>
+        <SmallText>Keep current and future shared objects in one app. You can turn the rule off later. The rule does not change reviews or show that objects are in use.</SmallText>
         {workflow.store.revisions.length >= 9000 ? <InlineNotice>The append-only policy journal is nearing its 10,000-revision capacity. Export and back up the full journal and plan administrator-led capacity/recovery work. Do not prune individual revisions.</InlineNotice> : null}
         <ButtonRow>
             {workflow.refresh ? <StyledButton disabled={workflow.loading} onClick={() => workflow.refresh!().catch(() => undefined)}>Refresh policies</StyledButton> : null}
@@ -132,14 +132,14 @@ export function AppPoliciesPanel({ snapshot }: { snapshot: InventorySnapshot | n
             ]} />
         </ButtonRow>
         {workflow.canManage ? <ButtonRow><FilterField>App to retain<Select value={appId} onChange={event => setAppId(event.currentTarget.value)}>
-            <option value="">Choose an exact app namespace</option>{apps.map(app => <option key={app.objectId} value={app.app}>{app.app} — {app.name}</option>)}
+            <option value="">Choose an app</option>{apps.map(app => <option key={app.objectId} value={app.app}>{app.app} — {app.name}</option>)}
         </Select></FilterField><StyledButton disabled={!appId} onClick={() => {
             returnFocus.current = document.activeElement as HTMLElement | null;
             const app = apps.find(row => row.app === appId);
             if (app) { setEditing({ app, expected: workflow.store.heads.find(row => row.app_id === appId) ?? null }); }
         }}>Preview app policy</StyledButton></ButtonRow> : <SmallText>Only Content Hygiene operators can manage app-wide policies. Viewers and reviewers can inspect and export them.</SmallText>}
-        <FilterField>Find policy by app namespace<Input value={query} onChange={event => { setQuery(event.currentTarget.value); setPage(0); }} /></FilterField>
-        <TableScroller><Table><thead><tr><th>Exact app namespace</th><th>State</th><th>Revision / operator</th><th>Reason and scope</th><th>Action</th></tr></thead><tbody>
+        <FilterField>Find a policy by app<Input value={query} onChange={event => { setQuery(event.currentTarget.value); setPage(0); }} /></FilterField>
+        <TableScroller><Table><thead><tr><th>App</th><th>Status</th><th>Version / saved by</th><th>Reason and scope</th><th>Action</th></tr></thead><tbody>
             {filtered.slice(currentPage * 25, currentPage * 25 + 25).map(policy => <tr key={policy._key}>
                 <td>{policy.app_id}<SmallText>{policy.app_object_id}</SmallText></td><td>{policy.state}</td><td>{policy.revision_number} · {policy.updated_by}<SmallText>{policy.updated_at}</SmallText></td>
                 <td>{policy.note || 'No reason recorded'}<SmallText>Current and future visible shared objects. No private-content or activity claim.</SmallText></td>
@@ -150,7 +150,7 @@ export function AppPoliciesPanel({ snapshot }: { snapshot: InventorySnapshot | n
             {!filtered.length ? <tr><td colSpan={5}>{workflow.store.verified ? 'No matching app-wide policies. Individual review decisions remain independent.' : 'Policy status is unavailable, not empty.'}</td></tr> : null}
         </tbody></Table></TableScroller>
         <ResultPagination total={filtered.length} page={currentPage} pageSize={25} onChange={setPage} />
-        <InlineNotice>App configuration/ACL changes or missing identity require scope confirmation. Renamed app IDs do not inherit protection. Native metadata cannot always distinguish a same-name reinstall; review policy scope explicitly. Incomplete scans do not establish protection for unseen objects.</InlineNotice>
+        <InlineNotice>Check the rule again if the app or its permissions change, or the scan cannot find it. A new app ID does not inherit the rule. A reinstall with the same ID can look like the old app. Check unseen objects separately.</InlineNotice>
     </CollapsiblePanel>{editing ? <PolicyEditor key={editing.app.app} app={editing.app} expected={editing.expected} snapshot={snapshot} onClose={close} returnFocus={returnFocus} /> : null}</CardBody></Card>;
 }
 

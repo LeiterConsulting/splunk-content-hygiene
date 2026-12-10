@@ -279,13 +279,17 @@ export function analyzeRemovalImpact(
     const inboundByTarget = new Map<string, DependencyEdge[]>();
     const inboundSourceIdsByTarget = new Map<string, Set<string>>();
     const potentialSourceIdsByTarget = new Map<string, Set<string>>();
+    const membershipSourcesByTarget = new Map<string, Set<string>>();
 
     edges.forEach((edge) => {
         const inbound = inboundByTarget.get(edge.targetId) ?? [];
         inbound.push(edge);
         inboundByTarget.set(edge.targetId, inbound);
 
-        const consumers = isPotentialRelation(edge.relation) ? potentialSourceIdsByTarget : inboundSourceIdsByTarget;
+        let consumers = inboundSourceIdsByTarget;
+        if (edge.relation === 'belongs_to') { consumers = membershipSourcesByTarget; }
+        else if (edge.relation === 'owned_by') { return; }
+        else if (isPotentialRelation(edge.relation)) { consumers = potentialSourceIdsByTarget; }
         const sourceIds = consumers.get(edge.targetId) ?? new Set<string>();
         sourceIds.add(edge.sourceId);
         consumers.set(edge.targetId, sourceIds);
@@ -397,6 +401,7 @@ export function analyzeRemovalImpact(
     );
 
     const directDependents = affectedObjects.filter(({ direct }) => direct);
+    const directMemberCount = directDependents.filter(item => item.relation === 'belongs_to').length;
     const indirectDependents = affectedObjects.filter(({ direct }) => !direct);
     const potentialDirectCount = directDependents.filter(({ conditional }) => conditional).length;
     const potentialIndirectCount = indirectDependents.filter(({ conditional }) => conditional).length;
@@ -419,6 +424,7 @@ export function analyzeRemovalImpact(
             knownDependentCount === 1 &&
             potentialDependentCount === 0 &&
             !isPotentialRelation(edge.relation) &&
+            !['belongs_to', 'owned_by'].includes(edge.relation) &&
             !policy?.blocksCleanup &&
             !platformResourceTypes.has(dependency!.objectType);
         let recommendation =
@@ -428,6 +434,9 @@ export function analyzeRemovalImpact(
                 'Resolve this target or document the incomplete inventory before planning removal.';
         } else if (policy?.blocksCleanup) {
             recommendation = policy.detail;
+        } else if (edge.relation === 'belongs_to') {
+            const members = membershipSourcesByTarget.get(edge.targetId)?.size ?? 0;
+            recommendation = `This object is one of ${members} captured app members. Membership does not establish usage or make the app a cleanup candidate.`;
         } else if (platformResourceTypes.has(dependency.objectType)) {
             recommendation =
                 'Treat this shared platform resource as a separate administrative decision; do not include it in the same removal change.';
@@ -515,25 +524,37 @@ export function analyzeRemovalImpact(
         truncated
     ) {
         readiness = 'blocked';
-        readinessLabel = 'Blocked by current evidence';
-        if (selectedPolicy?.blocksCleanup) {
+        readinessLabel = 'Do not plan removal yet';
+        if (selected.protected) {
+            summary = 'This object is protected and is not eligible for routine removal planning. A fresh scan does not remove protection.';
+        } else if (selectedPolicy?.blocksCleanup) {
             summary = selectedPolicy.detail;
         } else if (selectedReview?.stage === 'retain') {
             summary =
-                'The Review Library marks this object for retention; do not plan removal unless that reviewed decision is explicitly reconsidered.';
+                'The Review Library says to keep this object. Revisit that decision before planning removal.';
         } else if (selectedReview?.stage === 'blocked') {
             summary =
-                'The Review Library marks this object as blocked; resolve the recorded blocker before planning removal.';
+                'A saved review blocks removal. Open the review to see what needs to be resolved.';
+        } else if (protectedAffectedCount) {
+            summary = `${protectedAffectedCount} affected ${protectedAffectedCount === 1 ? 'object is' : 'objects are'} protected. Resolve that impact before planning removal.`;
+        } else if (policyAffectedCount) {
+            summary = 'App retention protects affected objects or could not be verified. Check the affected objects and policy before planning removal.';
         } else {
             summary =
-                'Do not plan removal until incomplete, protected, unresolved, or truncated evidence is addressed.';
+                'Check for protected objects, unmatched references, and gaps in the scan results below.';
         }
     } else if (directDependents.length > 0) {
         readiness = 'dependencies_present';
-        readinessLabel = potentialDirectCount > 0 ? 'Potential dependencies require verification' : 'Known dependencies require remediation';
-        summary = potentialDirectCount > 0
-            ? `Verify ${potentialDirectCount} potential direct caller(s) and address ${directDependents.length - potentialDirectCount} supported direct configuration dependency/dependencies before considering removal. Potential matches are not confirmed consumption.`
-            : `Address ${directDependents.length} known direct dependent${directDependents.length === 1 ? '' : 's'} before considering removal.`;
+        if (directMemberCount) {
+            readinessLabel = 'Review app removal impact first';
+            summary = `The scan linked ${directMemberCount} ${directMemberCount === 1 ? 'object' : 'objects'} to this app by membership. App removal can affect bundled objects, even if there is no observed usage.`;
+        } else if (potentialDirectCount) {
+            readinessLabel = 'Check possible dependencies first';
+            summary = `Check ${potentialDirectCount} possible direct links and address the ${directDependents.length - potentialDirectCount} other links found in settings. A possible link is not proof of use.`;
+        } else {
+            readinessLabel = 'Address known dependencies first';
+            summary = `Review the ${directDependents.length === 1 ? 'direct dependency' : `${directDependents.length} direct dependencies`} below before considering removal.`;
+        }
     } else if (
         selectedReview?.stage !== 'confirmed_eligible' ||
         !reviewEvidenceCurrent ||
@@ -542,31 +563,33 @@ export function analyzeRemovalImpact(
         !usageSupportsPlanning
     ) {
         readiness = 'confirmation_required';
-        readinessLabel = 'Confirmation still required';
+        readinessLabel = 'More checks needed';
         if (selectedReview?.stage === 'confirmed_eligible' && !reviewEvidenceCurrent) {
-            summary = 'The saved confirmation has changed or unverifiable evidence. Investigate Changes since review and explicitly reaffirm evidence before change planning.';
+            summary = 'The evidence behind the saved decision changed or could not be checked. Open Changes since review before reaffirming it.';
         } else if (observedUsage) {
             summary = `${selectedUsage?.observationCount.toLocaleString()} attributable usage observation${
                 selectedUsage?.observationCount === 1 ? '' : 's'
             } occurred in the current evidence window; confirm intent and replacement plans before considering removal.`;
         } else if (!completeUsageWindow) {
             summary =
-                'No direct dependents were found, but a complete usage-evidence window has not been established for the current inventory.';
+                'The scan found no direct dependents, but the activity logs do not cover the full period needed for this review.';
         } else {
             summary =
-                'No direct dependents were found in this graph, but owner, review-stage, and rollback evidence still require confirmation.';
+                'The scan found no direct dependents. Still check with the owner, confirm the review, and plan how to undo the change.';
         }
     } else {
         readiness = 'eligible_for_change_planning';
-        readinessLabel = 'Eligible for controlled change planning';
+        readinessLabel = 'Ready to plan a controlled change';
         summary =
-            'Known graph prerequisites are satisfied; continue only through approved change control with backup, rollback, and post-change verification.';
+            'The available evidence supports planning, not approval. Back up the configuration, plan how to undo the change, and agree on what to test afterward.';
     }
 
     const potentialConsequences: string[] = [];
     if (selectedPolicy?.blocksCleanup) { potentialConsequences.push(selectedPolicy.detail); }
     if (policyAffectedCount) { potentialConsequences.push(`${policyAffectedCount} affected objects have app-policy protection or unverifiable policy scope. Resolve that separate policy reason before removal planning; it is not usage evidence or an increased dependency-impact score.`); }
-    if (directDependents.length > 0) {
+    if (directMemberCount) {
+        potentialConsequences.push(`${directMemberCount} of ${directDependents.length} affected objects with direct links belong to the app. Membership does not establish use.`);
+    } else if (directDependents.length > 0) {
         potentialConsequences.push(
             potentialDirectCount > 0 ? `${directDependents.length} captured direct relationships include ${potentialDirectCount} potential implicit matches; verify them before assuming consumption.` : `${directDependents.length} object${
                 directDependents.length === 1 ? '' : 's'
@@ -673,19 +696,25 @@ export function analyzeRemovalImpact(
         );
     }
 
+    let directCheckDetail = 'No direct dependents are captured; independently search for references outside the supported graph before proceeding.';
+    if (directMemberCount) {
+        directCheckDetail = `${directMemberCount} app ${directMemberCount === 1 ? 'member may' : 'members may'} be affected by package removal. Separate bundled content from local overrides, and check other direct dependencies and external users before planning changes.`;
+    } else if (directDependents.length) {
+        directCheckDetail = `${potentialDirectCount > 0 ? `First verify the ${potentialDirectCount} potential caller(s); they are not confirmed consumers. ` : ''}Address the ${directDependents.length - potentialDirectCount} supported direct configuration dependencies through separate approved change control, and validate any confirmed affected object before proceeding.`;
+    }
     const removalPlan: RemovalPlanStep[] = [
         {
             sequence: 1,
             phase: 'validate',
-            title: 'Refresh and validate the evidence',
-            detail: 'Run a complete live scan close to the proposed change, resolve collector warnings, inspect low-confidence edges, and search for dynamic references not represented in this graph.',
+            title: 'Refresh the scan and check warnings',
+            detail: 'Run a full inventory scan close to the change. Check uncertain links and look for references built at runtime.',
             objectIds: [selected.objectId],
             blocking: !analysisComplete || truncated,
         },
         {
             sequence: 2,
             phase: 'confirm',
-            title: 'Obtain owner and eligibility confirmation',
+            title: 'Confirm with the owner',
             detail: usageSupportsPlanning
                 ? 'The current complete usage window contains no attributable activity. Record the accountable owner, intended disposition, business context, and confirmed-eligible review stage in the app-local Review Library.'
                 : 'Establish a complete current usage window, reconcile any observed activity, and record the accountable owner, intended disposition, business context, and review stage in the app-local Review Library.',
@@ -695,18 +724,15 @@ export function analyzeRemovalImpact(
         {
             sequence: 3,
             phase: 'remediate',
-            title: 'Address direct dependents first',
-            detail:
-                directDependents.length > 0
-                    ? `${potentialDirectCount > 0 ? `First verify the ${potentialDirectCount} potential caller(s); they are not confirmed consumers. ` : ''}Address the ${directDependents.length - potentialDirectCount} supported direct configuration dependencies through separate approved change control, and validate any confirmed affected object before proceeding.`
-                    : 'No direct dependents are captured; independently search for references outside the supported graph before proceeding.',
+            title: directMemberCount ? 'Review bundled objects and direct dependencies' : 'Check the objects that link to this one directly',
+            detail: directCheckDetail,
             objectIds: directDependents.map(({ objectId }) => objectId),
             blocking: directDependents.length > 0,
         },
         {
             sequence: 4,
             phase: 'remediate',
-            title: 'Validate cascading and cross-app effects',
+            title: 'Check effects across linked objects and apps',
             detail:
                 indirectDependents.length > 0
                     ? `Walk the ${indirectDependents.length} captured indirect impact path${indirectDependents.length === 1 ? '' : 's'} with affected app owners, verify any potential implicit hop, and confirm which complete chains require remediation.`
@@ -717,7 +743,7 @@ export function analyzeRemovalImpact(
         {
             sequence: 5,
             phase: 'prepare',
-            title: 'Prepare the controlled change and rollback',
+            title: 'Prepare approval, backup, and rollback',
             detail: `${typeSpecificPreparation(selected)} Export this impact report, back up the relevant configuration, define success checks, and obtain the required change approval.`,
             objectIds: [selected.objectId],
             blocking: false,
@@ -725,7 +751,7 @@ export function analyzeRemovalImpact(
         {
             sequence: 6,
             phase: 'execute',
-            title: 'Perform removal outside this application',
+            title: 'Make approved changes outside Content Hygiene',
             detail: 'Use only the supported Splunk administration or deployment process during the approved window. This application intentionally provides no remove, disable, or rewrite action.',
             objectIds: [selected.objectId],
             blocking: readiness !== 'eligible_for_change_planning',
@@ -733,7 +759,7 @@ export function analyzeRemovalImpact(
         {
             sequence: 7,
             phase: 'verify',
-            title: 'Re-scan, test, and reassess follow-up objects',
+            title: 'Scan again and test affected objects',
             detail: 'Run a new complete scan, test affected searches and dashboards, compare exported evidence, monitor errors, and independently review any dependency that now appears orphaned.',
             objectIds: dependencyFollowUps
                 .filter(({ potentiallyOrphaned }) => potentiallyOrphaned)
@@ -741,9 +767,22 @@ export function analyzeRemovalImpact(
             blocking: false,
         },
     ];
-    if (selectedPolicy?.blocksCleanup) {
-        removalPlan.unshift({ sequence: 0, phase: 'confirm', title: 'Resolve app retention policy protection', detail: selectedPolicy.detail,
+    const prerequisites: RemovalPlanStep[] = [];
+    if (selected.protected) {
+        prerequisites.push({ sequence: 0, phase: 'confirm', title: 'Keep the protected object in place', detail: summary,
             objectIds: [selected.objectId], blocking: true });
+    }
+    if (selectedPolicy?.blocksCleanup) {
+        prerequisites.push({ sequence: 0, phase: 'confirm', title: 'Resolve app retention policy protection', detail: selectedPolicy.detail,
+            objectIds: [selected.objectId], blocking: true });
+    }
+    if (!prerequisites.length && (selectedReview?.stage === 'retain' || selectedReview?.stage === 'blocked')) {
+        prerequisites.push({ sequence: 0, phase: 'confirm', title: 'Review the saved decision before planning removal', detail: summary,
+            objectIds: [selected.objectId], blocking: true });
+    }
+    if (!prerequisites.length && (protectedAffectedCount || policyAffectedCount)) {
+        prerequisites.push({ sequence: 0, phase: 'confirm', title: 'Check the protected affected objects', detail: summary,
+            objectIds: affectedObjects.filter(item => item.protected || item.policyProtection?.blocksCleanup).map(item => item.objectId), blocking: true });
     }
 
     return {
@@ -764,7 +803,7 @@ export function analyzeRemovalImpact(
         unresolvedAffectedCount,
         dependencyFollowUps,
         potentialConsequences,
-        removalPlan,
+        removalPlan: prerequisites.length ? [...prerequisites, ...removalPlan].map((step, index) => ({ ...step, sequence: index + 1 })) : removalPlan,
         caveats,
         pathContextDiagnostics: contextTracker.diagnostics(),
         ...(selectedPolicy ? { policyProtection: selectedPolicy } : {}),

@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.17.1 — 2026-12-10 (build 117)
+
+- Find any visible inventory object from Overview. App names now open a
+  paginated inventory including protected and unflagged objects, with explicit
+  links to app candidates and retained-scan comparisons.
+- Restore Overview search, the selected comparison and finding, and the
+  in-use starting set and inspected result when returning from a drill-through.
+  Comparison results are loaded again from the original saved scans.
+- Separate app membership from configured and potential links. Prioritize
+  protection in removal impact and show it next to the selected identity.
+  Large relationship lists open without drawing the map; the map distinguishes
+  individual cards, groups, and off-page objects.
+- Distinguish an empty library, no search matches, and missing usage evidence.
+  Scan details identify the scan shown in the inventory, and warnings explain
+  what a refresh can and cannot help verify.
+
+## 1.17.0 — lab candidate (build 116)
+
+- Rewrite instructions, labels, and warnings across all seven pages. Lead
+  with what to check next, distinguish saved scan results from live checks,
+  and show technical coverage details on demand.
+
+- Compare one app across two retained scans from Overview. Review returned
+  definition, access, state, and captured-link changes with bounded cross-app
+  consumer witnesses, next checks, and CSV/JSON evidence.
+- Make dependencies and removal impact direct actions on Candidates and
+  Library. In Explorer, the assessment, its bookmark, and its exports follow
+  the inspected object. Relationship filters and auxiliary tabs are disclosed
+  on demand; review forms keep their drafts.
+- Preserve review decisions, baseline retention, analysis rules and source
+  permissions. No automatic scans or customer-content writes.
+
 ## 1.16.0 — 2026-10-29 (build 113)
 
 - Add a shared selected-object Investigation brief to Candidates, Library and

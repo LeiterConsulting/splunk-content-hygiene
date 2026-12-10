@@ -5,6 +5,7 @@ import { splunkRequest, SplunkRequestError as RestRequestError } from './rest';
 
 import { AnalysisCompleteness, RawAnalysisSource, analyzeInventoryAsync } from './analysis';
 import { attachReviewEvidence, configurationFingerprint } from './reviewEvidence';
+import { evidenceDigest } from './evidenceDigest';
 import { PrivateObjectCount } from './dependencyCoverage';
 import { CatalogIssue, decodeEventType, decodeTagBindings, decodeSharedKnowledgeIdentity, MAX_TAG_BINDINGS_PER_STANZA } from './knowledgeCatalog';
 import { decodeFieldLineage, FieldCatalog, fieldLineageFacts, readFieldLineageFacts, readFieldProvenance } from './fieldLineage';
@@ -22,6 +23,8 @@ import {
 } from './usage';
 import {
     AppPage,
+    ChangeSnapshot,
+    ChangeSnapshotInfo,
     ConfidenceLevel,
     ContentFinding,
     ContentObject,
@@ -107,6 +110,7 @@ interface ObjectCollectorDefinition {
 }
 
 interface KvScanRecord extends JsonRecord {
+    _key: string;
     scan_id: string;
     scan_type: ScanSummary['scanType'];
     status: ScanStatus;
@@ -1485,6 +1489,7 @@ async function getCollectionRecords<T>(
     scanId: string,
     fields?: string,
     pageSize = SNAPSHOT_PAGE_SIZE,
+    maxRecords = Number.POSITIVE_INFINITY,
 ): Promise<T[]> {
     const records: T[] = [];
     let skip = 0;
@@ -1499,6 +1504,9 @@ async function getCollectionRecords<T>(
             ...(fields ? { fields } : {}),
         });
         const page = await requestJson<T[]>(url);
+        if (records.length + page.length > maxRecords) {
+            throw new Error('Cached evidence exceeds its verified comparison size.');
+        }
         records.push(...page);
         if (page.length < pageSize) {
             break;
@@ -1508,6 +1516,109 @@ async function getCollectionRecords<T>(
     /* eslint-enable no-await-in-loop */
 
     return records;
+}
+
+function changeSnapshotInfo(record: KvScanRecord | null): ChangeSnapshotInfo | null {
+    if (!record) { return null; }
+    const { _key: storedKey } = record;
+    if (storedKey !== record.scan_id || !/^scan-[A-Za-z0-9-]+$/.test(record.scan_id) ||
+        record.snapshot_version !== SNAPSHOT_VERSION || record.evidence_retired === true ||
+        record.scan_type !== 'full' || !['succeeded', 'partial'].includes(record.status) ||
+        !record.completed_at || !Number.isFinite(Date.parse(record.completed_at)) ||
+        !Number.isSafeInteger(record.object_count) || record.object_count < 1 ||
+        !Number.isSafeInteger(record.edge_count) || record.edge_count < 0) {
+        return null;
+    }
+    return {
+        scanId: record.scan_id,
+        completedAt: new Date(record.completed_at).toISOString(),
+        limited: record.status !== 'succeeded' || record.analysis_status !== 'complete',
+        scopeDigest: typeof record.comparison_scope_digest === 'string' &&
+            /^[a-f0-9]{64}$/.test(record.comparison_scope_digest) ? record.comparison_scope_digest : null,
+        collectorVersions: scanRecordToSummary(record).collectorVersions ?? {},
+    };
+}
+
+async function listChangeSnapshots(): Promise<ChangeSnapshotInfo[]> {
+    const records = await requestJson<KvScanRecord[]>(withQuery(collectionUrl('ch_scan_runs'), {
+        query: JSON.stringify({ scan_type: 'full', status: { $in: ['succeeded', 'partial'] },
+            evidence_retired: { $ne: true }, snapshot_version: SNAPSHOT_VERSION }),
+        sort: 'completed_at:-1,_key:1',
+        limit: 20,
+    }));
+    return records.map(changeSnapshotInfo).filter((info): info is ChangeSnapshotInfo => info !== null);
+}
+
+async function getChangeSnapshot(scanId: string, app: string): Promise<ChangeSnapshot> {
+    if (!/^scan-[A-Za-z0-9-]+$/.test(scanId) || !app.trim()) {
+        throw new Error('Choose a retained snapshot and an app.');
+    }
+    const record = await getRecord<KvScanRecord>('ch_scan_runs', scanId);
+    const info = changeSnapshotInfo(record);
+    if (!record || !info || info.scanId !== scanId) {
+        throw new Error('This snapshot is no longer available. Refresh the snapshot list.');
+    }
+    if (record.object_count > 60000 || record.edge_count > 150000) {
+        throw new Error('This snapshot exceeds the comparison limit (60,000 objects or 150,000 links).');
+    }
+    const [objectRecords, edgeRecords] = await Promise.all([
+        getCollectionRecords<KvObjectRecord>('ch_objects', scanId,
+            'object_id:1,name:1,display_name:1,object_type:1,app:1,owner:1,sharing:1,enabled:1,scheduled:1,scan_id:1',
+            SNAPSHOT_PAGE_SIZE, record.object_count),
+        getCollectionRecords<KvEdgeRecord>('ch_edges', scanId,
+            'edge_id:1,source_id:1,target_id:1,relation:1,confidence:1,resolved:1,source_location:1,scan_id:1',
+            SNAPSHOT_PAGE_SIZE, record.edge_count),
+    ]);
+    const ids = new Set(objectRecords.map((item) => item.object_id));
+    if (objectRecords.length !== record.object_count || ids.size !== objectRecords.length ||
+        objectRecords.some((item) => !item.object_id || !item.app || item.scan_id !== scanId) ||
+        edgeRecords.length !== record.edge_count ||
+        new Set(edgeRecords.map((edge) => edge.edge_id)).size !== edgeRecords.length ||
+        edgeRecords.some((edge) => !edge.edge_id || !edge.target_id || !edge.relation || edge.scan_id !== scanId ||
+            !ids.has(edge.source_id) || (edge.resolved && !ids.has(edge.target_id)))) {
+        throw new Error('The retained snapshot failed verification or expired. Refresh the snapshot list.');
+    }
+    const appIds = new Set(objectRecords.filter((item) => item.app === app).map((item) => item.object_id));
+    // Load larger field/ACL digests only for the selected namespace.
+    const appRecords: KvObjectRecord[] = [];
+    let skip = 0;
+    /* eslint-disable no-await-in-loop -- Stable paging bounds individual KV responses. */
+    while (skip < appIds.size) {
+        const page = await requestJson<KvObjectRecord[]>(withQuery(collectionUrl('ch_objects'), {
+            query: JSON.stringify({ scan_id: scanId, app }),
+            fields: 'object_id:1,app:1,scan_id:1,configuration_fingerprint:1',
+            limit: DETAIL_SNAPSHOT_PAGE_SIZE, sort: '_key:1', skip,
+        }));
+        if (!page.length || skip + page.length > appIds.size) {
+            throw new Error('Selected app evidence is incomplete. Refresh the snapshot list.');
+        }
+        appRecords.push(...page);
+        skip += page.length;
+    }
+    /* eslint-enable no-await-in-loop */
+    const appEvidence = new Map(appRecords.map((item) => [item.object_id, item.configuration_fingerprint]));
+    if (appEvidence.size !== appIds.size || appRecords.some((item) =>
+        item.app !== app || item.scan_id !== scanId || !appIds.has(item.object_id))) {
+        throw new Error('Selected app evidence failed verification. Refresh the snapshot list.');
+    }
+    const retained = changeSnapshotInfo(await getRecord<KvScanRecord>('ch_scan_runs', scanId));
+    if (!retained) { throw new Error('This snapshot expired during comparison. Refresh the snapshot list.'); }
+    const edges = edgeRecords.filter((edge) => appIds.has(edge.source_id) || appIds.has(edge.target_id))
+        .map(edgeRecordToDependencyEdge)
+        .map(({ sourceId, targetId, relation, confidence, resolved, sourceLocation }) => ({
+            sourceId, targetId, relation, confidence, resolved, sourceLocation,
+        }));
+    const relevant = new Set([...appIds, ...edges.map((edge) => edge.sourceId)]);
+    return {
+        info,
+        objects: objectRecords.filter((item) => relevant.has(item.object_id)).map((item) => ({
+            objectId: item.object_id, name: item.display_name || item.name, objectType: item.object_type,
+            app: item.app, owner: item.owner || null, sharing: item.sharing || null,
+            enabled: booleanValue(item.enabled), scheduled: booleanValue(item.scheduled),
+            configurationFingerprint: appEvidence.get(item.object_id) as ContentObject['configurationFingerprint'],
+        })),
+        edges,
+    };
 }
 
 interface InventoryManifest extends JsonRecord {
@@ -2199,6 +2310,11 @@ async function runInventoryScan(
             total_collectors: totalCollectors,
             duration_ms: Date.now() - new Date(startedAt).getTime(),
             analysis_status: analysisStatus,
+            // No new REST reads, identities, grants, or credentials are stored.
+            ...(identityKnown ? { comparison_scope_digest: evidenceDigest({
+                principal: scanningPrincipal, roles: [...scanningRoles].sort(), mode,
+                collectors: collectorCoverage,
+            }) } : {}),
         };
         await updateRecord('ch_scan_runs', scanId, completedRecord);
         if (status !== 'failed') {
@@ -2484,6 +2600,8 @@ async function runFullScan(
 export const splunkInventoryClient: InventoryClient = {
     isAvailable: () => Boolean(splunkdPath),
     getLatestSnapshot,
+    listChangeSnapshots,
+    getChangeSnapshot,
     runBoundedScan,
     runFullScan,
     runUsageScan,

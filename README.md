@@ -17,6 +17,37 @@ The app keeps customer content read-only:
   app-local KV Store collections.
 - Every finding carries reasons, evidence, and a suggested investigation step.
 
+## Start an investigation
+
+In **Overview**, use **Find an object** to search the saved inventory, including
+protected objects and items not flagged for cleanup. Select an app by name to
+browse all of its scanned objects, review its candidates, or compare saved scans.
+
+In **Dependency Explorer**, check the selected object and the main removal
+blocker before opening the detailed evidence. App membership is not usage.
+Large result sets open as a list; **Show dependency map** opens the graph.
+Browser Back restores your Overview and In-use report settings and reopens
+the same saved-scan comparison when those scans are still available.
+
+See the [user guide](docs/USER_GUIDE.md) for the full workflow.
+
+## Review changes (introduced in 1.17.0)
+
+From **Overview → Review changes**, compare one app across two retained
+inventory snapshots. See changes in returned definitions, access, state, and
+captured links; inspect direct consumer evidence across apps; and export the
+comparison with its scan provenance and limits. No scan or review write is
+triggered by the comparison.
+
+Candidates and Review Library now offer direct access to **Assess removal
+impact**. Explorer keeps relationship filters with the map and opens additional
+evidence views on demand. Removal readiness and exports use the explicitly
+inspected identity, even when the map has a different center.
+Across the app, instructions explain what each check does, what the results
+can tell you, and what to do next. Technical scan details remain available when
+needed.
+See [the workflow guide](docs/USER_GUIDE.md#review-changes).
+
 ## Version 1.16.0 — Investigation brief
 
 Start each selected-object investigation with four plain-language answers:
@@ -614,7 +645,7 @@ yarn validate
 ```
 
 The verified installable archive is written to
-`app/dist/content_hygiene-<VERSION>.tar.gz` (currently 1.7.0, build 89).
+`app/dist/content_hygiene-<VERSION>.tar.gz`.
 Run `yarn release:prepare` to
 perform the complete validation and update `SHA256SUMS`.
 

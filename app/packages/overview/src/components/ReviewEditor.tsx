@@ -191,7 +191,7 @@ export function ReviewEditor({
                 <SmallText>This object is not yet in the review library.</SmallText>
             )}
             {review?.persistenceIssue ? <InlineNotice role="alert">{review.persistenceIssue}</InlineNotice> : null}
-            {needsReload ? <InlineNotice role="alert">Your draft has not been discarded. Compare with the latest saved revision before retrying. No automatic merge or overwrite was performed.</InlineNotice> : null}
+            {needsReload ? <InlineNotice role="alert">Your draft is still here. Compare it with the latest saved review before trying again. Nothing was overwritten.</InlineNotice> : null}
             {compared ? <InlineNotice>
                 <strong>Latest saved values — compare with your draft</strong>
                 <DefinitionList><dt>State</dt><dd>{review?.removed ? 'Archived' : 'Active'}</dd>
@@ -243,13 +243,12 @@ export function ReviewEditor({
                 </FilterField>
                 {hasUnsavedChanges ? <SmallText role="status">Unsaved review changes. Save before leaving this object.</SmallText> : null}
                 <SmallText>
-                    Record checked evidence, owner responses, blockers, and the decision rationale.
-                    Saves only app-local review state; customer content remains read-only.
+                    Note what you checked, what the owner said, and why you made this decision. Saving a review does not change the Splunk object.
                 </SmallText>
                 <SmallText>
                     {review
-                        ? 'Updating notes or stages does not reset the evidence baseline. After investigating changes, explicitly reaffirm evidence. Save form edits first.'
-                        : 'A new record captures the current evidence baseline when a recent fingerprint is available. Incomplete coverage remains unverified.'}
+                        ? 'Save your edits first. If you have checked new evidence, use Reaffirm review evidence to save it as the new point of comparison.'
+                        : 'A new review keeps a copy of the evidence when a recent scan has it. A review does not fill gaps in that scan.'}
                 </SmallText>
                 <ButtonRow>
                     <StyledButton type="submit" $primary disabled={!writable || isSaving || (Boolean(review) && !review?.removed && !hasUnsavedChanges && !reconciling)}>
@@ -280,8 +279,8 @@ export function ReviewEditor({
                     </> : null}
                 </ButtonRow>
             </WorkflowForm>
-            {!canWrite ? <SmallText>Review editing requires a Content Hygiene reviewer or operator role and a successfully loaded library.</SmallText> : null}
-            {review && !canCapture ? <SmallText>Evidence capture requires this object in a recent, verified scan. Run or refresh a scan before capturing a new baseline.</SmallText> : null}
+            {!canWrite ? <SmallText>To edit a review, you need the Content Hygiene reviewer or operator role, and the library must load successfully.</SmallText> : null}
+            {review && !canCapture ? <SmallText>To save new evidence, this object must appear in a recent, verified scan.</SmallText> : null}
             {(message || error) && (
                 <InlineNotice role={error ? 'alert' : 'status'}>{error ?? message}</InlineNotice>
             )}
@@ -289,7 +288,7 @@ export function ReviewEditor({
             <Modal open={confirmArchive} onRequestClose={() => setConfirmArchive(false)} returnFocus={archiveToggle}
                 style={{ width: 520, maxWidth: 'calc(100vw - 32px)' }}>
                 <Modal.Header title="Archive this library record?" />
-                <Modal.Body data-content-hygiene-portal="true">{contentObject.name} will leave the active Review Library. Its decision and history are retained and can be restored from Archived reviews. No Splunk knowledge object will be changed.</Modal.Body>
+                <Modal.Body data-content-hygiene-portal="true">This moves the review for {contentObject.name} to Archived reviews. You can restore it later. The Splunk object is not changed.</Modal.Body>
                 <Modal.Footer>
                     <StyledButton onClick={() => setConfirmArchive(false)}>Keep active</StyledButton>
                     <StyledButton $primary onClick={() => { setConfirmArchive(false); handleDelete().catch(() => undefined); }}>Archive record</StyledButton>

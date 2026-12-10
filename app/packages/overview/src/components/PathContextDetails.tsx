@@ -13,9 +13,9 @@ export function PathContextDetails({ context, defaultOpen = false }: { context: 
         <SmallText><strong>{PATH_CONTEXT_LABELS[context.status]}</strong></SmallText>
         {context.status !== 'static_only' ? <CollapsiblePanel appearance="subtle" title="Inspect path context" defaultOpen={defaultOpen} renderChildrenWhenCollapsed={false}>
             <DefinitionList>
-                <dt>Chosen witness</dt><dd>{context.hopCount} directed hop(s); {context.scopedHopCount} scoped relationship(s).</dd>
-                <dt>Captured fixed-app intersection</dt><dd>{context.apps.length ? context.apps.join(', ') : absentApps}. Unknown invocation is not an app mismatch.</dd>
-                <dt>Common query receipts</dt><dd>{context.callerWitnesses.length} retained exact caller/query/conjunction receipt(s){context.reasons.includes('budget') ? ' (bounded evidence, not a complete count)' : ''}. App-only evidence does not establish one consistent query.</dd>
+                <dt>Selected path</dt><dd>{context.hopCount} links; {context.scopedHopCount} depend on the app or search context.</dd>
+                <dt>Apps that match across these links</dt><dd>{context.apps.length ? context.apps.join(', ') : absentApps}. An unknown app does not mean the apps conflict.</dd>
+                <dt>Queries found across these links</dt><dd>{context.callerWitnesses.length} recorded matches{context.reasons.includes('budget') ? ' (the check hit a limit)' : ''}. An app match alone does not mean the links share a query.</dd>
             </DefinitionList>
             {context.reasons.length ? <EvidenceList aria-label="Path context limitations">{context.reasons.map(reason => <li key={reason}>{PATH_CONTEXT_REASONS[reason]}</li>)}</EvidenceList> : null}
             {context.issues.length ? <><SmallText>Up to eight witness-hop examples are shown. Other relationships and alternative paths remain in the full adjacency.</SmallText><EvidenceList aria-label="Hops needing context verification">{context.issues.map(issue => <li key={`${issue.edgeId}:${issue.reason}`}>

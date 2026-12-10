@@ -54,6 +54,11 @@
         "type": "string"
       }
     },
+    "comparison_scope_digest": {
+      "description": "Optional evidence of the scanning identity, roles and collector coverage captured at scan time. A match does not establish identical effective visibility.",
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
     "collector_counts": {
       "description": "Normalized shared records produced by each collector.",
       "type": "object",

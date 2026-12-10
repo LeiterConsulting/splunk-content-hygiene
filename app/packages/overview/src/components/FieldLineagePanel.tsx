@@ -41,7 +41,7 @@ export function FieldLineagePanel({ object }: { object: ContentObject }): React.
     else if (facts.lookupMapping?.outputMode === 'OUTPUT') { lookupMode = 'OUTPUT may overwrite or clear event output fields when no lookup row matches.'; }
     return <section aria-label="Declared field lineage">
         <strong>Declared field lineage</strong>
-        <SmallText>Configured names and provenance only—not field values, proven execution or removal approval.</SmallText>
+        <SmallText>See which fields this rule reads or produces. These are settings, not observed field values or proof the rule ran.</SmallText>
         {facts.operation !== 'transform' ? <PropsContextPanel key={object.objectId} rows={facts.propsContexts} truncated={facts.propsContextsTruncated} /> : null}
         {facts.operation !== 'transform' ? <CrossStanzaPropsPanel key={`cross-${object.objectId}`} rows={facts.crossStanzaProps} truncated={facts.crossStanzaPropsTruncated} /> : null}
         <DefinitionList>
@@ -49,8 +49,8 @@ export function FieldLineagePanel({ object }: { object: ContentObject }): React.
             <dt>Event scope</dt><dd>{propsScopeLabel(facts.scope)}</dd>
             <dt>Enabled state</dt><dd>{enabledLabel}</dd>
             <dt>Supported syntax</dt><dd>{facts.syntax}</dd>
-            <dt>Declared inputs</dt><dd><FieldNames names={facts.inputs} label="input names" /></dd>
-            <dt>Declared outputs</dt><dd><FieldNames names={facts.outputs} label="output names" /></dd>
+            <dt>Fields it reads</dt><dd><FieldNames names={facts.inputs} label="input names" /></dd>
+            <dt>Fields it produces</dt><dd><FieldNames names={facts.outputs} label="output names" /></dd>
             {facts.lookupMapping ? <><dt>Lookup mappings</dt><dd>
                 <SmallText>{lookupMode}</SmallText>
                 <CollapsiblePanel appearance="subtle" title="Configured lookup field mappings">

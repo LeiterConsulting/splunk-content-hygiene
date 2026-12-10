@@ -43,11 +43,11 @@ export function AlternativePathPanel({ index, sourceId, targetId, baselineEdgeId
     };
     return <WrappingEvidenceSection aria-label="Alternative path investigation">
         <CollapsiblePanel appearance="subtle" title="Compare alternative paths" renderChildrenWhenCollapsed={false}>
-            <SmallText>Compare directed captured paths from <strong>{name(sourceId)}</strong> to <strong>{name(targetId)}</strong>. The current witness is preserved. This uses the full cached adjacency, independently of display filters.</SmallText>
+            <SmallText>See other ways <strong>{name(sourceId)}</strong> may depend on <strong>{name(targetId)}</strong>. The first path stays available. Filters do not limit this check.</SmallText>
             <StyledButton onClick={run}>{report ? 'Recheck cached paths' : 'Find alternative paths'}</StyledButton>
             {report ? <>
                 <InlineNotice role="status">{report.paths.filter(item => !item.baseline).length} displayed alternative(s); {report.diagnostics.completedCandidates} completed candidate path(s) inspected. Up to three alternatives are displayed from a bounded search. {report.limits.length ? `Limits/uncertainty: ${report.limits.join(', ')}.` : 'No search ceiling was reached within the explored scope.'} No result establishes absence or removal eligibility.</InlineNotice>
-                <SmallText>Original witness first. Alternatives favor shared captured caller, then static/app-only context, then uncertain categories; within a category, shorter paths precede exact edge-ID order. This is a display preference, not a confidence or runtime ranking.</SmallText>
+                <SmallText>The original path appears first. Alternatives with evidence from the same search come before less certain paths. Order is not proof that a path ran.</SmallText>
                 <ButtonRow>
                     <StyledButton onClick={() => downloadJson('content-hygiene-path-investigation.json', report)}>Export path investigation JSON</StyledButton>
                     <StyledButton onClick={() => { const csv = pathInvestigationCsv(report); downloadCsv('content-hygiene-path-investigation.csv', csv.columns, csv.rows); }}>Export path investigation CSV</StyledButton>
@@ -61,7 +61,7 @@ export function AlternativePathPanel({ index, sourceId, targetId, baselineEdgeId
                     <div aria-live="polite"><SmallText>Selected: {selected.objectIds.map(name).join(' → ')}</SmallText></div>
                     {onFocusPath ? <StyledButton onClick={() => onFocusPath(selectedEdges)}>Focus selected path in map</StyledButton> : null}
                     <DefinitionList>
-                        <dt>Path confidence</dt><dd>{selected.confidence} — weakest captured relationship, unchanged by context.</dd>
+                        <dt>Path confidence</dt><dd>{selected.confidence} — based on the least certain link in the path.</dd>
                         <dt>Applicability</dt><dd>{selected.conditional ? 'Contains potential implicit relationships — not observed execution' : 'Captured static relationships — not proof of execution'}</dd>
                     </DefinitionList>
                     <PathContextDetails context={selected.context} />
@@ -77,7 +77,7 @@ export function AlternativePathPanel({ index, sourceId, targetId, baselineEdgeId
                     <CollapsiblePanel appearance="subtle" title="Inspect exact path identity" renderChildrenWhenCollapsed={false}>
                         <SmallText>{selected.id}</SmallText>
                     </CollapsiblePanel>
-                </> : <SmallText>No supported path was returned by this bounded comparison. Check coverage and unresolved references; this is not proof that no dependency exists.</SmallText>}
+                </> : <SmallText>No path found within the check limits. Other dependencies may still exist.</SmallText>}
                 <SmallText>Ceilings: {report.ceilings.hops} search hops, {report.ceilings.edgeVisits.toLocaleString()} edge preparation/visits, {report.ceilings.states.toLocaleString()} queued states, {report.ceilings.candidates} completed candidates. {report.limitation}</SmallText>
             </> : null}
         </CollapsiblePanel>

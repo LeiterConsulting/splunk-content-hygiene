@@ -143,7 +143,7 @@ export function viewportGraph(model: GraphModel, options: { width: number; heigh
         const memberIds = hidden.flatMap(node => node.memberIds ?? [node.id]);
         const id = `viewport-window::${level}`;
         nodes.push({ ...hidden[0], id, groupKey: undefined, witness: undefined,
-            name: `${memberIds.length} more ${level < 0 ? 'consumers' : 'dependencies'}`,
+            name: `${memberIds.length} more linked objects`,
             objectType: 'Off-page objects', app: 'Map window', memberIds, resolved: false,
             continuation: page });
         hidden.forEach(node => renderedIds.set(node.id, id));

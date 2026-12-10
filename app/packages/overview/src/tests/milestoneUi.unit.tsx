@@ -177,9 +177,9 @@ test.each(['light', 'dark'] as const)(
         expect(
             screen.getByRole('heading', { name: 'In-use & required content' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('Partial coverage — not a migration manifest')).toBeVisible();
+        expect(screen.getByText('The report may miss some dependencies')).toBeVisible();
         await user.click(screen.getByRole('button', { name: 'Lookup file: 1' }));
-        expect(screen.getByRole('heading', { name: '1 included identities' })).toBeVisible();
+        expect(screen.getByRole('heading', { name: '1 objects shown' })).toBeVisible();
         await user.click(screen.getByRole('button', { name: 'Export required-content report' }));
         await user.click(
             screen.getByRole('menuitem', { name: 'Full footprint and coverage JSON' }),
@@ -225,7 +225,7 @@ test('unverified Retain records are excluded with an explicit gap, not silently 
             />,
         ),
     );
-    expect(screen.getByRole('heading', { name: '0 included identities' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '0 objects shown' })).toBeInTheDocument();
     expect(screen.getByText(/saved Review Library could not be verified/)).toBeVisible();
 });
 test('an unavailable explicit starting identity is preserved without substituting another root', async () => {
@@ -251,6 +251,6 @@ test('report table bounds rendering and explicit starts beyond picker budget rem
     render(
         frame(<InUseContentPage snapshot={data} isLoading={false} reviews={[]} reviewsVerified />),
     );
-    expect(screen.getByRole('heading', { name: '212 included identities' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '212 objects shown' })).toBeVisible();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(51);
 });

@@ -282,7 +282,8 @@ export function ContentHygieneApp({
         case 'overview':
         default:
             content = (
-                <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews} />
+                <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
+                    inventoryClient={inventoryClient} />
             );
     }
 

@@ -17,12 +17,18 @@ import { ContentObject, DependencyEdge } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { GraphContext, GraphContextDialog } from './GraphContextDialog';
 
-const Viewport = styled.div<{ $maximized: boolean }>`
+const Viewport = styled.div<{ $maximized: boolean; $singleConnection: boolean }>`
     position: relative;
     width: 100%;
     min-width: 0;
-    height: ${({ $maximized }) => $maximized ? '100%' : 'min(65vh, 640px)'};
-    min-height: ${({ $maximized }) => $maximized ? '240px' : '350px'};
+    height: ${({ $maximized, $singleConnection }) => {
+        if ($maximized) { return '100%'; }
+        return $singleConnection ? '320px' : 'min(65vh, 640px)';
+    }};
+    min-height: ${({ $maximized, $singleConnection }) => {
+        if ($maximized) { return '240px'; }
+        return $singleConnection ? '280px' : '350px';
+    }};
     flex: 1 1 auto;
     overflow: auto;
     border: 1px solid ${variables.interactiveColorBorder};
@@ -579,7 +585,7 @@ export function DependencyGraph({
                     const groups = new Map(expandedGroups);
                     neighborhood.nodes.forEach(node => { if (node.groupKey) { groups.set(node.groupKey, GRAPH_NODE_BUDGET); } });
                     setExpandedGroups(groups); setCollapsedNodes(new Set()); setPageOffsets(new Map()); setExpandAll(true);
-                }}>Expand all</StyledButton>}
+                }} title="Expand branches within the map limits. Large groups are paged.">Expand all</StyledButton>}
                 {focusedReference || focusPathEdges ? null : <StyledButton
                     onClick={() => {
                         camera.current = { kind: 'node', id: center.objectId };
@@ -594,18 +600,20 @@ export function DependencyGraph({
                 </StyledButton>
             </ButtonRow>
             <SmallText role="status">
-                {focusedReference ? <>Connection focus · exact captured reference. Map center remains {center.name}. </> : null}
-                {focusPathEdges ? <>Path focus · {focusPathEdges.length} ordered captured hop(s). Map center remains {center.name}; wider paths may require horizontal panning. </> : null}
-                {focusPathEdges ? 'Only this selected path is drawn; other dependencies remain in the cached graph and full reports. ' : <>{model.representedObjects} objects represented ·{' '}
-                {model.nodes.filter((node) => node.memberIds).length} groups ·{' '}
-                {model.omittedObjects} omitted by the {GRAPH_NODE_BUDGET}-card budget. Expansion stops at {GRAPH_MAX_HOPS} hops;
-                {model.expansionLimited ? ' expansion work limit reached; use filters or center on a branch.' : ''}
-                {model.windows.length ? ` ${model.windows.length} hop column(s) paged to this viewport; continuation groups retain all off-page references. ` : ' '}
+                {focusedReference ? <>Showing one connection. The map is still centered on {center.name}. </> : null}
+                {focusPathEdges ? <>Showing a path of {focusPathEdges.length} links. Scroll sideways if needed. </> : null}
+                {focusPathEdges ? 'Other links are still available in the map and reports. ' : null}
+                {focusedReference ? 'Two endpoints drawn. Return to the map to expand branches.' : null}
+                {!focusPathEdges && !focusedReference ? <>{model.nodes.filter(node => !node.memberIds).length} object cards drawn (including the center) ·{' '}
+                {model.nodes.filter(node => node.memberIds && !node.continuation).reduce((total, node) => total + (node.memberIds?.length ?? 0), 0)} in groups on this page ·{' '}
+                {model.nodes.filter(node => node.continuation).reduce((total, node) => total + (node.memberIds?.length ?? 0), 0)} off page ·{' '}
+                {model.omittedObjects} outside the map limit. Expand up to {GRAPH_MAX_HOPS} links from the center.
+                {model.expansionLimited ? ' Expansion hit a limit. Try filters or center on another object.' : ''}
+                {model.windows.length ? ' Use the groups to see objects that do not fit on this page. ' : ' '}
                 {model.hiddenLinks ? `${model.labels.length} of ${model.links.length} map connections drawn; browse connections for every captured reference. ` : ''}
                 {maximized ? ' Hover or focus a connection to highlight its endpoints.' : <>
-                    Grouped or deeper objects remain in the relationship reports. {mode === 'overview' ? 'Overview cards adapt to crowding, viewport size and zoom. ' : 'Detailed cards in this viewport. '}
-                    Consumers are left; dependencies are right. Hover or focus a box to highlight its exact connection and endpoints. Scroll or use arrow keys to pan.
-                </>}</>}
+                    Incoming links are on the left; outgoing links are on the right. A link does not prove usage. Hover or focus to highlight a link. Scroll or use arrow keys to move around.
+                </>}</> : null}
             </SmallText>
             <ConnectionSummary aria-label="Highlighted graph context">
                 {connectionSummary}
@@ -613,6 +621,7 @@ export function DependencyGraph({
             <Viewport
                 ref={applyCamera}
                 $maximized={maximized}
+                $singleConnection={Boolean(focusedReference)}
                 role="region"
                 aria-label={`Dependency graph centered on ${center.name}`}
                 tabIndex={0}

@@ -35,7 +35,7 @@ test.each(['light', 'dark'] as const)('diagnostics filter, paginate, disclose pr
     await user.click(screen.getByRole('textbox', { name: 'Find query diagnostic' }));
     await user.paste('query[7]');
     expect(screen.getByText('1–1 of 1 matching recorded query diagnostics')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Inspect query provenance' }));
+    await user.click(screen.getByRole('button', { name: 'Show query details' }));
     expect(screen.getByText(item.callerContext!.rows[7].queryDigest)).toBeVisible();
     expect(screen.getByText(/Initial clause invokes a macro; Initial clause contains a dynamic term; OR branches/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export caller context JSON' }));
@@ -82,6 +82,7 @@ test.each(['light', 'dark'] as const)('Library investigates current context with
     const user = userEvent.setup(); const item = caller(); const saved = review(item.objectId, { objectType: item.objectType }); const bytes = JSON.stringify(saved);
     render(frame(scheme, <ReviewLibraryPage {...actions} snapshot={snapshot([item])} isLoading={false} loadError={null} reviews={[saved]} />));
     await user.click(screen.getByRole('button', { name: item.name }));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Caller context' }));
     const panel = within(screen.getByRole('region', { name: 'Caller context diagnostics' }));
     expect(panel.getByText('1–6 of 8 matching recorded query diagnostics')).toBeVisible();
@@ -93,7 +94,9 @@ test.each(['light', 'dark'] as const)('Library investigates current context with
 test('historical review and reusable definitions never substitute for an independent current caller', async () => {
     const user = userEvent.setup(); const saved = review('absent', { objectType: 'Report' });
     const { unmount } = render(frame('dark', <ReviewLibraryPage {...actions} snapshot={snapshot([])} isLoading={false} loadError={null} reviews={[saved]} />));
-    await user.click(screen.getByRole('button', { name: 'absent' })); await user.click(screen.getByRole('tab', { name: 'Caller context' }));
+    await user.click(screen.getByRole('button', { name: 'absent' }));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
+    await user.click(screen.getByRole('tab', { name: 'Caller context' }));
     expect(screen.getByText(/not inferred from historical review data/)).toBeVisible(); unmount();
     render(frame('dark', <CallerContextPanel object={object('macro')} />));
     expect(screen.getByText(/not an independent saved-search or dashboard caller/)).toBeVisible();

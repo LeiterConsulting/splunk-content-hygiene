@@ -1,6 +1,6 @@
 {
   "name": "splunk-content-hygiene",
-  "version": "1.16.0",
+    "version": "1.17.1",
   "license": "MIT",
   "private": true,
   "scripts": {

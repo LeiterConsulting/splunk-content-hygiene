@@ -185,7 +185,7 @@ export function buildGraphModel(
             ...remaining[0],
             id,
             name: options.grouping === 'type' ? remaining[0].objectType : remaining[0].app,
-            objectType: `${remaining.length} ${remaining[0].level < 0 ? 'consumers' : 'dependencies'}`,
+            objectType: `${remaining.length} linked objects`,
             groupKey,
             memberIds: remaining.map((item) => item.id),
             resolved: false,

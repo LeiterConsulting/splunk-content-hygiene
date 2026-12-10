@@ -29,6 +29,10 @@ normalization + dependency analysis       coverage + attribution
 - Inventory and usage remain browser-driven. One authenticated app-local Python
   endpoint coordinates review inserts; there is no external service.
 - Production views read only the latest persisted live snapshot.
+- Overview and the In-use report preserve navigation settings in their own
+  browser history entry. Saved-scan comparison restores by reading the original
+  app and scan pair again. No inventory payload, comparison result, or review
+  draft is serialized into navigation state.
 - End-user writes are limited to app-local inventory, usage-evidence, lifecycle,
   and separate `ch_review_revisions` / `ch_app_policy_revisions` workflow state. Legacy `ch_reviews` records are read
   and preserved, not rewritten.
@@ -256,6 +260,21 @@ replacement, snapshot current usage provenance when created, and survive when an
 object is no longer visible.
 
 ### Change-aware review evidence
+
+The Overview comparison is separate from per-review baselines. It reads two
+retained full-mode scan records, verifies the cached object/link projections
+against recorded counts and endpoints, and loads configuration fingerprints only
+for the selected app. No new source read, usage search, or persistence happens
+when comparing. New explicit full scans include a digest of the already
+available scanning identity, roles and collector coverage. Older scans remain
+readable without a digest, and matching digests do not prove effective
+visibility is unchanged.
+
+Comparison is bounded to 60,000 objects and 150,000 links per snapshot, pages
+results, and retains at most 25 direct consumer witnesses and 25 witnesses for
+each direction of link change per object. Parser/collector version mismatches
+suppress fingerprint and link-delta claims. Relations inferred from held
+metadata are not evidence a consumer ran, failed, or stopped being required.
 
 Collectors fingerprint non-operational returned configuration before discarding
 raw definitions. Field names are values in compact arrays, not dotted/dollar

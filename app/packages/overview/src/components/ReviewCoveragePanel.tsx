@@ -3,13 +3,13 @@ import { RowButton, SmallText, StatusPill, Table, TableScroller } from '../AppSt
 import { EvidenceCoverageDimension, ReviewCoverage } from '../types';
 
 const areas = [
-    ['configuration', 'Returned configuration'], ['access', 'Returned ACL'],
-    ['outbound', 'Declared outbound references'], ['inbound', 'Potential inbound references'],
+    ['configuration', 'Object settings'], ['access', 'Access permissions'],
+    ['outbound', 'What this object uses'], ['inbound', 'What might use this object'],
 ] as const;
 
 function CoverageBadge({ area }: { area?: EvidenceCoverageDimension }): React.ReactElement {
-    if (!area) { return <span>Not scoped</span>; }
-    const labels = { complete: 'Within declared scope', partial: 'Partial', unavailable: 'Unavailable' };
+    if (!area) { return <span>Not recorded</span>; }
+    const labels = { complete: 'Checked within scan limits', partial: 'Partly checked', unavailable: 'Could not check' };
     return <StatusPill $status={area.status === 'complete' ? 'active' : 'unknown'}>
         {labels[area.status]}
     </StatusPill>;
@@ -22,12 +22,11 @@ export function ReviewCoveragePanel({ current, baseline, onDrillTo, canDrillTo }
     canDrillTo: (id: string) => boolean;
 }): React.ReactElement {
     return <section aria-label="Object-specific evidence coverage">
-        <strong>Object-specific coverage</strong>
+        <strong>What the scan could check</strong>
         <SmallText>
-            Scope: shared objects visible to the scanning identity, supported static references,
-            and REST app containment. This is not all runtime behavior or a removal approval.
+            The scan checks shared objects and links it can read. It does not see every use at runtime or approve removal.
         </SmallText>
-        {!current ? <SmallText>Run a complete scan with this version to obtain scoped coverage.</SmallText> : null}
+        {!current ? <SmallText>Run a full inventory scan to check this object with the current app version.</SmallText> : null}
         <TableScroller><Table><thead><tr><th scope="col">Evidence area</th><th scope="col">At review</th><th scope="col">Now / investigate</th></tr></thead>
             <tbody>{areas.map(([key, label]) => {
                 const area = current?.[key];
@@ -39,14 +38,12 @@ export function ReviewCoveragePanel({ current, baseline, onDrillTo, canDrillTo }
                         Inspect possible source: {id}
                     </RowButton></div>)}
                     {area && area.sourceCount > area.sourceObjectIds.length ? <SmallText>
-                        {area.sourceCount} relevant uncertain source(s); up to five visible examples are shown. Private identities are never included.
+                        {area.sourceCount} possible sources need checking. Shows up to five visible examples, never private objects.
                     </SmallText> : null}
                 </td></tr>;
             })}</tbody></Table></TableScroller>
         <SmallText>
-            Unknown references propagate only to compatible target types and namespaces. Exported targets
-            retain cross-app uncertainty. Missing source catalogs and relevant excluded private sources
-            remain unverified; display filters never change this assessment.
+            An unclear link only counts against objects it could point to. Shared objects may have users in other apps. Filters do not change these checks.
         </SmallText>
     </section>;
 }

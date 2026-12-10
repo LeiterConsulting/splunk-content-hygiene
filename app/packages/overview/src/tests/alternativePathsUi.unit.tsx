@@ -108,6 +108,7 @@ test.each(['light', 'dark'] as const)('Library compares exact endpoints without 
     const data = fixture(); const user = userEvent.setup(); const saved = review('root'); const bytes = JSON.stringify(saved);
     window.history.replaceState(null, '', '/?object=root');
     render(frame(scheme, <ReviewLibraryPage snapshot={data.data} reviews={[saved]} isLoading={false} loadError={null} {...actions} />));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Dependency paths' }));
     await choose(user, 'Other endpoint', 'target · Macro · example · target');
     await user.click(screen.getByRole('button', { name: 'Compare alternative paths' }));

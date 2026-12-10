@@ -57,14 +57,14 @@ function impactLabel(level: RemovalImpactLevel): string {
 
 function usageMetricValue(selected: ContentObject): string {
     if (usageValidity(selected) !== 'current' && selected.usageEvidence) {
-        return 'Historical / invalid';
+        return 'Not current';
     }
     if (!selected.usageEvidence) {
         return 'Not measured';
     }
     return selected.usageEvidence.observationCount > 0
         ? `${selected.usageEvidence.observationCount.toLocaleString()} observed`
-        : 'None observed';
+        : 'None found';
 }
 
 function usageMetricAccent(selected: ContentObject): 'warning' | 'positive' | 'neutral' {
@@ -95,6 +95,7 @@ export function RemovalImpactPanel({
         Math.max(0, Math.ceil(analysis.affectedObjects.length / 25) - 1),
     );
     const affectedPage = analysis.affectedObjects.slice(currentPage * 25, currentPage * 25 + 25);
+    const nextBlockingStep = analysis.removalPlan.find((step) => step.blocking);
     return (
         <StackedContent>
             <Card>
@@ -102,21 +103,19 @@ export function RemovalImpactPanel({
                     <div>
                         <CardTitle>Impact of removal</CardTitle>
                         <SmallText>
-                            Simulates captured and potential impact for {selected.name} without changing
-                            Splunk content. Relationship-view filters do not reduce this impact
-                            analysis.
+                            Checking <strong>{selected.name}</strong> · {selected.app}. Relationship filters do not limit this check.
                         </SmallText>
                     </div>
                     <FilterField>
-                        Impact depth
+                        How far to follow links
                         <Select
                             value={depth}
                             onChange={(event) => onDepthChange(Number(event.currentTarget.value))}
                         >
-                            <option value={1}>Direct dependents only</option>
-                            <option value={2}>Up to 2 hops</option>
-                            <option value={3}>Up to 3 hops</option>
-                            <option value={5}>Up to 5 hops</option>
+                            <option value={1}>Direct links only</option>
+                            <option value={2}>Up to 2 links away</option>
+                            <option value={3}>Up to 3 links away</option>
+                            <option value={5}>Up to 5 links away</option>
                         </Select>
                     </FilterField>
                 </CardHeader>
@@ -124,12 +123,15 @@ export function RemovalImpactPanel({
                     <InlineNotice>
                         <strong>{analysis.readinessLabel}.</strong> {analysis.summary}
                     </InlineNotice>
-                    {analysis.policyAffectedCount > 0 ? <InlineNotice>{analysis.policyAffectedCount} affected objects have app-policy protection or unverified policy scope. Policy protection blocks cleanup planning independently of the dependency-impact score and individual decisions.</InlineNotice> : null}
+                    {nextBlockingStep ? (
+                        <SmallText><strong>Check next: </strong>{nextBlockingStep.title}</SmallText>
+                    ) : null}
+                    {analysis.policyAffectedCount > 0 ? <InlineNotice>Check app-wide protection for {analysis.policyAffectedCount} affected objects before planning cleanup. This is separate from impact scores and individual decisions.</InlineNotice> : null}
                     <MetricGrid>
                         <SummaryMetric
                             label="Impact level"
                             value={impactLabel(analysis.impactLevel)}
-                            hint={`Combined impact indicator ${
+                            hint={`Impact score: ${
                                 analysis.impactScore === null
                                     ? 'unknown'
                                     : `${analysis.impactScore}/100`
@@ -137,24 +139,21 @@ export function RemovalImpactPanel({
                             accent={impactAccent[analysis.impactLevel]}
                         />
                         <SummaryMetric
-                            label="Direct dependents"
+                            label="Objects linked directly"
                             value={analysis.directDependents.length.toLocaleString()}
-                            hint={`${analysis.directDependents.filter((item) => item.conditional).length} potential implicit matches included; confirm applicability`}
+                            hint={`Includes ${analysis.directDependents.filter((item) => item.conditional).length} possible links that need checking`}
                             accent={analysis.directDependents.length > 0 ? 'negative' : 'positive'}
                         />
                         <SummaryMetric
-                            label="Indirect dependents"
+                            label="Objects linked indirectly"
                             value={analysis.indirectDependents.length.toLocaleString()}
-                            hint={`Captured/potential paths within ${analysis.maxDepth} ${plural(
-                                analysis.maxDepth,
-                                'hop',
-                            )}`}
+                            hint={`Follows up to ${analysis.maxDepth} links in a chain`}
                             accent={analysis.indirectDependents.length > 0 ? 'warning' : 'positive'}
                         />
                         <SummaryMetric
                             label="Affected apps"
                             value={analysis.affectedAppCount.toLocaleString()}
-                            hint="App namespaces represented in captured/potential paths"
+                            hint="Apps with objects that could be affected"
                             accent={analysis.affectedAppCount > 1 ? 'warning' : 'neutral'}
                         />
                         <SummaryMetric
@@ -163,21 +162,21 @@ export function RemovalImpactPanel({
                             hint={
                                 selected.usageEvidence
                                     ? `${selected.usageEvidence.coverage} ${selected.usageEvidence.windowDays}-day window`
-                                    : 'Required before change-planning readiness'
+                                    : 'Check activity before planning removal'
                             }
                             accent={usageMetricAccent(selected)}
                         />
                     </MetricGrid>
                     <DefinitionList>
-                        <dt>Protected affected</dt>
+                        <dt>Protected objects that could be affected</dt>
                         <dd>{analysis.protectedAffectedCount}</dd>
-                        <dt>Unresolved affected</dt>
+                        <dt>References that could not be matched</dt>
                         <dd>{analysis.unresolvedAffectedCount}</dd>
-                        <dt>Traversal scope</dt>
+                        <dt>Check limits</dt>
                         <dd>
                             {analysis.truncated
-                                ? `Truncated at ${analysis.maxDepth} hops or the object safety limit`
-                                : `Complete within the selected ${analysis.maxDepth}-hop scope`}
+                                ? `Stopped at the ${analysis.maxDepth}-link depth or object limit`
+                                : `Checked recorded paths up to ${analysis.maxDepth} links away`}
                         </dd>
                     </DefinitionList>
                 </CardBody>
@@ -217,7 +216,6 @@ export function RemovalImpactPanel({
                                     <th scope="col">Path to selected object</th>
                                     <th scope="col">Likely outcome</th>
                                     <th scope="col">Evidence</th>
-                                    <th scope="col">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -251,15 +249,6 @@ export function RemovalImpactPanel({
                                                 ? ` [${affected.sourceLocation}]`
                                                 : ''}
                                         </td>
-                                        <td>
-                                            <StyledButton
-                                                type="button"
-                                                disabled={!affected.resolved}
-                                                onClick={() => onDrillTo(affected.objectId)}
-                                            >
-                                                Inspect object
-                                            </StyledButton>
-                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -270,9 +259,7 @@ export function RemovalImpactPanel({
                 <Card>
                     <CardBody>
                         <InlineNotice>
-                            No affected objects were found in the captured graph. Continue with the
-                            confirmation and caveat checks below; this result is not proof of zero
-                            impact.
+                            The scan found no affected objects within these limits. That does not mean there is no impact. Follow the checks below.
                         </InlineNotice>
                     </CardBody>
                 </Card>
@@ -281,7 +268,7 @@ export function RemovalImpactPanel({
             <TwoColumnGrid>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Potential consequences</CardTitle>
+                        <CardTitle>What could happen</CardTitle>
                     </CardHeader>
                     <CardBody>
                         <EvidenceList>
@@ -293,7 +280,7 @@ export function RemovalImpactPanel({
                 </Card>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Evidence limitations</CardTitle>
+                        <CardTitle>What this check could miss</CardTitle>
                     </CardHeader>
                     <CardBody>
                         <EvidenceList>
@@ -307,7 +294,7 @@ export function RemovalImpactPanel({
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Recommended removal sequence</CardTitle>
+                    <CardTitle>Checklist before and after removal</CardTitle>
                 </CardHeader>
                 <CardBody>
                     <EvidenceList as="ol">
@@ -347,13 +334,13 @@ export function RemovalImpactPanel({
             {analysis.dependencyFollowUps.length > 0 ? (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Dependency objects to reassess after removal</CardTitle>
+                            <CardTitle>Linked objects to reassess after removal</CardTitle>
                     </CardHeader>
                     <TableScroller>
                         <Table>
                             <thead>
                                 <tr>
-                                    <th scope="col">Dependency</th>
+                                    <th scope="col">Linked object</th>
                                     <th scope="col">Relationship</th>
                                     <th scope="col">Configured / potential consumers</th>
                                     <th scope="col">Follow-up</th>
@@ -370,7 +357,7 @@ export function RemovalImpactPanel({
                                             </div>
                                         </td>
                                         <td>
-                                            {followUp.relation}
+                                            {followUp.relation === 'belongs_to' ? 'App membership — not usage' : followUp.relation}
                                             <div>{followUp.confidence} confidence</div>
                                         </td>
                                         <td>{followUp.knownDependentCount} configured<SmallText>{followUp.potentialDependentCount} potential</SmallText></td>

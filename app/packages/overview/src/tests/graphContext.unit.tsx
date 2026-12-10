@@ -129,9 +129,9 @@ test.each(['light', 'dark'] as const)(
         await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
         expect(within(dialog).getByText(explanation.trim())).toBeVisible();
         expect(within(dialog).getByText(location)).toBeVisible();
-        expect(within(dialog).getByText('medium — weakest captured confidence')).toBeVisible();
+        expect(within(dialog).getByText('medium — based on the least certain reference in this group')).toBeVisible();
         expect(
-            within(dialog).getByText(/Potential implicit relationship — not observed execution/),
+            within(dialog).getByText(/Possible link, not observed use/),
         ).toBeVisible();
         expect(within(dialog).getAllByText(longName)).toHaveLength(2);
         expect(inspect).not.toHaveBeenCalled();

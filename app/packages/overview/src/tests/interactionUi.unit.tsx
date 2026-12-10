@@ -30,8 +30,8 @@ test.each(['light', 'dark'] as const)('Explorer CSV keeps declared navigation ta
     const { data, saved, nav, view, report } = await interactionFixture(); const original = JSON.stringify(saved); const user = userEvent.setup();
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(nav.objectId)}`);
     render(frame(<DependencyPage {...actions} reviews={[saved]} snapshot={data} isLoading={false} />, scheme));
-    expect(screen.getByText('Configuration is not execution evidence')).toBeVisible();
-    expect(screen.getByText(/Interaction links retain exact declared destinations, not clicks or execution/)).toBeVisible();
+    expect(screen.getByText('These links show what is configured, not what ran')).toBeVisible();
+    expect(screen.getByText(/Navigation links show configured destinations, not clicks/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export investigation' }));
     await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships CSV' }));
     const [, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
@@ -47,8 +47,8 @@ test.each(['light', 'dark'] as const)('Explorer JSON retains declared navigation
     const { data, saved, nav } = await interactionFixture(); const original = JSON.stringify(saved); const user = userEvent.setup();
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(nav.objectId)}`);
     render(frame(<DependencyPage {...actions} reviews={[saved]} snapshot={data} isLoading={false} />, scheme));
-    expect(screen.getByText('Configuration is not execution evidence')).toBeVisible();
-    expect(screen.getByText(/Interaction links retain exact declared destinations, not clicks or execution/)).toBeVisible();
+    expect(screen.getByText('These links show what is configured, not what ran')).toBeVisible();
+    expect(screen.getByText(/Navigation links show configured destinations, not clicks/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export investigation' }));
     await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships JSON' }));
     expect(downloadJson).toHaveBeenCalledWith('content-hygiene-dependencies.json', expect.objectContaining({
@@ -101,7 +101,10 @@ test.each(['light', 'dark'] as const)('scan notices distinguish older snapshots 
     const { data } = await interactionFixture();
     const old = { ...data.scan, collectorCounts: { saved_searches: 1 }, collectorVersions: {} };
     const view = render(frame(<ScanStatusBanner scan={old} isLoading={false} loadError={null} />, scheme));
-    expect(screen.getByText(/This snapshot predates current workflow\/navigation coverage/)).toBeVisible();
+    const missing = screen.getByRole('button', { name: /^Checks not recorded/ });
+    expect(screen.queryByText('Workflow actions and app navigation links')).not.toBeInTheDocument();
+    await userEvent.setup().click(missing);
+    expect(screen.getByText('Workflow actions and app navigation links')).toBeVisible();
     view.rerender(frame(<ScanStatusBanner scan={data.scan} isLoading={false} loadError={null} />, scheme));
-    expect(screen.queryByText(/This snapshot predates current workflow\/navigation coverage/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Workflow actions and app navigation links')).not.toBeInTheDocument();
 });

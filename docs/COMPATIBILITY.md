@@ -31,6 +31,53 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 | 10.2.8 | Representative 10.2 maintenance release and real-estate regression | Same archive at 1113 × 940: grouped/off-map object investigation through the relationship table, inspected-neighbor Changes, existing and historical Library briefs, local draft guard, exports and unchanged journals/manifests |
 | 10.4.4 | Modern navigation, current theme host, and newer bundled runtime | Same archive at 1113 × 940: modern-navigation Candidate/Explorer/Library Light/Dark workflows, provenance, cross-view facts, keyboard next checks, exports and empty Library; original state unchanged |
 
+### 1.17.0 Review changes candidate qualification
+
+Build 115 passes 1,326 automated frontend, native-host, server and archive-policy
+checks. Pre-cert AppInspect reports zero errors, failures, or future failures,
+with three advisories and one skip. The same archive was installed on standalone
+Enterprise 10.2.8 and 10.4.4 without restarting either instance.
+
+Targeted Light/Dark checks on both versions covered comparison of retained
+snapshots, keyboard access to finding details, exact-object handoff to removal
+impact, and visible readiness without relationship filters. A same-policy pair
+showed observed differences on 10.4.4; a mismatched-policy pair on 10.2.8 showed
+incomparable rows separately, without reporting them as changes. Native CSV
+and JSON downloads agreed for one comparison on each runtime. Existing review
+and policy records, inventory manifest, retained scan records, and appearance
+preferences were preserved; no new scans or customer-content writes were used.
+
+This candidate was not run on 10.2.5 or qualified on 10.6. The 10.2.5 row above
+records prior-release evidence, not a fresh qualification of 1.17.0.
+Build 116 updates the interface wording and how scan details are shown. It
+passes the same 1,326 automated checks and archive validation, with zero
+AppInspect errors or failures. Both 10.2.8 and 10.4.4 serve the package's seven
+updated views after an in-place upgrade without restart. A Splunk Web smoke
+check verified the new scan and comparison wording on both runtimes, and the
+dependency directions and removal checklist on 10.4.4. Review and policy
+records and retained scan metadata remained unchanged. The full Light/Dark
+comparison results above are for build 115.
+
+### 1.17.1 first-run investigation qualification
+
+Build 117 updates navigation and how cached evidence is presented. It does not
+change the minimum supported version, collector contracts, or stored decisions.
+Automated light/dark workflow checks cover object search, app inventory,
+membership labels, and restoring a comparison and a required-content report.
+The full automated suite and the final impact regression checks pass. The
+portable archive passes pre-cert AppInspect with no errors or failures (three
+advisories and one skip).
+The exact release archive was smoke-tested in Splunk Web on Enterprise 10.2.8
+and 10.4.4 at 1280 × 720, in both light and dark modes. The walkthrough used
+existing inventory to verify object search, app scope, protected-object impact,
+the large-app map, comparison evidence, and required-content drill-through and
+return. An incompatible scan pair reported incomparable rows, not changes.
+On 10.2.8, the first browser Back after a comparison link can stay on Explorer;
+the next Back restores the original scan pair and expanded finding. Review
+decisions, app retention policies, retained scans, and app settings were
+unchanged. Neither instance was restarted. No customer content was changed.
+This build was not retested on 10.2.5 or qualified on 10.6.
+
 ### 1.16.0 Investigation brief qualification
 
 The exact build 113 archive passes 1,318 automated checks (1,271 frontend,

@@ -83,6 +83,7 @@ test.each(['light', 'dark'] as const)('drafts survive evidence/history tabs and 
     await user.click(screen.getByRole('tab', { name: 'Evidence & changes' }));
     expect(screen.getByRole('region', { name: 'Changes since review' })).toBeVisible();
     expect(note).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Revision history' }));
     expect(history).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Show saved revisions' }));
@@ -137,7 +138,7 @@ test('archiving is an explicit recoverable app-local action, never a customer-ob
     await user.click(screen.getByRole('button', { name: 'Alpha' }));
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     await user.click(screen.getByRole('button', { name: 'Archive library record' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('No Splunk knowledge object will be changed');
+    expect(screen.getByRole('dialog')).toHaveTextContent('The Splunk object is not changed');
     expect(pageProps.onDeleteReview).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Keep active' }));
     await user.click(screen.getByRole('button', { name: 'Archive library record' }));
@@ -160,13 +161,13 @@ test('Explorer separates inspection from graph centering and protects review dra
     await user.click(screen.getByRole('button', { name: 'Inspect Beta' }));
     expect(screen.getByRole('complementary', { name: 'Details for Beta' }).querySelector('h2')).toHaveFocus();
     expect(screen.getByText('Selected for inspection · graph center remains Alpha')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Review selected object' }));
+    await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     await user.type(screen.getByRole('textbox', { name: 'Investigation note' }), ' draft');
     await user.click(screen.getByRole('tab', { name: /^Relationships/ }));
     await user.click(screen.getByRole('button', { name: 'Drill in' }));
     expect(screen.getByRole('dialog')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-    expect(screen.getByRole('combobox', { name: 'Selected object' })).toHaveTextContent('Alpha');
+    expect(screen.getByRole('combobox', { name: 'Find an object' })).toHaveAccessibleDescription('Viewing Alpha. Choose a result to switch objects.');
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     expect(screen.getByRole('textbox', { name: 'Investigation note' })).toHaveValue('Beta saved rationale draft');
 });
@@ -197,22 +198,24 @@ test.each(['light', 'dark'] as const)('a retained review outside inventory never
     const user = userEvent.setup();
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(objects[0].objectId)}`);
     render(frame(scheme, <ReviewLibraryPage {...pageProps} snapshot={{ ...snapshot, objects: [] }} loadError={null} />));
-    expect(screen.getByText(/Its saved decision and historical health are retained/)).toBeVisible();
+    expect(screen.getByText(/It may still exist\. The saved decision is unchanged/)).toBeVisible();
     expect(screen.getByText('Health at review:')).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     expect(screen.getByRole('textbox', { name: 'Investigation note' })).toHaveValue(records[0].note);
     expect(screen.getByRole('button', { name: 'Explore dependencies' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
     expect(screen.getByText('Unavailable in current inventory')).toBeVisible();
 });
 
 test('explicit discard resets the form even when a view action leaves the same object mounted', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(null, '', `/?object=${encodeURIComponent(objects[0].objectId)}`);
+    window.history.replaceState(null, '', `/?object=${encodeURIComponent(objects[0].objectId)}&group=all&query=Alpha`);
     render(frame('light', <DependencyPage {...pageProps} />));
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     const note = screen.getByRole('textbox', { name: 'Investigation note' });
     await user.type(note, ' - unsaved');
+    await user.click(screen.getByRole('button', { name: 'Filter objects' }));
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     await user.click(screen.getByRole('button', { name: 'Discard draft and continue' }));
     expect(screen.getByRole('textbox', { name: 'Investigation note' })).toBe(note);

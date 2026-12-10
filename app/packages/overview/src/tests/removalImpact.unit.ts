@@ -98,6 +98,26 @@ function confirmedReview(object: ContentObject): ReviewRecord {
     };
 }
 
+test('protection leads the assessment when the scan is also incomplete', () => {
+    const protectedReport = contentObject('report', 'Protected report', 'Report', { protected: true });
+    const impact = analyzeRemovalImpact(protectedReport, [protectedReport], [], [], { ...completeScan, analysisStatus: 'partial' });
+    expect(impact.readiness).toBe('blocked');
+    expect(impact.summary).toContain('A fresh scan does not remove protection');
+    expect(impact.removalPlan.find(step => step.blocking)?.title).toBe('Keep the protected object in place');
+});
+
+test('app membership is a package-removal impact, not a configured consumer', () => {
+    const app = contentObject('app', 'Test app', 'App');
+    const report = contentObject('report', 'Test report', 'Report');
+    const links = [edge('membership', report.objectId, app.objectId, 'belongs_to')];
+    const appImpact = analyzeRemovalImpact(app, [app, report], links, [], completeScan);
+    expect(appImpact.directDependents).toHaveLength(1);
+    expect(appImpact.summary).toContain('by membership');
+    const reportImpact = analyzeRemovalImpact(report, [app, report], links, [], completeScan);
+    expect(reportImpact.dependencyFollowUps[0]).toMatchObject({ knownDependentCount: 0, potentiallyOrphaned: false });
+    expect(reportImpact.dependencyFollowUps[0].recommendation).toContain('Membership does not establish usage');
+});
+
 test('calculates direct and transitive blast radius with readable paths', () => {
     const selected = contentObject('macro::search::a', 'Macro A', 'Macro', {
         inboundReferences: 1,
@@ -140,7 +160,7 @@ test('calculates direct and transitive blast radius with readable paths', () => 
     ]);
     expect(analysis.affectedAppCount).toBe(1);
     expect(analysis.readiness).toBe('dependencies_present');
-    expect(analysis.summary).toBe('Address 1 known direct dependent before considering removal.');
+    expect(analysis.summary).toBe('Review the direct dependency below before considering removal.');
     expect(analysis.dependencyFollowUps[0]).toMatchObject({
         objectId: lookup.objectId,
         potentiallyOrphaned: true,
@@ -287,7 +307,7 @@ test('honors retain decisions as explicit removal blockers', () => {
     const analysis = analyzeRemovalImpact(selected, [selected], [], [retainReview], completeScan);
 
     expect(analysis.readiness).toBe('blocked');
-    expect(analysis.summary).toContain('marks this object for retention');
+    expect(analysis.summary).toContain('says to keep this object');
     expect(analysis.removalPlan.find(({ phase }) => phase === 'execute')).toMatchObject({
         blocking: true,
     });

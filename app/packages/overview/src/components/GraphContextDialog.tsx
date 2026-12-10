@@ -132,15 +132,13 @@ export function GraphContextDialog({
                         {!node.memberIds && index.objects.get(node.id) ? <FieldLineagePanel object={index.objects.get(node.id)!} /> : null}
                         {!node.resolved && !node.memberIds ? (
                             <InlineNotice>
-                                This target is unresolved. Its label and status are captured
-                                context, not proof that an object is missing or safe to remove.
+                                The scan could not match this reference to an object. The object may still exist.
                             </InlineNotice>
                         ) : null}
                         {node.memberIds ? (
                             <>
                                 <p>
-                                    {ids.length} objects in this displayed group. Inspect a member
-                                    for its full evidence; the graph center does not change.
+                                    {ids.length} objects in this group. Open one to see its evidence without moving the center of the map.
                                 </p>
                                 <ResultPagination
                                     page={currentPage}
@@ -175,7 +173,7 @@ export function GraphContextDialog({
                             <dt>Relationship</dt>
                             <dd>{link.label}</dd>
                             <dt>Confidence</dt>
-                            <dd>{link.confidence} — weakest captured confidence</dd>
+                            <dd>{link.confidence} — based on the least certain reference in this group</dd>
                             <dt>References</dt>
                             <dd>
                                 {references.length} captured reference
@@ -184,13 +182,11 @@ export function GraphContextDialog({
                         </ContextFacts>
                         <InlineNotice>
                             {references.some((edge) => isPotentialRelation(edge.relation))
-                                ? 'Potential implicit relationship — not observed execution. Confirm active state, exact field/value assignment, props precedence, field availability and invoking-app context before treating this as a runtime dependency.'
-                                : 'Captured static relationship — not proof of runtime execution or removal eligibility.'}
+                                ? 'Possible link, not observed use. Check whether the rule is enabled, which app runs the search, and which fields and props rules apply.'
+                                : 'The scan found this link in settings. It does not show what ran or whether removal is safe.'}
                         </InlineNotice>
                         <p>
-                            Full endpoints, explanations and source locations are listed below.
-                            Grouped arrows can represent several distinct objects or relationship
-                            types.
+                            See which objects each link connects and where the scan found it. One arrow can group several links.
                         </p>
                         <ResultPagination
                             page={currentPage}

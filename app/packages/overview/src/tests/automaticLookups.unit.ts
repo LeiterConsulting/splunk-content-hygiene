@@ -208,7 +208,7 @@ test('potential applicability and weakest confidence propagate through footprint
     const directImpact = analyzeRemovalImpact(rule.value, result.objects, result.edges, [], data.scan, 5, now);
     expect(directImpact.potentialConsequences.join(' ')).toContain('potential implicit matches');
     expect(directImpact.removalPlan[2].detail).toContain('not confirmed consumers');
-    expect(directImpact.readinessLabel).toBe('Potential dependencies require verification');
+    expect(directImpact.readinessLabel).toBe('Check possible dependencies first');
 });
 
 test('a potential-only consumer cannot prove a dependency will become orphaned', () => {

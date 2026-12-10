@@ -70,9 +70,10 @@ test.each(['light', 'dark'] as const)('required-content CSV/JSON carry field fac
 test.each(['light', 'dark'] as const)('older snapshots explicitly request new extraction attribution in %s', async scheme => {
     const { data } = await fieldInvestigationFixture();
     const { rerender } = render(frame(<ScanStatusBanner scan={{ ...data.scan, collectorVersions: { field_lineage: '1.0.0' } }} isLoading={false} loadError={null} />, scheme));
-    expect(screen.getByText(/This snapshot lacks current extraction-output attribution/)).toBeVisible();
-    rerender(frame(<ScanStatusBanner scan={{ ...data.scan, collectorVersions: { field_lineage: '1.1.0' } }} isLoading={false} loadError={null} />, scheme));
-    expect(screen.queryByText(/This snapshot lacks current extraction-output attribution/)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Checks not recorded/ }));
+    expect(screen.getByText('Field extraction, lookup outputs, and related field checks')).toBeVisible();
+    rerender(frame(<ScanStatusBanner scan={{ ...data.scan, collectorVersions: { field_lineage: '1.4.0' } }} isLoading={false} loadError={null} />, scheme));
+    expect(screen.queryByText('Field extraction, lookup outputs, and related field checks')).not.toBeInTheDocument();
 });
 
 test.each(['light', 'dark'] as const)('matched capture attribution has persistent accessible detail in %s', async scheme => {
@@ -98,6 +99,7 @@ describe.each(['inline', 'named_transform'] as const)('%s output attribution', m
         const bytes = JSON.stringify(retained); const user = userEvent.setup();
         render(frame(<ReviewLibraryPage {...actions} snapshot={data} isLoading={false} loadError={null} reviews={[retained]} />, scheme));
         await user.click(screen.getByRole('button', { name: selected.name }));
+        await user.click(screen.getByRole('button', { name: 'Show additional views' }));
         await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
         const facts = screen.getByRole('region', { name: 'Declared field lineage' });
         const toggle = within(facts).getByRole('button', { name: 'Output declaration locations (1)' });
@@ -125,6 +127,7 @@ test.each(['light', 'dark'] as const)('Library exposes current field facts and r
     expect(rows[0][columns.indexOf('Review evidence status')]).toBe('needs_review');
     expect(JSON.parse(String(rows[0][columns.indexOf('Current declared field facts')]))).toEqual(calculated.fieldLineage);
     await user.click(screen.getByRole('button', { name: calculated.name }));
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Object & usage details' }));
     expect(screen.getByRole('region', { name: 'Declared field lineage' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export this review' }));

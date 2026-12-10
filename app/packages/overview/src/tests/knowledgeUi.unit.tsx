@@ -32,7 +32,7 @@ test.each(['light', 'dark'] as const)('Explorer and CSV/JSON retain exclusions, 
     const { data, saved, tag, root } = await knowledgeFixture(); const bytes = JSON.stringify(saved); const user = userEvent.setup();
     window.history.replaceState(null, '', `/?object=${encodeURIComponent(tag.objectId)}`);
     render(frame(<DependencyPage {...actions} reviews={[saved]} snapshot={data} isLoading={false} />, scheme));
-    expect(screen.getByText('Configuration is not execution evidence')).toBeVisible();
+    expect(screen.getByText('These links show what is configured, not what ran')).toBeVisible();
     expect(screen.getAllByText('Potential — not observed execution')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Export investigation' }));
     await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships CSV' }));
@@ -110,13 +110,17 @@ test('older snapshots request a new complete scan without starting one during na
     const { data } = await knowledgeFixture();
     const old = { ...data.scan, collectorCounts: { saved_searches: 1, automatic_lookups: 1 } };
     render(frame(<ScanStatusBanner scan={old} isLoading={false} loadError={null} />, 'dark'));
-    expect(screen.getByText(/This snapshot predates event-type\/tag coverage/)).toBeVisible();
+    const checks = screen.getByRole('button', { name: /^Checks not recorded/ });
+    expect(checks).toBeVisible();
+    expect(screen.queryByText('Event types and tags')).not.toBeInTheDocument();
+    await userEvent.setup().click(checks);
+    expect(screen.getByText('Event types and tags')).toBeVisible();
 });
 
 test('partial analysis is a coverage limitation, not an assertion that only part of the cache was updated', async () => {
     const { data } = await knowledgeFixture();
     const scan = { ...data.scan, status: 'partial' as const, analysisStatus: 'partial' as const };
     render(frame(<ScanStatusBanner scan={scan} isLoading={false} loadError={null} />, 'light'));
-    expect(screen.getByText('Live inventory has coverage limitations')).toBeVisible();
+    expect(screen.getByText('Some inventory evidence is incomplete')).toBeVisible();
     expect(screen.queryByText('Live inventory cache partially updated')).not.toBeInTheDocument();
 });

@@ -395,7 +395,7 @@ test('renders an evidence-backed live overview without unsafe claims', async () 
     expect(
         await screen.findByRole('heading', { name: 'Environment Overview' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('Live inventory cache ready')).toBeInTheDocument();
+    expect(await screen.findByText('Saved inventory ready')).toBeInTheDocument();
     expect(screen.getByText('Retired Host Report')).toBeInTheDocument();
     expect(screen.queryByText(/safe to delete/i)).not.toBeInTheDocument();
 });
@@ -409,26 +409,26 @@ test('sorts, paginates, searches, and expands live inventory by app', async () =
         />,
     );
 
-    await screen.findByText('Live inventory cache ready');
+    await screen.findByText('Saved inventory ready');
     const pagination = screen.getByRole('navigation', {
         name: 'Live inventory by app pagination',
     });
     expect(pagination).toHaveTextContent('1–10 of 12 apps · Page 1 of 2');
-    expect(screen.getAllByTitle(/^View cleanup candidates for /)[0]).toHaveTextContent('zeta');
+    expect(screen.getAllByTitle(/^Browse inventory for /)[0]).toHaveTextContent('zeta');
 
     await user.click(within(pagination).getByRole('button', { name: 'Next' }));
     expect(pagination).toHaveTextContent('11–12 of 12 apps · Page 2 of 2');
-    expect(screen.getByTitle('View cleanup candidates for juliet')).toBeInTheDocument();
-    expect(screen.getByTitle('View cleanup candidates for kilo')).toBeInTheDocument();
+    expect(screen.getByTitle('Browse inventory for juliet')).toBeInTheDocument();
+    expect(screen.getByTitle('Browse inventory for kilo')).toBeInTheDocument();
 
     await selectChoice(user, 'Sort by', 'App name');
     expect(pagination).toHaveTextContent('1–10 of 12 apps · Page 1 of 2');
-    expect(screen.getAllByTitle(/^View cleanup candidates for /)[0]).toHaveTextContent(
+    expect(screen.getAllByTitle(/^Browse inventory for /)[0]).toHaveTextContent(
         'alpha_tools',
     );
 
     await user.click(screen.getByRole('button', { name: 'Sort direction: A–Z' }));
-    expect(screen.getAllByTitle(/^View cleanup candidates for /)[0]).toHaveTextContent('zeta');
+    expect(screen.getAllByTitle(/^Browse inventory for /)[0]).toHaveTextContent('zeta');
 
     await selectChoice(user, 'Rows', '5');
     expect(pagination).toHaveTextContent('1–5 of 12 apps · Page 1 of 3');
@@ -436,7 +436,7 @@ test('sorts, paginates, searches, and expands live inventory by app', async () =
     const appSearch = screen.getByRole('textbox', { name: 'Find app' });
     await user.type(appSearch, 'alpha tools');
     expect(pagination).toHaveTextContent('1–1 of 1 apps · Page 1 of 1');
-    expect(screen.queryByTitle('View cleanup candidates for zeta')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Browse inventory for zeta')).not.toBeInTheDocument();
 
     await user.click(
         screen.getByRole('button', {
@@ -459,7 +459,7 @@ test('filters live candidates and shows recorded finding evidence', async () => 
     const user = userEvent.setup();
     render(<ContentHygieneApp page="cleanup-candidates" inventoryClient={clientWithSnapshot()} />);
 
-    await screen.findByText('Live inventory cache ready');
+    await screen.findByText('Saved inventory ready');
     const search = screen.getByRole('textbox', { name: 'Search' });
     await user.type(search, 'retired host');
 
@@ -482,7 +482,7 @@ test.each(['RETired_host-report', 'retired host report', 'content-admin'])(
                 ? { ...object, name: 'retired_host-report', app: 'content-admin' } : object),
         };
         render(<ContentHygieneApp page="cleanup-candidates" inventoryClient={clientWithSnapshot(snapshot)} />);
-        await screen.findByText('Live inventory cache ready');
+        await screen.findByText('Saved inventory ready');
         await user.type(screen.getByRole('textbox', { name: 'Search' }), query);
         expect(screen.getByRole('button', { name: 'retired_host-report' })).toBeInTheDocument();
     },
@@ -492,10 +492,10 @@ test('keeps abandonment confidence and removal impact separate', async () => {
     const user = userEvent.setup();
     render(<ContentHygieneApp page="dependency-explorer" inventoryClient={clientWithSnapshot()} />);
 
-    expect(await screen.findByText('Live inventory cache ready')).toBeInTheDocument();
+    expect(await screen.findByText('Saved inventory ready')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Selected object' }));
-    expect(screen.getByText('Abandonment confidence')).toBeInTheDocument();
-    expect(screen.getByText('Abandonment confidence')).toBeVisible();
+    expect(screen.getByText('Confidence it may be unused', { selector: 'dt' })).toBeVisible();
     expect(screen.getAllByText('Removal impact').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/^Risk score$/i)).not.toBeInTheDocument();
 });
@@ -504,17 +504,17 @@ test('explains removal blast radius and recommends a non-destructive sequence', 
     const user = userEvent.setup();
     render(<ContentHygieneApp page="dependency-explorer" inventoryClient={clientWithSnapshot()} />);
 
-    await screen.findByText('Live inventory cache ready');
+    await screen.findByText('Saved inventory ready');
     await user.click(await screen.findByRole('tab', { name: 'Removal impact' }));
     expect(screen.getByRole('heading', { name: 'Impact of removal' })).toBeInTheDocument();
     expect(
-        screen.getByText('Address 1 known direct dependent before considering removal.'),
+        screen.getByText('Review the direct dependency below before considering removal.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Direct dependents')).toBeInTheDocument();
-    expect(screen.getByText('Known dependencies require remediation.')).toBeInTheDocument();
+    expect(screen.getByText('Objects linked directly')).toBeInTheDocument();
+    expect(screen.getByText('Address known dependencies first.')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Likely outcome' })).toBeInTheDocument();
     expect(
-        screen.getByRole('heading', { name: 'Recommended removal sequence' }),
+        screen.getByRole('heading', { name: 'Checklist before and after removal' }),
     ).toBeInTheDocument();
     expect(
         screen.getByText(/supported Splunk administration or deployment process/),
@@ -537,8 +537,8 @@ test('shows an honest empty state when no live snapshot exists', async () => {
     };
     render(<ContentHygieneApp page="overview" inventoryClient={unavailableClient} />);
 
-    expect(screen.getByText('No live inventory cached')).toBeInTheDocument();
-    expect(await screen.findByText('No live inventory is cached')).toBeInTheDocument();
+    expect(screen.getByText('No inventory scan yet')).toBeInTheDocument();
+    expect(await screen.findByText('No inventory results yet')).toBeInTheDocument();
     expect(screen.queryByText(/demo data/i)).not.toBeInTheDocument();
 });
 
@@ -563,14 +563,14 @@ test('runs a bounded live inventory from Settings and exposes its provenance', a
 
     render(<ContentHygieneApp page="settings" inventoryClient={inventoryClient} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Initial snapshot failed');
-    await user.click(screen.getByRole('button', { name: 'Run bounded live scan' }));
+    await user.click(screen.getByRole('button', { name: 'Run quick scan' }));
 
     expect(await screen.findByText('scan-live-test')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText('Live Splunk data')).toBeInTheDocument();
-    expect(screen.getByText('Collected from Splunk')).toBeInTheDocument();
-    expect(screen.getByText('Live inventory cache ready')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run complete live scan' })).toBeEnabled();
+    expect(screen.getByText('Saved results from Splunk')).toBeInTheDocument();
+    expect(screen.getByText('Splunk scan results')).toBeInTheDocument();
+    expect(screen.getByText('Saved inventory ready')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run full inventory scan' })).toBeEnabled();
     expect(
         screen.getByText('Splunk Enterprise 10.2.5 or later; see the compatibility policy for exact tested builds.')
     ).toBeInTheDocument();
@@ -586,13 +586,13 @@ test('collects a selected usage window and displays source provenance', async ()
 
     render(<ContentHygieneApp page="settings" inventoryClient={inventoryClient} />);
     await screen.findByText('scan-live-test');
-    await selectChoice(user, 'Observation window', '180 days');
+    await selectChoice(user, 'Days to check', '180 days');
     await user.click(screen.getByRole('button', { name: 'Collect usage evidence' }));
 
     expect(runUsageScan).toHaveBeenCalledWith(180, expect.any(Function));
     expect(await screen.findByText('scan-usage-live')).toBeInTheDocument();
     expect(screen.getByText(/Splunk search audit: complete/)).toBeInTheDocument();
-    expect(screen.getByText(/Raw user SPL and actor lists are not persisted/)).toBeInTheDocument();
+    expect(screen.getByText(/not users’ raw searches or lists of users who ran them/)).toBeInTheDocument();
 });
 
 test('filters candidates by defensible usage-evidence state', async () => {
@@ -604,13 +604,13 @@ test('filters candidates by defensible usage-evidence state', async () => {
         />,
     );
 
-    await screen.findByText('Live inventory cache ready');
+    await screen.findByText('Saved inventory ready');
     await selectChoice(user, 'Usage evidence', 'No activity, complete window');
 
     await user.click(screen.getByRole('button', { name: 'Retired Host Report' }));
     expect(screen.getByRole('heading', { name: 'Retired Host Report' })).toBeInTheDocument();
     expect(
-        screen.getByText(/No attributable activity was observed in the complete source window/),
+        screen.getByText(/The logs cover the full period but show no activity/),
     ).toBeInTheDocument();
     expect(screen.queryByText('Daily Error Review')).not.toBeInTheDocument();
 });
@@ -626,7 +626,7 @@ test('persists candidate confirmation workflow records in the app-local review l
         />,
     );
 
-    await screen.findByText('Live inventory cache ready');
+    await screen.findByText('Saved inventory ready');
     await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Retired Host Report' }));
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     const editor = within(screen.getByRole('tabpanel', { name: 'Review decision' }));
@@ -703,14 +703,12 @@ test('broadens center scope when drilling to a related object outside the review
         />,
     );
 
-    await screen.findByText('Live inventory cache ready');
-    const centerGroup = screen.getByRole('combobox', {
-        name: 'Center group',
-    });
+    await screen.findByText('Saved inventory ready');
+    await user.click(screen.getByRole('button', { name: 'Filter objects' }));
     await selectChoice(user, 'Center group', 'Review stage: Investigating');
     await user.click(screen.getByRole('button', { name: 'Drill in' }));
 
-    expect(centerGroup).toHaveTextContent('All inventory objects');
+    expect(screen.getByRole('combobox', { name: 'Center group' })).toHaveTextContent('All inventory objects');
     expect(
         screen.getByRole('heading', { name: 'Daily Error Review', level: 2 }),
     ).toBeInTheDocument();
@@ -779,7 +777,8 @@ test.each(['light', 'dark'] as const)(
                 />
             </SplunkThemeProvider>,
         );
-        await screen.findByText('Live inventory cache ready');
+        await screen.findByText('Saved inventory ready');
+        await user.click(screen.getByRole('button', { name: 'Filter objects' }));
         await selectChoice(user, 'Center group', 'Candidate group: unowned');
         expect(screen.getByText('No objects match this center group')).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Center group' })).toBeEnabled();

@@ -45,7 +45,7 @@ test.each(['light', 'dark'] as const)('a rejected %s save preserves the draft an
     await user.click(screen.getByRole('button', { name: 'Update review record' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Update review record' })).toBeDisabled());
     expect(note).toHaveValue('My investigation draft');
-    expect(screen.getByText(/Your draft has not been discarded/)).toBeInTheDocument();
+    expect(screen.getByText(/Your draft is still here/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Compare with latest saved review' }));
     await screen.findByText('Other reviewer rationale');
     expect(note).toHaveValue('My investigation draft');

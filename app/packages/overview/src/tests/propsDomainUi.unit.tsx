@@ -72,7 +72,8 @@ test('scope compatibility reaches required-content witnesses and keeps removal b
 });
 test.each(['light', 'dark'] as const)('old caches request an explicit domain scan in %s', async scheme => {
     const { data } = await fixture(); const { rerender } = render(frame(scheme, <ScanStatusBanner scan={data.scan} isLoading={false} loadError={null} />));
-    expect(screen.getByText(/predates bounded props producer-domain compatibility/)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Checks not recorded/ }));
+    expect(screen.getByText('Where field-producing rules could overlap')).toBeVisible();
     rerender(frame(scheme, <ScanStatusBanner scan={{ ...data.scan, collectorVersions: { ...data.scan.collectorVersions, props_domains: '1.0.0' } }} isLoading={false} loadError={null} />));
-    expect(screen.queryByText(/predates bounded props producer-domain compatibility/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Where field-producing rules could overlap')).not.toBeInTheDocument();
 });

@@ -23,7 +23,7 @@ export function CallerContextPanel({ object }: { object: ContentObject }): React
     else if (data.state === 'unavailable') { notice = <InlineNotice role="status">Caller source could not be assessed in this snapshot. Context remains unknown. Check source access and scan diagnostics; no absence is inferred.</InlineNotice>; }
     return <WrappingEvidenceSection aria-label="Caller context diagnostics">
         <h3>Caller context: {object.name}</h3>
-        <SmallText>Why the strict initial-search parser retained or withheld a caller conjunction. This is separate from general parser warnings and path-context compatibility.</SmallText>
+        <SmallText>See which filters the app could read at the start of a search and why it could not use others. This does not show what ran.</SmallText>
         {notice}
         {supported ? <>
             <ButtonRow>
@@ -32,7 +32,7 @@ export function CallerContextPanel({ object }: { object: ContentObject }): React
             </ButtonRow>
             <DefinitionList>
                 <dt>Inventory scan</dt><dd>{report.inventoryScanId ?? 'Not recorded'}</dd>
-                <dt>Diagnostic state</dt><dd>{report.state.replace(/_/g, ' ')}</dd>
+                <dt>Check status</dt><dd>{report.state.replace(/_/g, ' ')}</dd>
                 {data ? <><dt>Captured query occurrences</dt><dd>{data.counts.queries} total · {data.counts.retained} retained conjunction(s) · {data.counts.withheld} withheld · {data.counts.postProcess} post-process/chain excluded.</dd></> : null}
             </DefinitionList>
             {data?.limited || data?.state === 'budget' ? <InlineNotice role="status">A diagnostic safety ceiling was reached. {data.rows.length} query detail(s) retained of {data.counts.queries} counted occurrences; omitted context is unknown. Filters and exports cannot recover omitted rows.</InlineNotice> : null}
@@ -49,10 +49,10 @@ export function CallerContextPanel({ object }: { object: ContentObject }): React
                     <strong>{callerContextGuidance(row).explanation}</strong>
                     <SmallText>Query location: {row.sourceLocation}</SmallText>
                     <SmallText>{callerContextGuidance(row).nextCheck}</SmallText>
-                    <CollapsiblePanel appearance="subtle" title="Inspect query provenance" renderChildrenWhenCollapsed={false}>
+                <CollapsiblePanel appearance="subtle" title="Show query details" renderChildrenWhenCollapsed={false}>
                         <DefinitionList>
                             <dt>Outcome</dt><dd>{callerContextOutcomeLabels[row.outcome]}</dd>
-                            <dt>First rejection code</dt><dd>{row.firstRejection ?? 'None — not a runtime confirmation'}</dd>
+                            <dt>First reason the filters could not be used</dt><dd>{row.firstRejection ?? 'None recorded; execution was not checked'}</dd>
                             <dt>Query offset</dt><dd>{row.offset === null ? 'Not applicable / not retained' : `${row.offset} (zero-based UTF-16, not a line number)`}</dd>
                             <dt>Observed syntax features</dt><dd>{row.features.length ? row.features.map(reason => callerContextLabels[reason]).join('; ') : 'None recorded — not proof that no other blocker exists'}</dd>
                             <dt>Explicit selector mentioned</dt><dd>{row.selectorMentioned ? 'Yes — mention alone is not a valid conjunction' : 'No supported mention recorded — implicit scope can still exist'}</dd>
@@ -67,7 +67,7 @@ export function CallerContextPanel({ object }: { object: ContentObject }): React
                 </ButtonRow>
             </> : null}
             {!data?.rows.length && data?.state === 'recorded' && !data.limited && !data.sourceIncomplete ? <SmallText>No inline query occurrences were extracted by the supported parser. Saved-search references and external/runtime consumers require separate investigation.</SmallText> : null}
-            <CollapsiblePanel appearance="subtle" title="Inspect diagnostic provenance" renderChildrenWhenCollapsed={false}>
+            <CollapsiblePanel appearance="subtle" title="Show scan and check details" renderChildrenWhenCollapsed={false}>
                 <DefinitionList><dt>Configuration fingerprint</dt><dd>{report.configurationDigest ?? 'Not recorded — exact source freshness cannot be established'}</dd>
                     <dt>Diagnostic policy</dt><dd>{data?.policy ?? 'Not recorded'}</dd></DefinitionList>
                 <SmallText>Digests identify captured bytes/configuration, not a live freshness check. Opening this panel never re-reads source content. Raw SPL, selector values and macro bodies are not stored in these diagnostics. Exports include all retained rows, regardless of display filters.</SmallText>

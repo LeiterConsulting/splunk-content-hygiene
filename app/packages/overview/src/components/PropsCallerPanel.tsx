@@ -22,7 +22,7 @@ export function PropsCallerPanel({ rows }: { rows: PropsCallerWitness[] }): Reac
             <EvidenceList aria-label="Supporting caller evidence">{displayed.map(row => <li key={propsCallerKey(row)}>
                 <Link to={viewPath('dependencies', { object: row.callerObjectId, scan: readQueryParam('scan'), tab: 'object' })}>{row.callerObjectId}</Link>
                 <SmallText>Caller app: {row.app} · Query location: {row.sourceLocation}</SmallText>
-                <SmallText>Declared conjunction: {row.selectors.map(item => `${item.field}=${item.value}`).join(' AND ')}</SmallText>
+                <SmallText>Search filters used: {row.selectors.map(item => `${item.field}=${item.value}`).join(' AND ')}</SmallText>
                 <SmallText>Selector locations: {row.selectors.map(item => `${item.field} at ${item.sourceLocation}`).join('; ')}</SmallText>
             </li>)}</EvidenceList>
             {!matches.length ? <SmallText role="status">No supporting callers match this filter.</SmallText> : null}

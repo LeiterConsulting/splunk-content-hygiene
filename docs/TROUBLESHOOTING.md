@@ -1,5 +1,24 @@
 # Troubleshooting
 
+## I cannot find an object in Candidates, or the map is not shown
+
+Candidates only lists objects the scan flagged. Use **Overview → Find an
+object** to search everything visible in the saved inventory, including
+protected objects. An app name opens that app’s full inventory. If neither
+search finds the object, check the scan date and **View scan details** before
+assuming it was removed.
+
+In Explorer, searching does not change the object you’re viewing until you
+choose a result. Large lists and app investigations start in list view; select
+**Show dependency map** for the graph. App membership is a namespace fact, not
+usage. Refreshing evidence cannot remove built-in protection.
+
+Browser Back restores the original comparison or required-content report in
+the same tab. If a retained scan has expired or its evidence is no longer
+readable, choose another pair. Opening a new tab starts a new investigation.
+On Enterprise 10.2.8, if the first Back from a comparison link keeps you in
+Explorer, press Back once more to return to the comparison and its open finding.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

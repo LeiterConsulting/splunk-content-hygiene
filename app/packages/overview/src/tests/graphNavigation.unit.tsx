@@ -82,7 +82,7 @@ test.each(['light', 'dark'] as const)('all/branch controls disclose depth limits
     await user.click(screen.getByRole('button', { name: 'Expand all' }));
     expect(screen.getByRole('button', { name: 'Inspect c' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Inspect d' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Expansion stops at 3 hops');
+    expect(screen.getByRole('status')).toHaveTextContent('Expand up to 3 links from the center');
     expect(screen.queryByRole('button', { name: 'Expand branch for c' })).not.toBeInTheDocument();
     expect(screen.getByText('3-hop display limit · inspect to re-center')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Collapse branch for a' }));
@@ -171,7 +171,7 @@ test.each(['light', 'dark'] as const)('expanded hubs page cards and find/focus o
     await user.click(screen.getByRole('button', { name: 'Expand all' }));
     const viewport = screen.getByRole('region', { name: 'Dependency graph centered on root' });
     expect(viewport.querySelectorAll('[data-graph-node]')).toHaveLength(3);
-    expect(screen.getByRole('status')).toHaveTextContent('continuation groups retain all off-page references');
+    expect(screen.getByRole('status')).toHaveTextContent('Use the groups to see objects that do not fit on this page');
     await user.click(screen.getByRole('button', { name: 'Next object cards at hop 1' }));
     expect(screen.getByRole('button', { name: 'Inspect neighbor-01' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Inspect neighbor-00' })).not.toBeInTheDocument();
@@ -188,7 +188,7 @@ test.each(['light', 'dark'] as const)('expanded hubs page cards and find/focus o
     expect(viewport.querySelectorAll('[data-graph-node]')).toHaveLength(2);
     expect(highlightedPaths()).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Map center remains root');
+    expect(screen.getByRole('status')).toHaveTextContent('The map is still centered on root');
     await user.click(screen.getByRole('button', { name: 'Return to map' }));
     expect(viewport.closest('[data-graph-view]')).toHaveAttribute('data-graph-view', 'map');
     expect([...viewport.querySelectorAll('[data-graph-node]')].map(node => node.getAttribute('data-graph-node'))).toEqual(before);

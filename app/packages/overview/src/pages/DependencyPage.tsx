@@ -19,7 +19,6 @@ import {
     FilterBar,
     FilterField,
     InlineNotice,
-    Input,
     RowButton,
     Select,
     SmallText,
@@ -30,6 +29,7 @@ import {
     WorkspaceHeader,
 } from '../AppStyles';
 import { DependencyGraph } from '../components/DependencyGraph';
+import { ObjectFinder } from '../components/ObjectFinder';
 import { ResultPagination } from '../components/ResultPagination';
 import { PageHeader } from '../components/PageHeader';
 import { RemovalImpactPanel } from '../components/RemovalImpactPanel';
@@ -92,6 +92,12 @@ interface RelatedNode {
     healthStatus: HealthStatus;
     contentObject: ContentObject | null;
     direction: 'inbound' | 'outbound';
+}
+
+function relationScopeLabel(row: RelatedNode): string {
+    if (row.edge.relation === 'belongs_to') { return 'App membership — not usage'; }
+    if (row.edge.relation === 'owned_by') { return 'Ownership — not usage'; }
+    return row.direction === 'inbound' ? 'Incoming link' : 'Outgoing link';
 }
 
 function formatScore(value: number | null): string {
@@ -338,7 +344,7 @@ export function DependencyPage({
     const [selectedId, setSelectedId] = useState(() => readQueryParam('object'));
     const [requestedScanId, setRequestedScanId] = useState(() => readQueryParam('scan'));
     const currentLocation = useRef(`${window.location.pathname}${window.location.search}${window.location.hash}`);
-    const [inspectedId, setInspectedId] = useState('');
+    const [inspectedId, setInspectedId] = useState(() => readQueryParam('inspect'));
     const [query, setQuery] = useState(() => readQueryParam('query'));
     const [direction, setDirection] = useState(() => readQueryParam('direction') || 'all');
     const [centerGroup, setCenterGroup] = useState(() => readQueryParam('group') || 'all');
@@ -347,6 +353,11 @@ export function DependencyPage({
         ['impact', 'changes', 'object', 'review', 'context'].includes(readQueryParam('tab')) ? readQueryParam('tab') : 'relationships',
     );
     const [impactDepth, setImpactDepth] = useState(3);
+    const [showCenterFilters, setShowCenterFilters] = useState(false);
+    const [showRelationshipFilters, setShowRelationshipFilters] = useState(false);
+    const [graphChoice, setGraphChoice] = useState<{ objectId: string; open: boolean } | null>(null);
+    const centerFilterLabel = showCenterFilters ? 'Hide object filters' : 'Filter objects';
+    const relationshipFilterLabel = showRelationshipFilters ? 'Hide relationship filters' : 'Filter relationships';
     const [page, setPage] = useState(0);
     const [trail, setTrail] = useState<string[]>([]);
     const evidenceNow = useEvidenceClock();
@@ -392,20 +403,16 @@ export function DependencyPage({
             selected = eligible.find((item) => index.inbound.has(item.objectId) || index.outbound.has(item.objectId)) ?? eligible[0];
         }
     }
-    const matches = useMemo(() => {
-        const normalized = query.trim().toLowerCase().replace(/[_-]+/g, ' ');
-        return eligible
-            .filter((item) =>
-                [item.name, item.canonicalName, item.app, item.objectType].some((value) =>
-                    value.toLowerCase().replace(/[_-]+/g, ' ').includes(normalized),
-                ),
-            )
-            .sort((a, b) => a.name.localeCompare(b.name) || a.objectId.localeCompare(b.objectId));
-    }, [eligible, query]);
-    const options = matches.slice(0, 200);
-    if (selected && !options.includes(selected)) {
-        options.unshift(selected);
-    }
+    const counts = useMemo(() => {
+        const incoming = selected ? index.inbound.get(selected.objectId) ?? [] : [];
+        const outgoing = selected ? index.outbound.get(selected.objectId) ?? [] : [];
+        const memberCount = new Set(incoming.filter(edge => edge.relation === 'belongs_to').map(edge => edge.sourceId)).size;
+        const incomingLinks = incoming.filter(edge => edge.relation !== 'belongs_to' && edge.relation !== 'owned_by');
+        return { memberCount, incoming: incoming.length, outgoing: outgoing.length,
+            incomingPotential: incomingLinks.filter(edge => isPotentialRelation(edge.relation)).length,
+            incomingConfigured: incomingLinks.filter(edge => !isPotentialRelation(edge.relation)).length,
+            outgoingOther: outgoing.filter(edge => edge.relation !== 'belongs_to' && edge.relation !== 'owned_by').length };
+    }, [index, selected]);
     const allows = useCallback(
         (id: string, edge: DependencyEdge) => {
             const item = index.objects.get(id);
@@ -452,38 +459,44 @@ export function DependencyPage({
             );
     }, [selected, index, direction, allows]);
     const graphEdges = useMemo(() => relatedRows.map((row) => row.edge), [relatedRows]);
+    let emptyRelationshipTitle = 'No relationships match these filters';
+    if (relatedGroup === 'all' && direction === 'inbound' && !counts.incoming) { emptyRelationshipTitle = 'No incoming links found in this scan'; }
+    else if (relatedGroup === 'all' && direction === 'outbound' && !counts.outgoing) { emptyRelationshipTitle = 'No outgoing links found in this scan'; }
+    else if (!counts.incoming && !counts.outgoing) { emptyRelationshipTitle = 'No links found in this scan'; }
+    const showGraph = graphChoice && graphChoice.objectId === selected?.objectId ? graphChoice.open :
+        selected?.objectType !== 'App' && relatedRows.length <= 12;
     const relationshipContexts = useMemo(() => {
         const tracker = createPathContextTracker(index.objects);
         return new Map(relatedRows.map(row => [row.edge.edgeId, tracker.path(row.edge.sourceId, [row.edge])]));
     }, [index, relatedRows]);
     const scan = snapshot?.scan;
-    let emptyTitle = 'No verified inventory is cached';
-    let emptyExplanation = 'Run a complete live scan from Settings to establish a verified baseline.';
+    let emptyTitle = 'No inventory scan results';
+    let emptyExplanation = 'Run a full inventory scan in Settings to find objects and their dependencies.';
     if (snapshot) {
         emptyTitle = 'No objects match this center group';
-        emptyExplanation = 'Clear filters or choose a broader group to continue.';
+        emptyExplanation = 'Clear a filter or choose another group.';
     }
     if (selectedId) {
         emptyTitle = 'Requested object is unavailable';
-        emptyExplanation = 'The requested identity is not in the current verified inventory. It may have changed, be outside the scanning identity’s visibility, or belong to an earlier scan. This is not proof that it was deleted. Choose another object or inspect scan coverage; no substitute has been selected.';
+        emptyExplanation = 'This scan did not see the object. It may have changed or been hidden from the scan. This does not mean it was deleted. Choose another object or check the scan details.';
         if (requestedOutsideGroup) {
             emptyTitle = 'Requested object is outside the center group';
-            emptyExplanation = 'This object exists in the current inventory but does not match the center group. Show it explicitly or choose another object; no substitute has been selected.';
+            emptyExplanation = 'The scan found this object, but it does not match your filter. Show it anyway or choose another object.';
         }
     }
     if (isLoading) {
-        emptyTitle = 'Loading live inventory…';
-        emptyExplanation = 'The requested identity is preserved while the verified inventory loads.';
+        emptyTitle = 'Loading inventory…';
+        emptyExplanation = 'Your selected object will stay selected while the scan results load.';
     }
-    const impact = useMemo(
-        () =>
-            selected && scan
-                ? analyzeRemovalImpact(selected, objects, edges, reviews, scan, impactDepth, evidenceNow, policies.protection)
-                : null,
-        [selected, objects, edges, reviews, scan, impactDepth, evidenceNow, policies.protection],
-    );
     const detailId = inspectedId || selected?.objectId || '';
     const detail = index.objects.get(detailId);
+    const impact = useMemo(
+        () =>
+            detail && scan
+                ? analyzeRemovalImpact(detail, objects, edges, reviews, scan, impactDepth, evidenceNow, policies.protection)
+                : null,
+        [detail, objects, edges, reviews, scan, impactDepth, evidenceNow, policies.protection],
+    );
     const unresolvedEvidence = index.inbound.get(detailId) ?? [];
     const unresolved =
         !detail && unresolvedEvidence[0]
@@ -491,6 +504,7 @@ export function DependencyPage({
             : null;
     const detailReview = reviewByObject.get(detailId) ?? null;
     const briefEvidenceTarget = useRef<HTMLDivElement>(null);
+    const impactTarget = useRef<HTMLDivElement>(null);
     const briefUsageTarget = useRef<HTMLDivElement>(null);
     const briefDecisionTarget = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -514,6 +528,7 @@ export function DependencyPage({
             direction,
             group: centerGroup,
             related: relatedGroup,
+            inspect: inspectedId,
             tab,
         };
         Object.entries(values).forEach(([key, value]) => {
@@ -526,7 +541,7 @@ export function DependencyPage({
         const search = serializeQuery(params);
         currentLocation.current = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', currentLocation.current);
-    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, tab]);
+    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, inspectedId, tab]);
 
     useEffect(() => {
         const restoreRequest = (): void => {
@@ -545,7 +560,7 @@ export function DependencyPage({
                 setRelatedGroup(params.get('related') || 'all');
                 const requestedTab = params.get('tab') ?? '';
                 setTab(['impact', 'changes', 'object', 'review', 'context'].includes(requestedTab) ? requestedTab : 'relationships');
-                setInspectedId(''); setTrail([]); setPage(0);
+                setInspectedId(params.get('inspect') ?? ''); setTrail([]); setPage(0);
             });
         };
         window.addEventListener('popstate', restoreRequest);
@@ -603,13 +618,17 @@ export function DependencyPage({
         setTab(panels[action]);
         focusInvestigation(() => targets[action].current, detailId);
     };
+    const brief = selected && tab !== 'impact' ? <InvestigationBrief identity={{ objectId: detailId,
+        name: detail?.name ?? unresolved?.name ?? detailId, objectType: detail?.objectType ?? unresolved?.objectType ?? 'Unresolved identity',
+        app: detail?.app ?? detailReview?.app ?? 'Unverified namespace' }} object={detail} scan={scan} review={detailReview}
+        reviewsVerified={policies.reviewsVerified} protection={policies.protection.get(detailId)} onAction={briefAction} /> : null;
     return (
         <>
             <PageHeader
                 title="Dependency Explorer"
-                subtitle="Explore consumers and dependencies, inspect the evidence, and assess removal impact."
+                subtitle="Find an object, inspect its captured links, and check what could break if it were removed."
                 actions={
-                    selected && impact ? (
+                    selected ? (
                         <ExportMenu label="Export investigation" items={[
                             { label: 'Filtered relationships CSV', disabled: !relatedRows.length,
                                 onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts) },
@@ -630,16 +649,19 @@ export function DependencyPage({
                                         })),
                                     })
                                 },
-                            { label: 'Full removal impact CSV', onClick: () => exportRemovalImpact(selected, impact) },
-                            { label: 'Full removal impact JSON', onClick: () =>
+                            { label: 'Full removal impact CSV', disabled: !detail || !impact,
+                                onClick: () => { if (detail && impact) { exportRemovalImpact(detail, impact); } } },
+                            { label: 'Full removal impact JSON', disabled: !detail || !impact, onClick: () => {
+                                if (detail && impact) {
                                     downloadJson('content-hygiene-impact.json', {
                                         exportedAt: new Date().toISOString(),
                                         scanId: snapshot?.scan.scanId,
-                                        selectedObject: selected,
-                                        usageValidity: usageValidity(selected),
+                                        selectedObject: detail,
+                                        usageValidity: usageValidity(detail),
                                         analysis: impact,
-                                    })
-                                },
+                                    });
+                                }
+                            } },
                         ]} />
                     ) : undefined
                 }
@@ -671,7 +693,7 @@ export function DependencyPage({
                 aria-label="Dependency explorer controls"
                 onSubmit={(event) => event.preventDefault()}
             >
-                <FilterField>
+                {showCenterFilters ? <FilterField>
                     Center group
                     <Select
                         value={centerGroup}
@@ -684,78 +706,21 @@ export function DependencyPage({
                     >
                         {groupOptions('All inventory objects')}
                     </Select>
-                </FilterField>
-                <FilterField>
-                    Find center object
-                    <Input
-                        type="search"
-                        placeholder="Name, app, or type"
-                        value={query}
-                        onChange={(event) => setQuery(event.currentTarget.value)}
-                    />
-                </FilterField>
-                <FilterField className="center-object-picker">
-                    Selected object
-                    <Select
-                        disabled={isLoading || !options.length}
-                        value={selected?.objectId ?? ''}
-                        onChange={(event) => navigate(() => {
-                            setSelectedId(event.currentTarget.value);
-                            setRequestedScanId(scan?.scanId ?? '');
-                            setInspectedId('');
-                            setTrail([]);
-                            setPage(0);
-                        })}
-                        footerMessage={
-                            matches.length > 200
-                                ? `Showing 200 of ${matches.length} matches. Refine Find center object to select any other object.`
-                                : undefined
-                        }
-                    >
-                        {!selected ? <option value="" disabled>Choose a center object</option> : null}
-                        {options.map((item) => (
-                            <option
-                                key={item.objectId}
-                                value={item.objectId}
-                                data-description={`${item.objectType} · ${item.app}`}
-                            >
-                                {item.name}
-                            </option>
-                        ))}
-                    </Select>
-                </FilterField>
-                <FilterField>
-                    Direction
-                    <Select
-                        value={direction}
-                        onChange={(event) => {
-                            setDirection(event.currentTarget.value);
-                            setPage(0);
-                        }}
-                    >
-                        <option value="all">Inbound and outbound</option>
-                        <option value="inbound">Inbound only</option>
-                        <option value="outbound">Outbound only</option>
-                    </Select>
-                </FilterField>
-                <FilterField>
-                    Related-object group
-                    <Select
-                        value={relatedGroup}
-                        onChange={(event) => {
-                            setRelatedGroup(event.currentTarget.value);
-                            setPage(0);
-                        }}
-                    >
-                        {groupOptions('All related results')}
-                    </Select>
-                </FilterField>
-                <StyledButton onClick={clear}>Clear filters</StyledButton>
+                </FilterField> : null}
+                <ObjectFinder label="Find an object" objects={eligible} query={query} current={selected} disabled={isLoading || !snapshot}
+                    onQuery={setQuery} onPick={(item) => navigate(() => {
+                        setSelectedId(item.objectId); setRequestedScanId(scan?.scanId ?? ''); setInspectedId('');
+                        setTrail([]); setQuery(''); setPage(0); setTab('relationships');
+                    })} />
+                <StyledButton aria-expanded={showCenterFilters} onClick={() => setShowCenterFilters((value) => !value)}>
+                    {centerFilterLabel}{!showCenterFilters && centerGroup !== 'all' ? ' (active)' : ''}
+                </StyledButton>
+                {showCenterFilters && (centerGroup !== 'all' || query) ? <StyledButton onClick={clear}>Clear filters</StyledButton> : null}
             </FilterBar>
             {!isLoading && requestedScanId && scan && requestedScanId !== scan.scanId ? (
                 <InlineNotice role="status">
                     <strong>Inventory changed since this link was opened</strong>
-                    <p>The link came from scan {requestedScanId}; this view uses scan {scan.scanId}. The requested identity is preserved. Review current evidence before relying on an earlier finding.</p>
+                    <p>This link came from scan {requestedScanId}. You are viewing scan {scan.scanId} for the same object. Check these results before relying on the earlier finding.</p>
                 </InlineNotice>
             ) : null}
             {!selected ? (
@@ -778,34 +743,45 @@ export function DependencyPage({
                             <div>
                                 <SmallText>Dependency graph center</SmallText>
                                 <DetailTitle>{selected.name}</DetailTitle>
-                                <p>{selected.objectType} · {selected.app} · {selected.inboundReferences} inbound · {selected.outboundReferences} outbound</p>
+                                <p>{selected.objectType} · {selected.app} · {selected.objectType === 'App'
+                                    ? `${counts.memberCount} app members · ${counts.incomingConfigured} incoming configuration links · ${counts.incomingPotential} potential incoming links · ${counts.outgoingOther} other outgoing links`
+                                    : `${counts.incoming} incoming links · ${counts.outgoing} outgoing links`}</p>
+                                {selected.objectType === 'App' && counts.memberCount ? <SmallText>App membership shows where content belongs, not whether it ran or used another object.</SmallText> : null}
                                 <StatusBadge status={selected.healthStatus} />
                                 <div><AppRetentionLabel objectId={selected.objectId} /></div>
+                                {detailId !== selected.objectId ? <SmallText>
+                                    Inspecting <strong>{detail?.name ?? unresolved?.name ?? detailId}</strong>; the map remains centered here.
+                                </SmallText> : null}
+                                {impact && detail && tab !== 'impact' ? <p><strong>{impact.readinessLabel}.</strong> {impact.summary}</p> : null}
+                                {detail?.analysisWarnings?.length && tab !== 'object' ? <SmallText>
+                                    This object has {detail.analysisWarnings.length} recorded analysis {detail.analysisWarnings.length === 1 ? 'gap' : 'gaps'}.{' '}
+                                    <RowButton onClick={() => inspect(detail.objectId)}>View object coverage gaps</RowButton>
+                                </SmallText> : null}
                             </div>
                             <ButtonRow>
-                                <StyledButton onClick={() => setTab('impact')}>Assess removal impact</StyledButton>
-                                <StyledButton onClick={() => navigate(() => navigateToView('inuse', { object: selected.objectId, scan: snapshot?.scan.scanId }))}>Required content report</StyledButton>
-                                <StyledButton onClick={() => inspect(selected.objectId, 'review')}>Review center object</StyledButton>
-                                {reviewByObject.has(selected.objectId) ? <StyledButton onClick={() => navigate(() => navigateToView('reviews', { object: selected.objectId }))}>Open center in review library</StyledButton> : null}
+                                {tab !== 'impact' && detail
+                                    ? <StyledButton $primary onClick={() => {
+                                        setTab('impact');
+                                        focusInvestigation(() => impactTarget.current, detailId);
+                                    }}>Assess removal impact</StyledButton> : null}
                             </ButtonRow>
                         </WorkspaceHeader>
                         <AppRetentionNotice object={selected} />
                         {selected.fieldLineage || ['Automatic Lookup', 'Event Type', 'Tag Binding', 'Workflow Action', 'Navigation Menu'].includes(selected.objectType) || relatedRows.some((row) => isPotentialRelation(row.edge.relation)) ? (
                             <InlineNotice>
-                                <strong>Configuration is not execution evidence</strong>
-                                <p>Automatic lookups, event types, tag assignments and declared field processing are configured search-time knowledge. “Matches” and “excludes” preserve declared filter semantics; they do not establish observed use. “May” links are potential event-scope, field-input, inactive-state or invoking-app bindings. Confirm effective permissions, namespace overrides, props precedence and field availability before treating a path as a runtime dependency.</p>
-                                {['Workflow Action', 'Navigation Menu'].includes(selected.objectType) ? <p>Interaction links retain exact declared destinations, not clicks or execution. Dynamic menu lists, workflow field tokens, inherited app/view context, built-in views and query/fragment bodies can add dependencies. External and POST destinations are never followed.</p> : null}
+                                <strong>These links show what is configured, not what ran</strong>
+                                <p>“Matches” and “excludes” describe settings. “May” means the link depends on conditions such as the app, event, or field. Open a link to see what to verify.</p>
+                                {['Workflow Action', 'Navigation Menu'].includes(selected.objectType) ? <p>Navigation links show configured destinations, not clicks. The scan does not follow external or POST links and may miss destinations built at runtime.</p> : null}
                             </InlineNotice>
                         ) : null}
                     </Card>
                     <div>
-                        <InvestigationBrief identity={{ objectId: detailId, name: detail?.name ?? unresolved?.name ?? detailId, objectType: detail?.objectType ?? unresolved?.objectType ?? 'Unresolved identity', app: detail?.app ?? detailReview?.app ?? 'Unverified namespace' }}
-                            object={detail} scan={scan} review={detailReview} reviewsVerified={policies.reviewsVerified} protection={policies.protection.get(detailId)} onAction={briefAction} />
                         <TabLayout
                             activePanelId={tab}
                             onChange={(_event, data) =>
                                 setTab(data.activePanelId ?? 'relationships')
                             }
+                            afterTabs={tab !== 'relationships' ? brief : null}
                         >
                             <TabLayout.Panel
                                 panelId="relationships"
@@ -819,10 +795,33 @@ export function DependencyPage({
                                             {relatedRows.length} matching relationship
                                             {relatedRows.length === 1 ? '' : 's'}
                                         </CardTitle>
-                                        <SmallText>Inspect an object without moving the graph center. Choose “Drill in” to follow its own dependencies. Filters affect this view, not the full removal-impact assessment.</SmallText>
+                                        <ButtonRow>{relatedRows.length ? <StyledButton aria-expanded={showGraph}
+                                            onClick={() => setGraphChoice({ objectId: selected.objectId, open: !showGraph })}>
+                                            {showGraph ? 'Hide dependency map' : 'Show dependency map'}
+                                        </StyledButton> : null}<StyledButton aria-expanded={showRelationshipFilters}
+                                            onClick={() => setShowRelationshipFilters((value) => !value)}>
+                                            {relationshipFilterLabel}{!showRelationshipFilters && (direction !== 'all' || relatedGroup !== 'all') ? ' (active)' : ''}
+                                        </StyledButton></ButtonRow>
                                     </CardHeader>
                                     <CardBody>
-                                        {relatedRows.length ? (
+                                        <SmallText>Open an object for details, or choose “Drill in” to make it the center. Links do not prove usage. These filters do not affect removal impact.</SmallText>
+                                        {showRelationshipFilters ? <FilterBar
+                                            aria-label="Relationship filters" onSubmit={(event) => event.preventDefault()}>
+                                            <FilterField>Direction<Select value={direction} onChange={(event) => {
+                                                setDirection(event.currentTarget.value); setPage(0);
+                                            }}>
+                                                <option value="all">Both directions</option>
+                                                <option value="inbound">Incoming links</option>
+                                                <option value="outbound">Outgoing links</option>
+                                            </Select></FilterField>
+                                            <FilterField>Related-object group<Select value={relatedGroup} onChange={(event) => {
+                                                setRelatedGroup(event.currentTarget.value); setPage(0);
+                                            }}>{groupOptions('All related results')}</Select></FilterField>
+                                            {direction !== 'all' || relatedGroup !== 'all' ? <StyledButton onClick={() => {
+                                                setDirection('all'); setRelatedGroup('all'); setPage(0);
+                                            }}>Reset relationship filters</StyledButton> : null}
+                                        </FilterBar> : null}
+                                        {relatedRows.length && showGraph ? (
                                             <DependencyGraph
                                                 key={selected.objectId}
                                                 center={selected}
@@ -832,22 +831,23 @@ export function DependencyPage({
                                                 onInspect={inspect}
                                                 allows={allows}
                                             />
-                                        ) : (
+                                        ) : null}
+                                        {!relatedRows.length ? (
                                             <EmptyState>
                                                 <div>
                                                     <strong>
-                                                        No relationships match this scope
+                                                        {emptyRelationshipTitle}
                                                     </strong>
                                                     <p>
-                                                        Broaden the direction or related-object
-                                                        group. This is not proof of zero impact.
+                                                        {direction === 'inbound' && !counts.incoming && counts.outgoing ? `The scan found ${counts.outgoing} outgoing links. ` : ''}
+                                                        No matching links does not mean there is no impact.
                                                     </p>
-                                                    <StyledButton onClick={clear}>
-                                                        Broaden relationship scope
-                                                    </StyledButton>
+                                                    {direction !== 'all' || relatedGroup !== 'all' ? <StyledButton onClick={() => {
+                                                        setRelatedGroup('all'); setDirection('all'); setPage(0);
+                                                    }}>Show both directions and all groups</StyledButton> : null}
                                                 </div>
                                             </EmptyState>
-                                        )}
+                                        ) : null}
                                     </CardBody>
                                 </Card>
                                 {relatedRows.length ? (
@@ -855,7 +855,7 @@ export function DependencyPage({
                                         <Card>
                                             <CardHeader>
                                                 <CardTitle>
-                                                    Relationship evidence and drill-down
+                                                    Relationship details
                                                 </CardTitle>
                                                 <ResultPagination
                                                     page={currentPage}
@@ -865,15 +865,14 @@ export function DependencyPage({
                                                 />
                                             </CardHeader>
                                             <SmallText>
-                                                All matching relationships are included in exports.
-                                                The table shows 25 at a time.
+                                                Shows 25 links at a time. Exports include all links that match your filters.
                                             </SmallText>
                                             <TableScroller>
                                                 <Table>
                                                     <thead>
                                                         <tr>
                                                             <th>Related object</th>
-                                                            <th>Direction / relation</th>
+                                                            <th>How it is linked</th>
                                                             <th>Confidence</th>
                                                             <th>Evidence</th>
                                                             <th>Action</th>
@@ -899,7 +898,7 @@ export function DependencyPage({
                                                                     </div>
                                                                 </td>
                                                                 <td>
-                                                                    {row.direction}
+                                                                    {relationScopeLabel(row)}
                                                                     <div>
                                                                         {row.edge.relation.replace(
                                                                             /_/g,
@@ -941,21 +940,24 @@ export function DependencyPage({
                                         </Card>
                                     </SpacedBlock>
                                 ) : null}
+                                <SpacedBlock>{brief}</SpacedBlock>
                             </TabLayout.Panel>
                             <TabLayout.Panel panelId="impact" label="Removal impact" inset={false}>
-                                {impact ? (
+                                <div ref={impactTarget} tabIndex={-1} aria-label="Removal impact details" data-investigation-object-id={detailId}>
+                                {impact && detail ? (
                                     <RemovalImpactPanel
-                                        key={selected.objectId}
+                                        key={detail.objectId}
                                         index={index}
-                                        selected={selected}
+                                        selected={detail}
                                         analysis={impact}
                                         depth={impactDepth}
                                         onDepthChange={setImpactDepth}
                                         onDrillTo={drillTo}
                                     />
-                                ) : null}
+                                ) : <InlineNotice>The scan could not match this reference to an object. Check the reference and scan limits before assessing removal.</InlineNotice>}
+                                </div>
                             </TabLayout.Panel>
-                            <TabLayout.Panel panelId="changes" label="Changes since review" inset={false}>
+                            <TabLayout.Panel panelId="changes" label="Changes since review" inset={false} secondary>
                                 <Card>
                                     <CardHeader><CardTitle>What changed since this review?</CardTitle></CardHeader>
                                     <CardBody>
@@ -969,14 +971,13 @@ export function DependencyPage({
                                             onDrillTo={(id) => drillTo(id, true)}
                                         />
                                         <InlineNotice>
-                                            This comparison uses the full captured direct neighborhood, independent
-                                            of relationship filters. Removal impact always uses the full current graph.
+                                            This compares all direct links found in the scans, even links hidden by a filter.
                                         </InlineNotice>
                                         </div>
                                     </CardBody>
                                 </Card>
                             </TabLayout.Panel>
-                            <TabLayout.Panel panelId="object" label="Selected object" inset={false}>
+                            <TabLayout.Panel panelId="object" label="Selected object" inset={false} secondary>
                     <DetailPanel
                         aria-label={`Details for ${detail?.name ?? unresolved?.name ?? detailId}`}
                         data-investigation-object-id={detailId}
@@ -997,24 +998,18 @@ export function DependencyPage({
                                         <ReviewStageBadge stage={detailReview.stage} />
                                     ) : null}
                                     <ReviewFreshnessBadge status={selectedFreshness(detail.objectId).status} />
-                                    <StyledButton onClick={() => navigate(() => {
-                                        if (detail.objectId !== selected.objectId) { drillTo(detail.objectId); }
-                                        setTab('changes');
-                                    })}>Changes since review</StyledButton>
                                     {detailId !== selected.objectId ? (
                                         <StyledButton $primary onClick={() => drillTo(detailId)}>
                                             Center on this object
                                         </StyledButton>
                                     ) : null}
-                                    <StyledButton onClick={() => setTab('review')}>Review selected object</StyledButton>
-                                    <StyledButton onClick={() => setTab('context')}>Inspect caller context</StyledButton>
+                                    <StyledButton onClick={() => navigate(() => navigateToView('inuse', { object: detail.objectId, scan: snapshot?.scan.scanId }))}>Required content report</StyledButton>
                                     <StyledButton onClick={() => navigate(() => navigateToView('candidates', { object: detail.objectId }))}>View candidate evidence</StyledButton>
                                     {detailReview ? <StyledButton onClick={() => navigate(() => navigateToView('reviews', { object: detail.objectId }))}>Open in review library</StyledButton> : null}
                                 </ButtonRow>
                             ) : (
                                 <InlineNotice>
-                                    This target is unresolved. Inspect the namespace, collector
-                                    coverage, and source evidence before calling it missing.
+                                    The scan could not match this reference to an object. Check its app, source, and scan limits before assuming it is missing.
                                 </InlineNotice>
                             )}
                         </DetailSection>
@@ -1028,11 +1023,11 @@ export function DependencyPage({
                                         <dd>{detail.app}</dd>
                                         <dt>Owner</dt>
                                         <dd>{ownerLabel(detail)}</dd>
-                                        <dt>All inbound refs</dt>
+                                        <dt>Links from other objects</dt>
                                         <dd>{detail.inboundReferences}</dd>
-                                        <dt>All outbound refs</dt>
+                                        <dt>Links to other objects</dt>
                                         <dd>{detail.outboundReferences}</dd>
-                                        <dt>Abandonment confidence</dt>
+                                        <dt>Confidence it may be unused</dt>
                                         <dd>{formatScore(detail.abandonmentConfidence)}</dd>
                                         <dt>Removal impact</dt>
                                         <dd>{formatScore(detail.removalImpact)}</dd>
@@ -1077,7 +1072,7 @@ export function DependencyPage({
                         )}
                     </DetailPanel>
                             </TabLayout.Panel>
-                            <TabLayout.Panel panelId="context" label="Caller context" inset={false}>
+                            <TabLayout.Panel panelId="context" label="Caller context" inset={false} secondary>
                                 <Card><CardBody>{detail ? <CallerContextPanel key={detail.objectId} object={detail} /> :
                                     <InlineNotice>Unresolved identities have no captured caller source. Inspect a resolved search or dashboard; no current context is inferred.</InlineNotice>}</CardBody></Card>
                             </TabLayout.Panel>

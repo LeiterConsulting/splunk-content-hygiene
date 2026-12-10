@@ -196,7 +196,7 @@ export function OwnershipPage({
         <>
             <PageHeader
                 title="Ownership"
-                subtitle="Inspect live ACL ownership metadata and prepare a worksheet without changing Splunk objects."
+                subtitle="See who owns the objects found by the scan and which owners need checking. Export the list to follow up."
                 actions={
                     <ButtonRow>
                         <ExportMenu label="Export ownership" disabled={!objects.length} items={[
@@ -221,25 +221,25 @@ export function OwnershipPage({
                 <SummaryMetric
                     label="Active named owners"
                     value={snapshot ? numberFormatter.format(activeOwnersWithContent) : '—'}
-                    hint="Active accounts attached to cached objects"
+                    hint="Active accounts named as owners in the scan"
                     accent="positive"
                 />
                 <SummaryMetric
                     label="Ownership gaps"
                     value={snapshot ? numberFormatter.format(unownedObjects.length) : '—'}
-                    hint="User-scoped objects without a resolvable owner"
+                    hint="User-owned objects whose owner could not be found"
                     accent="negative"
                 />
                 <SummaryMetric
                     label="Disabled-owner objects"
                     value={snapshot ? numberFormatter.format(disabledOwnerObjects) : '—'}
-                    hint="Cached objects attached to a disabled account"
+                    hint="Objects whose owner’s account is disabled"
                     accent="warning"
                 />
                 <SummaryMetric
-                    label="App/global scope"
+                    label="Shared objects"
                     value={snapshot ? numberFormatter.format(sharedScopeObjects.length) : '—'}
-                    hint="Objects intentionally owned by an app or global scope"
+                    hint="Objects shared within an app or across apps"
                     accent="warning"
                 />
                 <SummaryMetric
@@ -249,9 +249,9 @@ export function OwnershipPage({
                     accent="info"
                 />
                 <SummaryMetric
-                    label="Ownership metadata unavailable"
+                    label="Ownership unknown"
                     value={snapshot ? numberFormatter.format(unknownScopeObjects.length) : '—'}
-                    hint="Objects not asserted as gaps because ACL scope was not exposed"
+                    hint="The scan could not tell who owns these or how they are shared"
                     accent="info"
                 />
             </MetricGrid>
@@ -292,7 +292,7 @@ export function OwnershipPage({
                                     </strong>
                                     <p>
                                         {ownerSummaries.length === 0
-                                            ? 'Run a bounded live scan from Settings to collect owner metadata.'
+                                            ? 'Run an inventory scan from Settings to see owners here.'
                                             : 'Clear the search to show all cached owners.'}
                                     </p>
                                 </div>
@@ -374,7 +374,7 @@ export function OwnershipPage({
                     <SpacedBlock>
                         <Card>
                             <CardHeader>
-                                <CardTitle>User-scoped ownership gaps</CardTitle>
+                                <CardTitle>Objects whose owner could not be found</CardTitle>
                                 <ResultPagination
                                     page={currentGapPage}
                                     pageSize={25}
@@ -384,7 +384,7 @@ export function OwnershipPage({
                             </CardHeader>
                             {unownedObjects.length === 0 ? (
                                 <EmptyState>
-                                    No cached user-scoped objects have an ownership gap.
+                                    The scan did not flag any missing owners for user-owned objects.
                                 </EmptyState>
                             ) : (
                                 <TableScroller>
@@ -487,12 +487,12 @@ export function OwnershipPage({
                             </FactGrid>
                         </DetailSection>
                         <DetailSection>
-                            <strong>Interpretation</strong>
+                            <strong>What to check</strong>
                             <p>{ownerInterpretation(selected.owner, selected.status)}</p>
                         </DetailSection>
                         <DetailSection>
                             <strong>
-                                Objects attributed to this owner (
+                                Objects linked to this owner (
                                 {numberFormatter.format(selectedObjects.length)})
                             </strong>
                             <ResultPagination
@@ -502,7 +502,7 @@ export function OwnershipPage({
                                 onChange={setObjectPage}
                             />
                             {selectedObjects.length === 0 ? (
-                                <p>No cached objects are attributed here.</p>
+                                <p>The scan did not link any objects to this owner.</p>
                             ) : (
                                 <TableScroller>
                                     <Table>

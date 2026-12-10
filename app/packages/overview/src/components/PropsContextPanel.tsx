@@ -18,9 +18,9 @@ export function PropsContextPanel({ rows, truncated = false }: { rows?: PropsCon
     const displayed = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
     const summary = Object.entries(propsStatusLabels).map(([key, label]) => `${(rows ?? []).filter(row => row.status === key).length} ${label.toLowerCase()}`).join(' · ');
     return <WrappingEvidenceSection aria-label="Shared props precedence">
-        <strong>Shared props precedence &amp; inheritance</strong>
+        <strong>Which shared props rules take priority?</strong>
         <SmallText>{rows === undefined ? 'Not recorded by this snapshot. Run a new complete scan; saved decisions are unchanged.' : summary}</SmallText>
-        {truncated ? <SmallText role="status">Context evidence was truncated by a safety budget. Additional contexts remain unverified.</SmallText> : null}
+        {truncated ? <SmallText role="status">This check hit a limit. Some apps or rules could not be checked.</SmallText> : null}
         <CollapsiblePanel appearance="subtle" title={`Inspect shared props contexts (${rows?.length ?? 0})`}>
             <SmallText>{PROPS_CONTEXT_LIMITATION}</SmallText>
             {rows?.length ? <>

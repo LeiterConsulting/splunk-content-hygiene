@@ -50,7 +50,7 @@ test.each(['light', 'dark'] as const)('supporting callers wrap, filter, paginate
     expect(panel.getByText('1–4 of 6 matching supporting callers')).toBeVisible();
     expect(panel.getAllByRole('link')).toHaveLength(4);
     expect(panel.getByRole('link', { name: 'captured-caller-0' }).getAttribute('href')).toContain('object=captured-caller-0');
-    expect(panel.getAllByText('Declared conjunction: sourcetype=example:events AND host=node1')).toHaveLength(4);
+    expect(panel.getAllByText('Search filters used: sourcetype=example:events AND host=node1')).toHaveLength(4);
     expect(panel.getByText(/not observed events or execution/)).toBeVisible();
     await user.click(panel.getByRole('button', { name: 'Next supporting callers' })); expect(panel.getByText('5–6 of 6 matching supporting callers')).toBeVisible();
     await user.type(panel.getByRole('textbox', { name: 'Find supporting caller' }), 'captured-caller-4');
@@ -89,9 +89,10 @@ test('required-content witnesses retain caller receipts, removal remains blocked
     expect(JSON.stringify(report)).toContain(JSON.stringify(proof.scopeCompatibility));
     expect(analyzeRemovalImpact(producer, data.objects, data.edges, [], data.scan, 5, now).readiness).toBe('blocked');
     const { rerender } = render(frame('dark', <ScanStatusBanner scan={data.scan} isLoading={false} loadError={null} />));
-    expect(screen.getByText(/predates caller-scoped cross-dimension producer evidence/)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Checks not recorded/ }));
+    expect(screen.getByText('Searches that could use both field rules')).toBeVisible();
     rerender(frame('dark', <ScanStatusBanner scan={{ ...data.scan, collectorVersions: { ...data.scan.collectorVersions, props_callers: '1.0.0' } }} isLoading={false} loadError={null} />));
-    expect(screen.queryByText(/predates caller-scoped cross-dimension producer evidence/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Searches that could use both field rules')).not.toBeInTheDocument();
 });
 
 test.each(['light', 'dark'] as const)('newer supported field-lineage snapshots do not get a false attribution warning in %s', async scheme => {

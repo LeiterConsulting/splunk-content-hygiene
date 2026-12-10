@@ -188,6 +188,7 @@ test('Explorer exposes independent changes and full-impact tabs, including legac
             />
         </SplunkThemeProvider>,
     );
+    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
     await user.click(screen.getByRole('tab', { name: 'Changes since review' }));
     const changes = screen.getByRole('region', { name: 'Changes since review' });
     expect(within(changes).getByText('Cannot verify')).toBeInTheDocument();
