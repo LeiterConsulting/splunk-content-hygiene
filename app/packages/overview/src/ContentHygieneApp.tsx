@@ -1,14 +1,15 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { CustomizeTheme, SplunkThemeProvider } from '@splunk/themes';
 import { InlineNotice, Page, StyledApp } from './AppStyles';
 import { ScanStatusBanner } from './components/ScanStatusBanner';
 import { ReviewWorkflowContext } from './components/ReviewWorkflowContext';
-import { ReviewNavigationProvider } from './components/ReviewNavigationContext';
+import { ReviewNavigationProvider, useReviewNavigation } from './components/ReviewNavigationContext';
 import { AppPolicyProvider } from './components/AppPolicyContext';
 import { getHygieneAccess } from './services/access';
 import { splunkInventoryClient } from './services/inventory';
 import { splunkReviewClient } from './services/reviews';
+import { ComparisonExplorerParams, navigateToView, viewPath } from './utils/navigation';
 import {
     AppPage,
     InventoryClient,
@@ -57,9 +58,70 @@ interface ContentHygieneAppProps {
 
 export function ContentHygieneApp({
     page,
+    ...clients
+}: ContentHygieneAppProps): React.ReactElement {
+    return <SplunkThemeProvider customizeTheme={readableTheme}>
+        <ReviewNavigationProvider><ComparisonRoute initialPage={page} {...clients} /></ReviewNavigationProvider>
+    </SplunkThemeProvider>;
+}
+
+const COMPARISON_ROUTE = 'contentHygieneComparisonExplorer';
+
+/** A comparison jump is the only view transition owned by this workspace.
+ * Keep the original native dashboard document so Splunk Web cannot insert a
+ * second document entry. All other views and new-tab links stay native. */
+function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProps, 'page'> & { initialPage: AppPage }): React.ReactElement {
+    const { navigate, hasPendingEdits } = useReviewNavigation();
+    const [inExplorer, setInExplorer] = useState(false);
+    const active = useRef(false);
+    const explorerEntry = useRef<{ url: string; state: Record<string, unknown> } | null>(null);
+    const rememberExplorer = useCallback(() => {
+        if (active.current) { explorerEntry.current = { url: window.location.href, state: window.history.state }; }
+    }, []);
+    const open = useCallback((params: ComparisonExplorerParams) => navigate(() => {
+        const href = viewPath('dependencies', params);
+        const state = { [COMPARISON_ROUTE]: true };
+        try { window.history.pushState(state, '', href); }
+        catch { navigateToView('dependencies', params); return; }
+        explorerEntry.current = { url: window.location.href, state };
+        active.current = true;
+        setInExplorer(true);
+        window.scrollTo(0, 0);
+    }), [navigate]);
+    useEffect(() => {
+        if (initialPage !== 'overview') { return undefined; }
+        const restore = (event: PopStateEvent): void => {
+            const isExplorer = window.history.state?.[COMPARISON_ROUTE] === true;
+            if (active.current === isExplorer) { return; }
+            if (!isExplorer && hasPendingEdits() && explorerEntry.current) {
+                // Keep a dirty or in-flight review mounted. A confirmed discard
+                // traverses the same entry again; cancelling stays in Explorer.
+                const { url, state } = explorerEntry.current;
+                event.stopImmediatePropagation();
+                window.history.pushState(state, '', url);
+                navigate(() => window.history.back());
+                return;
+            }
+            active.current = isExplorer;
+            if (isExplorer) { explorerEntry.current = { url: window.location.href, state: window.history.state }; }
+            setInExplorer(isExplorer);
+        };
+        window.addEventListener('popstate', restore, true);
+        return () => window.removeEventListener('popstate', restore, true);
+    }, [hasPendingEdits, initialPage, navigate]);
+    const page = inExplorer ? 'dependency-explorer' : initialPage;
+    return <ContentHygieneWorkspace key={page} page={page} {...clients}
+        openComparisonExplorer={initialPage === 'overview' ? open : undefined}
+        onExplorerLocationChange={inExplorer ? rememberExplorer : undefined} />;
+}
+
+function ContentHygieneWorkspace({
+    page,
     inventoryClient = splunkInventoryClient,
     reviewClient = splunkReviewClient,
-}: ContentHygieneAppProps): React.ReactElement {
+    openComparisonExplorer,
+    onExplorerLocationChange,
+}: ContentHygieneAppProps & { openComparisonExplorer?: (params: ComparisonExplorerParams) => void; onExplorerLocationChange?: () => void }): React.ReactElement {
     const [snapshot, setSnapshot] = useState<InventorySnapshot | null>(null);
     const snapshotObjects = useMemo(() => new Map(snapshot?.objects.map((object) => [object.objectId, object]) ?? []), [snapshot]);
     const [access, setAccess] = useState({
@@ -242,6 +304,7 @@ export function ContentHygieneApp({
                     canWriteReviews={Boolean(canWriteReviews)}
                     onSaveReview={handleSaveReview}
                     onDeleteReview={handleDeleteReview}
+                    onLocationChange={onExplorerLocationChange}
                 />
             );
             break;
@@ -283,13 +346,12 @@ export function ContentHygieneApp({
         default:
             content = (
                 <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
-                    inventoryClient={inventoryClient} />
+                    inventoryClient={inventoryClient} openComparisonExplorer={openComparisonExplorer} />
             );
     }
 
     return (
-        <SplunkThemeProvider customizeTheme={readableTheme}>
-            <ReviewNavigationProvider><StyledApp>
+            <StyledApp>
                 <Page>
                     <ScanStatusBanner
                         scan={snapshot?.scan ?? null}
@@ -314,7 +376,6 @@ export function ContentHygieneApp({
                         </ReviewWorkflowContext.Provider>
                     </Suspense>
                 </Page>
-            </StyledApp></ReviewNavigationProvider>
-        </SplunkThemeProvider>
+            </StyledApp>
     );
 }

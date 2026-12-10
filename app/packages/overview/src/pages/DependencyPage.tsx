@@ -82,6 +82,7 @@ interface DependencyPageProps {
     canWriteReviews: boolean;
     onSaveReview: (input: ReviewInput) => Promise<ReviewRecord>;
     onDeleteReview: (objectId: string, expectedRevisionId?: string | null) => Promise<void>;
+    onLocationChange?: () => void;
 }
 
 interface RelatedNode {
@@ -336,6 +337,7 @@ export function DependencyPage({
     canWriteReviews,
     onSaveReview,
     onDeleteReview,
+    onLocationChange,
 }: DependencyPageProps): React.ReactElement {
     const { navigate } = useReviewNavigation();
     const policies = useContext(AppPolicyContext);
@@ -343,6 +345,7 @@ export function DependencyPage({
     const focusInspection = useRef(false);
     const [selectedId, setSelectedId] = useState(() => readQueryParam('object'));
     const [requestedScanId, setRequestedScanId] = useState(() => readQueryParam('scan'));
+    const explorerPathname = useRef(window.location.pathname);
     const currentLocation = useRef(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     const [inspectedId, setInspectedId] = useState(() => readQueryParam('inspect'));
     const [query, setQuery] = useState(() => readQueryParam('query'));
@@ -541,10 +544,12 @@ export function DependencyPage({
         const search = serializeQuery(params);
         currentLocation.current = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', currentLocation.current);
-    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, inspectedId, tab]);
+        onLocationChange?.();
+    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, inspectedId, tab, onLocationChange]);
 
     useEffect(() => {
         const restoreRequest = (): void => {
+            if (window.location.pathname !== explorerPathname.current) { return; }
             const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
             const params = readQueryParams();
             // Keep URL and visible center aligned if a review draft blocks Back.

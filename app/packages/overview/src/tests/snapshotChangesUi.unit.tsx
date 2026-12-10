@@ -1,15 +1,18 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SplunkThemeProvider } from '@splunk/themes';
 import { SnapshotChangesPanel } from '../components/SnapshotChangesPanel';
-import { ChangeSnapshot, InventoryClient } from '../types';
+import { ChangeSnapshot, InventoryClient, ReviewClient } from '../types';
 import { downloadJson } from '../utils/downloadJson';
 import { OverviewPage } from '../pages/OverviewPage';
 import { object, snapshot } from './milestoneFixtures';
+import { navigateToView, viewPath } from '../utils/navigation';
+import { ContentHygieneApp } from '../ContentHygieneApp';
 
 jest.mock('../utils/downloadJson', () => ({ downloadJson: jest.fn() }));
-beforeEach(() => window.history.replaceState(null, '', '/Overview'));
+jest.mock('../utils/navigation', () => ({ ...jest.requireActual('../utils/navigation'), navigateToView: jest.fn() }));
+beforeEach(() => { window.history.replaceState(null, '', '/Overview'); jest.clearAllMocks(); });
 
 const base = {
     objectId: 'macro::example::Test macro', name: 'Test macro', app: 'example', objectType: 'Macro',
@@ -58,7 +61,7 @@ test.each(['light', 'dark'] as const)('opens exact comparison, impact link and e
     expect(detail.getByText('owner / global')).toBeVisible();
     expect(detail.getByText('owner / app')).toBeVisible();
     expect(detail.getByRole('link', { name: 'Current removal impact' })).toHaveAttribute(
-        'href', './DependencyExplorer?object=macro%3A%3Aexample%3A%3ATest%20macro&scan=scan-later&tab=impact',
+        'href', './DependencyExplorer?object=macro%3A%3Aexample%3A%3ATest%20macro&scan=scan-later&tab=impact&direction=all&group=all&related=all',
     );
     expect(screen.getByText(/scans may have seen different objects/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Export change evidence' }));
@@ -94,14 +97,74 @@ test('remounting the Overview history entry restores the comparison without reta
     await user.click(screen.getByRole('button', { name: 'Compare scans' }));
     const row = within(await screen.findByRole('region', { name: 'Snapshot change findings' }));
     await user.click(row.getByRole('button', { name: base.name }));
-    const entry = window.history.state;
-    expect(JSON.stringify(entry)).not.toContain('accessDigest');
+    const link = screen.getByRole('link', { name: 'Current dependencies' });
+    const delegatedClick = jest.fn();
+    document.addEventListener('click', delegatedClick);
+    try {
+        expect(fireEvent.click(link, { button: 0, ctrlKey: true })).toBe(true);
+        expect(navigateToView).not.toHaveBeenCalled();
+        expect(delegatedClick).toHaveBeenCalledTimes(1);
+        await user.click(link);
+        expect(delegatedClick).toHaveBeenCalledTimes(1);
+    } finally { document.removeEventListener('click', delegatedClick); }
+    const params = { object: base.objectId, scan: data.scan.scanId, tab: 'relationships', direction: 'all', group: 'all', related: 'all' };
+    expect(navigateToView).toHaveBeenCalledTimes(1);
+    expect(navigateToView).toHaveBeenCalledWith('dependencies', params);
+    expect(link).toHaveAttribute('href', viewPath('dependencies', params));
+    expect(JSON.stringify(window.history.state)).not.toContain('accessDigest');
     unmount();
-    window.history.replaceState(null, '', './DependencyExplorer');
-    window.history.replaceState(entry, '', './Overview');
+    // jsdom can't load another document. Model the one document navigation as
+    // a single push, then exercise a real history traversal before remounting.
+    window.history.pushState(null, '', viewPath('dependencies', params));
+    const returned = new Promise<void>(resolve => {
+        window.addEventListener('popstate', () => resolve(), { once: true });
+    });
+    window.history.back();
+    await returned;
+    expect(window.location.pathname).toBe('/Overview');
     render(page());
     expect(screen.getByRole('textbox', { name: 'Find app' })).toHaveValue('example');
     expect(await screen.findByRole('region', { name: `Change evidence for ${base.name}` })).toBeVisible();
     expect(api.getChangeSnapshot).toHaveBeenCalledTimes(4);
     expect(api.runFullScan).not.toHaveBeenCalled();
+});
+
+test('the app creates one Explorer entry and one Back restores the app, exact scans, and open finding', async () => {
+    const user = userEvent.setup();
+    const inventoryClient = client();
+    const data = snapshot([{ ...object(base.objectId), name: base.name }]);
+    jest.mocked(inventoryClient.getLatestSnapshot).mockResolvedValue(data);
+    const reviewClient: ReviewClient = { isAvailable: () => true, listReviews: jest.fn().mockResolvedValue([]),
+        upsertReview: jest.fn(), deleteReview: jest.fn() };
+    const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const push = jest.spyOn(window.history, 'pushState');
+    try {
+        render(<SplunkThemeProvider family="enterprise" colorScheme="dark">
+            <ContentHygieneApp page="overview" inventoryClient={inventoryClient} reviewClient={reviewClient} />
+        </SplunkThemeProvider>);
+        await user.click(await screen.findByRole('button', { name: 'Review changes' }));
+        await user.click(await screen.findByRole('combobox', { name: 'App' }));
+        await user.click(screen.getByRole('option', { name: 'example' }));
+        await user.click(screen.getByRole('button', { name: 'Compare scans' }));
+        const rows = within(await screen.findByRole('region', { name: 'Snapshot change findings' }));
+        await user.click(rows.getByRole('button', { name: base.name }));
+        await user.click(screen.getByRole('link', { name: 'Current removal impact' }));
+        expect(await screen.findByRole('heading', { name: 'Impact of removal' })).toBeVisible();
+        expect(push).toHaveBeenCalledTimes(1);
+        expect(window.location.pathname).toBe('/DependencyExplorer');
+        await act(async () => {
+            const returned = new Promise<void>(resolve => {
+                window.addEventListener('popstate', () => resolve(), { once: true });
+            });
+            window.history.back();
+            await returned;
+        });
+        expect(window.location.pathname).toBe('/Overview');
+        expect(await screen.findByRole('region', { name: `Change evidence for ${base.name}` })).toBeVisible();
+        expect(inventoryClient.getChangeSnapshot).toHaveBeenNthCalledWith(3, 'scan-earlier', 'example');
+        expect(inventoryClient.getChangeSnapshot).toHaveBeenNthCalledWith(4, 'scan-later', 'example');
+        expect(inventoryClient.runFullScan).not.toHaveBeenCalled();
+        expect(reviewClient.upsertReview).not.toHaveBeenCalled();
+        expect(reviewClient.deleteReview).not.toHaveBeenCalled();
+    } finally { push.mockRestore(); scroll.mockRestore(); }
 });

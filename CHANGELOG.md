@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.2 — 2026-12-10 (build 120)
+
+- Make comparison drill-through use a single navigation to Explorer so Back
+  returns to the same saved scans and open finding on classic and modern
+  Splunk Web.
+
 ## 1.17.1 — 2026-12-10 (build 117)
 
 - Find any visible inventory object from Overview. App names now open a

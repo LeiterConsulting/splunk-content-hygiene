@@ -6,6 +6,7 @@ interface DraftState { objectId: string; dirty: boolean; busy: boolean; kind?: '
 const ReviewNavigationContext = createContext({
     navigate: (action: () => void): void => action(),
     setDraft: (_state: DraftState): void => undefined,
+    hasPendingEdits: (): boolean => false,
 });
 export const useReviewNavigation = () => useContext(ReviewNavigationContext);
 
@@ -15,6 +16,7 @@ export function ReviewNavigationProvider({ children }: { children: React.ReactNo
     const [pending, setPending] = useState<(() => void) | null>(null);
     const [busyNotice, setBusyNotice] = useState(false);
     const setDraft = useCallback((state: DraftState) => { draft.current = state; if (!state.busy) { setBusyNotice(false); } }, []);
+    const hasPendingEdits = useCallback(() => draft.current.dirty || draft.current.busy, []);
     const navigate = useCallback((action: () => void) => {
         if (draft.current.busy) { setBusyNotice(true); return; }
         if (!draft.current.dirty) { action(); return; }
@@ -40,7 +42,7 @@ export function ReviewNavigationProvider({ children }: { children: React.ReactNo
         document.addEventListener('click', followLink, true);
         return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('click', followLink, true); };
     }, [navigate]);
-    const context = useMemo(() => ({ navigate, setDraft }), [navigate, setDraft]);
+    const context = useMemo(() => ({ navigate, setDraft, hasPendingEdits }), [navigate, setDraft, hasPendingEdits]);
     return <ReviewNavigationContext.Provider value={context}>
         {busyNotice ? <InlineNotice role="status">{draft.current.kind === 'policy' ? 'Wait for the policy save to finish before leaving this scope.' : 'Wait for the review save to finish before leaving this object.'}</InlineNotice> : null}
         {children}

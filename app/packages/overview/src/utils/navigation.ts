@@ -9,6 +9,7 @@ const viewNames = {
 } as const;
 
 export type AppView = keyof typeof viewNames;
+export type ComparisonExplorerParams = { object: string; scan: string; tab: 'relationships' | 'impact'; direction: 'all'; group: 'all'; related: 'all' };
 
 /** Native dashboard navigation can preserve form-style '+' as a literal plus.
  * Keep spaces and real plus signs distinct across redirects and reloads. */

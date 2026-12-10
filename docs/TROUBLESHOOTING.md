@@ -16,8 +16,10 @@ usage. Refreshing evidence cannot remove built-in protection.
 Browser Back restores the original comparison or required-content report in
 the same tab. If a retained scan has expired or its evidence is no longer
 readable, choose another pair. Opening a new tab starts a new investigation.
-On Enterprise 10.2.8, if the first Back from a comparison link keeps you in
-Explorer, press Back once more to return to the comparison and its open finding.
+On Enterprise 10.2.8 with Content Hygiene 1.17.1, returning from a comparison
+link can take two Back presses. Content Hygiene 1.17.2 fixes this: one Back
+restores the same scan pair and open finding. Unsaved review edits still prompt
+before you leave Explorer.
 
 ## The Investigation brief disagrees with a saved decision or the graph center
 

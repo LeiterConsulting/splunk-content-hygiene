@@ -9,7 +9,7 @@ import { ChangeSnapshotInfo, InventoryClient } from '../types';
 import { compareSnapshots, sameChangeCollectorVersions, SnapshotChange } from '../services/snapshotChanges';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
-import { viewPath } from '../utils/navigation';
+import { ComparisonExplorerParams, navigateToView, viewPath } from '../utils/navigation';
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 import { ExportMenu } from './ExportMenu';
 import { ResultPagination } from './ResultPagination';
@@ -43,8 +43,24 @@ function changeLabels(row: SnapshotChange): string {
         row.stateChanged ? 'State' : '', row.linksChanged ? 'Captured links' : ''].filter(Boolean).join(', ') || '—';
 }
 
-function ChangeDetails({ row, scanId, currentIds }: {
-    row: SnapshotChange; scanId: string; currentIds: Set<string>;
+type OpenComparisonExplorer = (params: ComparisonExplorerParams) => void;
+
+function ComparisonExplorerLink({ object, scan, tab = 'relationships', openExplorer, children }: {
+    object: string; scan: string; tab?: 'relationships' | 'impact'; openExplorer?: OpenComparisonExplorer; children: React.ReactNode;
+}): React.ReactElement {
+    // Preserve a native deep link for opening in a new tab or copying the URL.
+    const params: ComparisonExplorerParams = { object, scan, tab, direction: 'all', group: 'all', related: 'all' };
+    return <Link to={viewPath('dependencies', params)} onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        event.preventDefault();
+        event.stopPropagation();
+        if (openExplorer) { openExplorer(params); }
+        else { navigateToView('dependencies', params); }
+    }}>{children}</Link>;
+}
+
+function ChangeDetails({ row, scanId, currentIds, openExplorer }: {
+    row: SnapshotChange; scanId: string; currentIds: Set<string>; openExplorer?: OpenComparisonExplorer;
 }): React.ReactElement {
     return <StackedContent style={{ overflowWrap: 'anywhere' }}>
         <DefinitionList>
@@ -65,16 +81,16 @@ function ChangeDetails({ row, scanId, currentIds }: {
             {row.noLongerObservedLinks.length ? <><strong>No longer observed links</strong><ul>{row.noLongerObservedLinks.map((link) => <li key={link}>{link}</li>)}</ul></> : null}
         </CollapsiblePanel> : null}
         {currentIds.has(row.object.objectId) ? <><SmallText>These links open the inventory currently shown in Overview, not either scan in this comparison.</SmallText><ButtonRow>
-            <Link to={viewPath('dependencies', { object: row.object.objectId, scan: scanId })}>Current dependencies</Link>
-            <Link to={viewPath('dependencies', { object: row.object.objectId, scan: scanId, tab: 'impact' })}>Current removal impact</Link>
+            <ComparisonExplorerLink object={row.object.objectId} scan={scanId} openExplorer={openExplorer}>Current dependencies</ComparisonExplorerLink>
+            <ComparisonExplorerLink object={row.object.objectId} scan={scanId} tab="impact" openExplorer={openExplorer}>Current removal impact</ComparisonExplorerLink>
         </ButtonRow></> : null}
         <strong>Objects with a direct link to this one</strong>
         {row.consumers.length ? <>
             <SmallText>{row.consumerCount} distinct objects found across both scans. Shows up to 25 links, with other apps first. A link does not tell us whether the object ran or failed.</SmallText>
             <ul>{row.consumers.map((witness) => <li key={JSON.stringify(witness)}>
-                {currentIds.has(witness.consumer.objectId) ? <Link to={viewPath('dependencies', {
-                    object: witness.consumer.objectId, scan: scanId,
-                })}>{witness.consumer.name}</Link> : <strong>{witness.consumer.name}</strong>}
+                {currentIds.has(witness.consumer.objectId) ? <ComparisonExplorerLink object={witness.consumer.objectId} scan={scanId} openExplorer={openExplorer}>
+                    {witness.consumer.name}
+                </ComparisonExplorerLink> : <strong>{witness.consumer.name}</strong>}
                 {' · '}{witness.consumer.app}{' · '}{witness.potential ? 'Potential' : 'Captured'}{' · '}
                 {witness.relation.replace(/_/g, ' ')}{' · '}{witness.confidence} confidence{' · '}
                 {witness.observedIn === 'both' ? 'Both snapshots' : `${witness.observedIn} snapshot`}
@@ -84,13 +100,14 @@ function ChangeDetails({ row, scanId, currentIds }: {
     </StackedContent>;
 }
 
-export function SnapshotChangesPanel({ client, apps, initialApp = '', currentScanId, currentIds, onClose }: {
+export function SnapshotChangesPanel({ client, apps, initialApp = '', currentScanId, currentIds, onClose, openExplorer }: {
     client: InventoryClient;
     apps: string[];
     initialApp?: string;
     currentScanId: string;
     currentIds: Set<string>;
     onClose: () => void;
+    openExplorer?: OpenComparisonExplorer;
 }): React.ReactElement {
     const headingId = useId();
     const heading = useRef<HTMLHeadingElement | null>(null);
@@ -243,7 +260,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                                         document.getElementById(`${headingId}-row-${expandedRow.object.objectId}`)?.focus();
                                     }}>Close change details</StyledButton>
                                 </CardHeader>
-                                <CardBody><ChangeDetails row={expandedRow} scanId={currentScanId} currentIds={currentIds} /></CardBody>
+                                <CardBody><ChangeDetails row={expandedRow} scanId={currentScanId} currentIds={currentIds} openExplorer={openExplorer} /></CardBody>
                             </Card> : null}
                         {result.rows.length > PAGE_SIZE ? <ResultPagination page={page} pageSize={PAGE_SIZE} total={result.rows.length}
                             onChange={(value) => { setPage(value); setExpanded(''); }} /> : null}

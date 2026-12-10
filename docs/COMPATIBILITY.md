@@ -72,11 +72,22 @@ and 10.4.4 at 1280 × 720, in both light and dark modes. The walkthrough used
 existing inventory to verify object search, app scope, protected-object impact,
 the large-app map, comparison evidence, and required-content drill-through and
 return. An incompatible scan pair reported incomparable rows, not changes.
-On 10.2.8, the first browser Back after a comparison link can stay on Explorer;
+In build 117 on 10.2.8, the first browser Back after a comparison link can stay on Explorer;
 the next Back restores the original scan pair and expanded finding. Review
 decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
+
+### 1.17.2 comparison navigation
+
+The exact build 120 archive was tested on Enterprise 10.2.8 and 10.4.4 using
+existing scan evidence. In light and dark modes, one browser Back returned
+from Explorer to the same scan pair and open finding. Dependency and removal
+impact links and keyboard activation were checked, as was the unsaved-review
+guard on 10.2.8. Saved decisions, retention policies, scan records, and app
+settings were unchanged; neither instance was restarted and no customer
+content was modified. AppInspect reported no errors or failures, with three
+advisories and one skip. This patch was not retested on 10.2.5 or 10.6.
 
 ### 1.16.0 Investigation brief qualification
 

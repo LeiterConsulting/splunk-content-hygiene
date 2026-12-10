@@ -40,7 +40,7 @@ import { SummaryMetric } from '../components/SummaryMetric';
 import { AppComposition, ContentObject, InventoryClient, InventorySnapshot, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
-import { navigateToView, readQueryParam, viewPath } from '../utils/navigation';
+import { ComparisonExplorerParams, navigateToView, readQueryParam, viewPath } from '../utils/navigation';
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
@@ -72,6 +72,7 @@ interface OverviewPageProps {
     isLoading: boolean;
     reviews: ReviewRecord[];
     inventoryClient?: InventoryClient;
+    openComparisonExplorer?: (params: ComparisonExplorerParams) => void;
 }
 
 interface OverviewHistory {
@@ -177,6 +178,7 @@ export function OverviewPage({
     isLoading,
     reviews,
     inventoryClient,
+    openComparisonExplorer,
 }: OverviewPageProps): React.ReactElement {
     const [restored] = useState(() => readInvestigationHistory<OverviewHistory>('overview'));
     const [appQuery, setAppQuery] = useState(restored.appQuery ?? '');
@@ -212,7 +214,7 @@ export function OverviewPage({
     const currentInventoryPage = Math.min(inventoryPage, Math.max(0, Math.ceil(inventoryRows.length / inventoryPageSize) - 1));
     const openObject = (object: ContentObject): void => navigateToView('dependencies', { object: object.objectId, scan: snapshot?.scan.scanId });
     const comparison = showChanges && inventoryClient ? <Suspense fallback={<SmallText role="status">Opening comparison…</SmallText>}>
-        <SnapshotChangesPanel client={inventoryClient} apps={comparisonApps} initialApp={appScope}
+        <SnapshotChangesPanel client={inventoryClient} apps={comparisonApps} initialApp={appScope} openExplorer={openComparisonExplorer}
             currentScanId={snapshot?.scan.scanId ?? ''} currentIds={currentIds} onClose={() => {
                 setShowChanges(false); changesButton.current?.querySelector('button')?.focus();
             }} />
