@@ -8,7 +8,7 @@ Thank you for helping improve Splunk Content Hygiene.
 - Do not include customer data, Splunk credentials, session tokens, private app
   content, or exported scan results.
 - Use the private process in [SECURITY.md](SECURITY.md) for vulnerabilities.
-- Keep the beta customer-content read-only. A change that deletes, disables,
+- Keep customer content read-only. A change that deletes, disables,
   reassigns, rewrites, or otherwise mutates Splunk customer content requires a
   separate design and explicit maintainer approval.
 - Do not introduce demo or fallback data into production interfaces or logic.

@@ -1,9 +1,11 @@
 # Content Hygiene UI
 
 Shared React implementation for Overview, Cleanup Candidates, Dependency
-Explorer, Review Library, Ownership, and Settings. Production pages read live
-Splunk KV Store inventory only. The sole interactive write path is the
-app-local `ch_reviews` workflow collection; customer knowledge objects remain
-read-only.
+Explorer, In-use Content, Review Library, Ownership, and Settings & Scan Status.
+Investigation views read verified Splunk KV Store snapshots; comparison and the
+unresolved-reference queue can open retained scans. Inventory and usage collection
+store app-local evidence, and review and policy changes use the app-local
+coordinator. Customer knowledge objects remain read-only.
+See the [root changelog](../../../CHANGELOG.md) for current versions.
 
 Licensed under the MIT License.

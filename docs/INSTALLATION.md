@@ -6,14 +6,10 @@ The support baseline is Splunk Enterprise **10.2.5 or later** on a standalone
 Linux x86-64 search head with healthy KV Store. The minimum is a project support
 boundary, not a claim that earlier patches lack a required feature. See the
 [compatibility policy](COMPATIBILITY.md) for representative testing and how
-maintenance releases are treated. Current runtime evidence is:
-
-| Version | Validation |
-| --- | --- |
-| 10.2.5 | Isolated Linux VM: installation/KV Store, bounded/full inventory, usage coverage, dependency targeting, review concurrency/permissions, all seven pages in light/dark, and representative CSV/JSON delivery |
-| 10.2.8 | Installed; all seven views, light/dark themes, real-data scan, review/bulk workflow, graph/impact, required-content report, and exports |
-| 10.4.4 | Installed; all seven native-navigation views, expanded/collapsed sidebar, home launcher and app-switcher icons, light/dark workspace, real-data graph/impact, app-local review/bulk workflow, required-content report, and exports |
-| 10.0.1 | Historical beta smoke test only; below the current 10.2.5 support floor and not qualification of the current review protocol |
+maintenance releases are treated. For 1.20.0 build 131, the targeted
+[validation](COMPATIBILITY.md#1200-unresolved-references-grouped-by-target)
+covers Enterprise 10.2.8 and 10.4.4 in Light and Dark. The 10.2.5 minimum is
+based on earlier qualification. Neither 10.2.5 nor 10.6 was tested for 1.20.0.
 
 Review coordination requires a standalone POSIX search head with
 Splunk's Python 3 runtime. Search-head clusters and Windows coordinated writes
@@ -39,7 +35,9 @@ available.
 
 ## Verify the download
 
-Download the release archive and `SHA256SUMS` into the same directory:
+Download the archive and `SHA256SUMS` from the
+[latest GitHub release](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
+into the same directory:
 
 ```bash
 shasum -a 256 -c SHA256SUMS
@@ -70,9 +68,15 @@ the app-owned KV Store contains scan and review state that should survive an
 upgrade.
 
 Back up the Splunk deployment according to your normal change-control process
-before upgrading. Afterward, confirm the displayed app version, load the
-existing Review Library, assign the appropriate hygiene roles, and run a fresh
-complete scan. Version 0.4 does not trust legacy mutable snapshots as a baseline.
+before upgrading. Afterward, confirm the displayed app version and that the
+existing Review Library and retained scans are readable. The 1.20.0 target
+queue works with existing eligible retained full scans; it does not require a
+rescan or a migration. Run a new complete scan when you need fresher evidence or
+when upgrading from a version that did not collect the evidence you need.
+
+### Older upgrade paths
+
+Version 0.4 does not trust legacy mutable snapshots as a baseline.
 It rebuilds the derived cache without changing existing reviews. After a
 verified snapshot publishes, legacy derived evidence is retired. Export any
 old reports required for your retention policy before upgrading.

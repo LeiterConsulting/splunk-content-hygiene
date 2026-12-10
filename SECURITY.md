@@ -16,9 +16,10 @@ Please allow maintainers time to investigate before public disclosure.
 
 ## Supported versions
 
-The `1.0.x` release line receives best-effort security updates. Validation covers
-standalone POSIX Splunk Enterprise search heads, not Splunk Cloud, Windows review
-coordination, or search-head clustering.
+Use the [latest stable release](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
+for current fixes, and include your exact installed version in any report.
+Validation covers standalone POSIX Splunk Enterprise search heads, not Splunk
+Cloud, Windows review coordination, or search-head clustering.
 
 ## Security boundaries
 

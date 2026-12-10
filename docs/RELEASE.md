@@ -43,8 +43,9 @@ and regenerate its checksum before committing.
 Inspect the archive before signing off:
 
 ```bash
-tar -tzf app/dist/content_hygiene-1.16.0.tar.gz
-shasum -a 256 app/dist/content_hygiene-1.16.0.tar.gz
+archive="app/dist/content_hygiene-$(tr -d '\n' < VERSION).tar.gz"
+tar -tzf "$archive"
+shasum -a 256 "$archive"
 ```
 
 It must have exactly one top-level `content_hygiene/` directory and must not
@@ -69,7 +70,8 @@ For review-protocol changes, exercise concurrent creates/edits, lost responses,
 archive/restore, role permissions, and preservation of legacy decisions. Validate
 the exact final archive in both workspace themes. Public screenshots must contain
 only approved app-owned content; keep lab chrome, reports, hosts, credentials, and
-customer names out of the repository and release assets.
+customer names out of the repository and release assets. Follow the
+[screenshot publication checklist](SCREENSHOTS.md#publication-checklist).
 
 ## Stage the GitHub release
 

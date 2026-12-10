@@ -1,5 +1,8 @@
 # Change Log
 
+This is an archive of early UI milestones. See the
+[project changelog](../../../CHANGELOG.md) for current releases.
+
 0.3.0-beta – 2026-07-28
 -------
 

@@ -38,6 +38,20 @@ If **Inspect the unresolved references** opens an unavailable-scan notice, the
 saved graph has expired, is unreadable, or exceeds the investigation limit.
 **Open latest inventory** is an explicit choice to use different evidence.
 
+## The unresolved queue is empty, or its export contains more rows than shown
+
+Check the selected app, saved scan, and limited-evidence notice. Choose a
+retained full scan and select **Load queue**; quick and usage scans do not
+qualify. If the selected scan has expired or cannot be verified, refresh the
+saved scan list and choose another explicitly. An empty queue does not prove
+that references are absent or content is safe to remove.
+
+**By target** filters the list of targets, not the evidence for the selected
+target. **Export selected target** includes every captured reference for it;
+**Export unresolved queue** covers the entire app and scan. The same source
+can have several references. Use **Show other references** in Explorer to
+remove the exact-reference filter while staying on the saved scan.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

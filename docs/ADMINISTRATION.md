@@ -40,6 +40,9 @@ evidence of inactivity.
 - Classic and Dashboard Studio view definitions
 - Macros
 - Lookup definitions and REST-visible lookup files
+- Automatic lookup rules and supported shared field extractions, aliases,
+  calculated fields, and transforms
+- Shared event types, tag bindings, workflow actions, and navigation menus
 - Data models
 - Indexes
 - Sourcetypes
@@ -83,6 +86,11 @@ recent immutable inventory snapshots, and three recent usage runs with their
 inventory bases. Superseded derived records are retired by exact app-owned scan
 ID; scan summaries and durable reviews remain. Legacy pre-0.4 snapshots are not
 trusted as baselines and their derived cache is retired after a verified scan.
+
+Investigations using **Unresolved references** or **Review changes** do not
+extend scan retention. Export any evidence you need to keep before its scan is
+retired. Keep CSV/JSON exports in approved storage; they can include object
+names, namespaces, and source locations.
 Retirement refuses malformed or missing scan identities and can never issue an
 empty deletion filter. KV checkpoints preserve full documents because Splunk's
 update endpoint replaces records rather than applying partial merges.

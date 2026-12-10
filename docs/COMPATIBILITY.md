@@ -27,9 +27,29 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact minimum; classic navigation; coordinator and reported regressions | App 1.16.0 build 113 at 1434 × 940 in the preserved isolated Linux VM: targeted Candidate/Explorer/Library Light/Dark workflows, brief provenance, keyboard next checks, matching cross-view facts/exports and empty Library |
-| 10.2.8 | Representative 10.2 maintenance release and real-estate regression | Same archive at 1113 × 940: grouped/off-map object investigation through the relationship table, inspected-neighbor Changes, existing and historical Library briefs, local draft guard, exports and unchanged journals/manifests |
-| 10.4.4 | Modern navigation, current theme host, and newer bundled runtime | Same archive at 1113 × 940: modern-navigation Candidate/Explorer/Library Light/Dark workflows, provenance, cross-view facts, keyboard next checks, exports and empty Library; original state unchanged |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.20.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.20.0 build 131](#1200-unresolved-references-grouped-by-target): saved-scan target workflow and downloads in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.20.0 build 131](#1200-unresolved-references-grouped-by-target): saved-scan target workflow and downloads in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.20.0. |
+
+### 1.20.0 Unresolved references grouped by target
+
+The exact build 131 archive was validated on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark against retained full scans. Target search, reason filtering,
+source locations, and exact-reference Explorer links were checked on both
+runtimes. Browser Back restored the selected target and filters on 10.2.8 in
+both themes and on 10.4.4 in Light. On 10.2.8, one target's CSV and JSON matched
+all 11 captured source objects; a separate 10.4.4 example matched its saved
+navigation reference. Focused tests also cover pagination, namespace and type
+collisions, and conflicting records.
+
+Saved decisions, policies, scans, and app settings were unchanged. Both theme
+preferences were restored. No customer-content edits, new scans, or restarts
+were used. [GitHub CI](https://github.com/LeiterConsulting/splunk-content-hygiene/actions/runs/48660109361)
+passed 1,421 automated tests, lint, build, and archive policy. AppInspect pre-cert
+reported no errors, failures, or future failures (three advisories and one skip).
+
+## Earlier release qualification
 
 ### 1.17.0 Review changes candidate qualification
 
@@ -77,22 +97,6 @@ the next Back restores the original scan pair and expanded finding. Review
 decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
-
-### 1.20.0 Unresolved references grouped by target
-
-The exact build 131 archive was validated on Enterprise 10.2.8 and 10.4.4 in
-Light and Dark against retained full scans. Target search, reason filtering,
-source locations, and the exact-reference Explorer links were checked on both
-runtimes. Browser Back restored the selected target and filters on 10.2.8 in
-both themes and on 10.4.4 in Light. On 10.2.8, one target's CSV and JSON matched
-all 11 captured source objects; a separate 10.4.4 example matched its saved
-navigation reference. Focused tests also cover pagination, namespace and type
-collisions, and conflicting records.
-
-Saved decisions, policies, scans, and app settings were unchanged. Both theme
-preferences were restored. No customer-content edits, new scans, or restarts
-were used. Neither 10.2.5 nor 10.6 was retested. AppInspect pre-cert reported
-no errors, failures, or future failures (three advisories and one skip).
 
 ### 1.19.0 App inventory unresolved-reference queue
 

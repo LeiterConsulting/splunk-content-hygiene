@@ -11,7 +11,7 @@ The final #8 static source-family contract is recorded in the
 declared producer-domain compatibility, not runtime closure.
 Version 1.11 adds separately scoped caller-supported cross-dimension paths, not
 field-name-only joins or complete co-applicability/effective configuration.
-See the [current qualification](COMPATIBILITY.md#1110-caller-supported-qualification)
+See the [1.11 caller-path qualification](COMPATIBILITY.md#1110-caller-supported-qualification)
 and the [1.10 contract baseline](COMPATIBILITY.md#1100-producer-domain-qualification).
 The earlier bounded props pattern/default extension was qualified in 1.9.0 build 94;
 see its [qualification](COMPATIBILITY.md#190-bounded-patterndefault-qualification).
@@ -105,6 +105,12 @@ propagates through downstream footprint and impact paths. **Unknown** resolution
 or partial coverage prevents absence from being treated as a proven broken
 reference or a removal justification. Built-in view targets intentionally remain
 unverified when the supported shared catalog does not establish their binding.
+
+The [unresolved-reference queue](USER_GUIDE.md#unresolved-reference-queue)
+summarizes the saved outgoing evidence for one app. **By reason** counts each
+source once per reason. **By target** groups exact recorded target identities,
+without merging unknown or conflicting scopes or promoting a target to a
+confirmed binding. Both views preserve the chosen scan and its coverage limits.
 
 The required-content report includes deliberately selected roots, current
 attributable usage roots and verified retention roots as separate reasons.

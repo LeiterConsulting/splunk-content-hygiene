@@ -10,12 +10,12 @@ resources for the `content_hygiene` Splunk app.
 
 ## Commands
 
-- `yarn install` — install the locked development toolchain.
+- `yarn install --frozen-lockfile` — install the locked development toolchain.
 - `yarn start` — rebuild the Splunk app pages in watch mode.
-- `yarn test` — run component tests.
+- `yarn test` — run frontend, host, Python coordinator, and archive-policy tests.
 - `yarn lint` — run TypeScript/React and styled-component linting.
 - `yarn build` — compile the React pages into the app staging directory.
-- `yarn package` — build `dist/content_hygiene-0.3.0-beta.tar.gz`.
+- `yarn package` — build `dist/content_hygiene-<version>.tar.gz`.
 - `yarn package:verify` — verify the release archive layout and exclusions.
 - `yarn validate` — run tests, lint, build, package, and package verification.
 - `yarn release:prepare` — validate and update the repository SHA-256 manifest.
@@ -23,9 +23,11 @@ resources for the `content_hygiene` Splunk app.
 Settings can run a bounded scan of 100 records per collector or a complete
 paginated scan capped at 10,000 records per collector. Complete scans extract
 supported SPL and dashboard dependencies, classify conservative health states,
-and persist findings in the application-owned KV Store. Every view reads the
-latest live snapshot. Usage timestamps remain unknown until measured telemetry
-is implemented; there is no production sample-data fallback.
+and persist findings in app-local KV Store. Default views read the latest
+verified baseline. Comparison, the unresolved-reference queue, and pinned
+Explorer investigations can read retained scans. On-demand usage collection
+adds separately scoped observations; unavailable telemetry remains unknown.
+There is no production sample-data fallback.
 
 Dependency Explorer derives a read-only removal-impact simulation from the
 complete, unfiltered relationship graph. It shows direct and transitive

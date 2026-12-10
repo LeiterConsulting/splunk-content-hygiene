@@ -1,7 +1,9 @@
 # Support
 
-This beta is intended for evaluation on a non-production Splunk Enterprise
-search head.
+Use the [latest stable release](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
+on a supported standalone Splunk Enterprise search head. Test upgrades on a
+non-production instance first. See the [compatibility policy](docs/COMPATIBILITY.md)
+for the minimum version and the versions tested for each release.
 
 For reproducible bugs or feature requests, open a
 [GitHub Issue](https://github.com/LeiterConsulting/splunk-content-hygiene/issues).

@@ -6,6 +6,8 @@
   This searches all inventory, not just cleanup candidates. Select an app to
   browse its inventoried objects and find its candidate or comparison views.
 - To see what changed, open **Overview → Review changes** and compare two scans.
+- To find repeated unknown targets, open an app’s **Unresolved references**
+  queue and switch to **By target**. See the [Light and Dark examples](SCREENSHOTS.md#current-release-1200-build-131).
 - To check an object before cleanup, open **Cleanup Candidates** and choose it.
   **Explore dependencies** shows captured links to and from the object.
   **Assess removal impact** explains what could break and which checks remain.
@@ -151,7 +153,8 @@ Choose **By target** to see the recorded names that affect the most objects.
 Search by name, type, or namespace and filter the target list by reason. Select
 a target to see its next check, source objects, and recorded source locations.
 Each source link opens the exact saved reference in Explorer; Back restores the
-target and filters. **Export selected target** includes every reference for that
+target and filters. **Show other references** removes the exact-reference filter
+while keeping the saved scan. **Export selected target** includes every reference for that
 target, regardless of reason filter or page. Identical display names in different
 namespaces are separate. If the saved record has no namespace or conflicts with
 another record, it stays separate rather than implying a verified match.

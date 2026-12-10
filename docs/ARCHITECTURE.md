@@ -20,7 +20,7 @@ normalization + dependency analysis       coverage + attribution
                   app-local KV Store evidence
                              |
                              v
-       Overview / Candidates / Dependencies / Reviews / Ownership / Settings
+  Overview / Candidates / Explorer / In-use / Review Library / Ownership / Settings
 ```
 
 ## Runtime boundaries
@@ -28,11 +28,17 @@ normalization + dependency analysis       coverage + attribution
 - Scans are explicit and run in the initiating browser session.
 - Inventory and usage remain browser-driven. One authenticated app-local Python
   endpoint coordinates review inserts; there is no external service.
-- Production views read only the latest persisted live snapshot.
+- Default views read the latest verified inventory baseline. The unresolved
+  queue, comparison, and pinned Explorer investigations can read exact retained
+  snapshots without substituting newer evidence for an unavailable scan.
 - Overview and the In-use report preserve navigation settings in their own
   browser history entry. Saved-scan comparison restores by reading the original
   app and scan pair again. No inventory payload, comparison result, or review
   draft is serialized into navigation state.
+- The unresolved queue classifies recorded outgoing links for one app and scan.
+  The target view groups exact recorded identities and leaves unknown or
+  conflicting identities separate. An Explorer link pins the saved scan and,
+  where applicable, the individual reference. Grouping is not a new binding.
 - End-user writes are limited to app-local inventory, usage-evidence, lifecycle,
   and separate `ch_review_revisions` / `ch_app_policy_revisions` workflow state. Legacy `ch_reviews` records are read
   and preserved, not rewritten.
@@ -106,10 +112,12 @@ Matching is capped at 250 inferred edges per source and 50,000 per scan. Inspect
 candidates also consume a shared 100,000-visit scan budget and a 5,000-visit
 per-source budget, including duplicate or withheld contexts. Exhaustion is an
 explicit coverage gap, never evidence that omitted relationships do not exist.
-Customer regex is not executed: pattern props stanzas,
-precedence, sourcetype renames, inherited scopes and input-field availability
-remain unverified. Other props families and uninventoried source types remain
-separate coverage limitations. Collection, parsing and resolution stay distinct.
+Customer regex is not executed. Supported literal, bounded pattern, and
+captured default relationships are described in the
+[coverage matrix](DEPENDENCY_COVERAGE.md#supported-sources). Full effective
+precedence and private/system inheritance, sourcetype rewrites, and runtime
+input-field availability remain unverified. Collection, parsing, and resolution
+stay distinct.
 
 Potential status and weakest path confidence propagate through multi-hop
 required-content and removal-impact witnesses, UI details and CSV/JSON exports.
