@@ -78,6 +78,22 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.2 Dashboard index selectors
+
+The exact build 125 archive passed 1,362 automated tests, lint, and portable
+package verification. AppInspect pre-cert reported no errors, failures, or
+future failures, with three advisories and one skip.
+
+Build 125 was checked on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+Explorer distinguished variable-driven index selectors from verified literal
+catalog misses in retained scans. Read-only replay of native dashboard
+definitions confirmed the four selector locations on each runtime, without
+creating literal index targets or losing a separately observed literal target.
+Saved decisions and retained evidence were unchanged. No new inventory scan,
+restart, or customer-content edit was needed.
+The documented minimum remains 10.2.5; neither 10.2.5 nor 10.6 was retested.
+
+
 ### 1.18.1 Saved unresolved-reference investigations
 
 Build 123 was checked on Enterprise 10.2.8 and 10.4.4 in Light and Dark.

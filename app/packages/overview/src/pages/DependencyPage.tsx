@@ -49,6 +49,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { buildDependencyIndex } from '../services/dependencyGraph';
 import { dependencyEvidenceCsv, objectDependencyEvidence, ObjectDependencyEvidence, readRelationshipKindFilter, relationshipKind, RelationshipKind, relationshipKindLabels, relationshipKinds, unresolvedReferenceNote } from '../services/objectDependencyEvidence';
+import { isSavedVariableIndexReference } from '../services/indexSelectors';
 import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
 import { reviewStageOptions } from '../services/reviews';
@@ -121,7 +122,7 @@ function unresolvedNode(
         objectId,
         name: parts.slice(3).join('::') || objectId,
         objectType: `Unresolved ${targetType}`,
-        healthStatus: edge.confidence === 'unknown' ? 'unknown' : 'broken',
+        healthStatus: edge.confidence === 'unknown' || isSavedVariableIndexReference(edge) ? 'unknown' : 'broken',
         contentObject: null,
         direction,
     };
@@ -987,8 +988,10 @@ export function DependencyPage({
                                                                     />
                                                                 </td>
                                                                 <td style={{ overflowWrap: 'anywhere' }}>
-                                                                    {row.edge.evidence}
-                                                                    {unresolvedNotes.has(row.edge.edgeId) ? <SmallText>{unresolvedNotes.get(row.edge.edgeId)}</SmallText> : null}
+                                                                    {isSavedVariableIndexReference(row.edge)
+                                                                        ? unresolvedNotes.get(row.edge.edgeId) : row.edge.evidence}
+                                                                    {unresolvedNotes.has(row.edge.edgeId) && !isSavedVariableIndexReference(row.edge)
+                                                                        ? <SmallText>{unresolvedNotes.get(row.edge.edgeId)}</SmallText> : null}
                                                                     {row.edge.sourceLocation ? <SmallText>Source: {row.edge.sourceLocation}</SmallText> : null}
                                                                     {!row.edge.sourceLocation && unresolvedNotes.has(row.edge.edgeId) ? <SmallText>Source location was not recorded.</SmallText> : null}
                                                                     {relationshipContexts.get(row.edge.edgeId) ? <SmallText>{PATH_CONTEXT_LABELS[relationshipContexts.get(row.edge.edgeId)!.status]}</SmallText> : null}
@@ -1136,7 +1139,7 @@ export function DependencyPage({
                                 <ul>
                                     {unresolvedEvidence.slice(0, 25).map((edge) => (
                                         <li key={edge.edgeId}>
-                                            {edge.evidence} [{edge.sourceLocation}]
+                                            {isSavedVariableIndexReference(edge) ? unresolvedReferenceNote(edge, index) : edge.evidence} [{edge.sourceLocation}]
                                         </li>
                                     ))}
                                 </ul>

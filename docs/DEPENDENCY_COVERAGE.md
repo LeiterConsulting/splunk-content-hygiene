@@ -62,6 +62,14 @@ labels require corroborating scan evidence; zero stored results are not a
 successful check. This summary does not change the collector or parser policy,
 graph traversal, confidence, scoring, or removal readiness.
 
+An index selector containing a dashboard variable is not a literal index
+name, even if a closing `$` is missing. Dependency analysis records an
+index-scoped coverage limit and the query location without guessing a binding
+or suppressing nearby literal indexes. Explorer explains older unresolved
+variable records at display time and preserves the saved scan and raw export
+evidence. The dependency analysis version changes so snapshot comparison does
+not treat this interpretation change as a customer configuration change.
+
 For supported ordinary SPL references, visible local versus exported definitions
 follow the resolver's documented namespace rules. Explicit navigation routes and
 named menu views use their exact app and case: a same-name exported view in

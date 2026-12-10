@@ -1,4 +1,5 @@
 import { ContentObject, DependencyEdge, HealthStatus } from '../types';
+import { isSavedVariableIndexReference } from './indexSelectors';
 import { createPathContextTracker, PathContextEvidence } from './pathContext';
 
 export interface DependencyIndex {
@@ -110,7 +111,7 @@ export function nodeFor(
         name: item?.name ?? (parts.slice(3).join('::') || id),
         objectType: item?.objectType ?? `Unresolved ${(parts[1] ?? 'object').replace(/_/g, ' ')}`,
         app: item?.app ?? parts[2] ?? 'unknown',
-        status: item?.healthStatus ?? (edge?.confidence === 'unknown' ? 'unknown' : 'broken'),
+        status: item?.healthStatus ?? (edge && (edge.confidence === 'unknown' || isSavedVariableIndexReference(edge)) ? 'unknown' : 'broken'),
         resolved: Boolean(item),
     };
 }

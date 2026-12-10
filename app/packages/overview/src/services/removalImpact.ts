@@ -13,6 +13,7 @@ import { isPotentialRelation, weakestDependencyConfidence } from '../utils/depen
 import { PolicyProtection } from './appPolicies';
 import { PROPS_CONTEXT_LIMITATION } from './propsEvidence';
 import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LIMITATION } from './pathContext';
+import { isSavedVariableIndexReference, savedVariableIndexNote } from './indexSelectors';
 
 export type RemovalImpactLevel = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
 
@@ -430,8 +431,9 @@ export function analyzeRemovalImpact(
         let recommendation =
             'Retain and validate this dependency independently; removing its consumer does not establish that the dependency is unused.';
         if (!dependency) {
-            recommendation =
-                'Resolve this target or document the incomplete inventory before planning removal.';
+            recommendation = isSavedVariableIndexReference(edge)
+                ? `${savedVariableIndexNote} Check how the dashboard supplies the selector before relying on removal impact.`
+                : 'Resolve this target or document the incomplete inventory before planning removal.';
         } else if (policy?.blocksCleanup) {
             recommendation = policy.detail;
         } else if (edge.relation === 'belongs_to') {

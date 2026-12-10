@@ -1,7 +1,11 @@
+import { hasIndexVariableMarker } from './indexSelectors';
+
 interface ScopeToken { value: string; quoted?: boolean }
 interface Guard { yes: boolean; no: boolean }
 const unknown = (): Guard => ({ yes: false, no: false });
 const dynamic = /\$[^$]+\$|\{[^{}]+\}|\*/;
+const staticGuard = (field: string, value: string | undefined): boolean => Boolean(value && !dynamic.test(value) &&
+    (field.toLowerCase() !== 'index' || !hasIndexVariableMarker(value)));
 
 /** Abstract boolean interpretation: every successful branch must have a positive
  * static index/model guard. AND needs either guard; OR needs both. NOT swaps the
@@ -49,15 +53,15 @@ function guarded(tokens: ScopeToken[]): boolean {
                 if (assignment) {
                     let value: string | undefined = assignment[2];
                     if (!value) { index += 1; value = tokens[index]?.value; }
-                    guard = Boolean(value && !dynamic.test(value));
+                    guard = staticGuard(assignment[1], value);
                 } else if (/^(index|datamodel)$/i.test(token.value)) {
                     if (tokens[index + 1]?.value === '=') {
                         const value = tokens[index + 2]?.value;
-                        guard = Boolean(value && !dynamic.test(value)); index += 2;
+                        guard = staticGuard(token.value, value); index += 2;
                     } else if (tokens[index + 1]?.value.toUpperCase() === 'IN' && tokens[index + 2]?.value === '(') {
                         let next = index + 3; let count = 0; let valid = true;
                         while (next < tokens.length && tokens[next].value !== ')') {
-                            if (tokens[next].value !== ',') { count += 1; valid = valid && !dynamic.test(tokens[next].value); }
+                            if (tokens[next].value !== ',') { count += 1; valid = valid && staticGuard(token.value, tokens[next].value); }
                             next += 1;
                         }
                         guard = valid && count > 0 && tokens[next]?.value === ')'; index = next;

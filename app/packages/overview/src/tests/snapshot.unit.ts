@@ -393,7 +393,7 @@ test.each(['inline', 'transform'] as const)('%s output provenance survives colle
     const edge = result.edges.find(row => row.relation === 'may_read_extracted_field')!;
     expect(edge.fieldProvenance?.outputDeclarations).toMatchObject([{ field: 'actor', objectId: nativeOrigin.objectId, capture: 2, offset: 8 }]);
     expect([...collections.get('ch_edges')!.values()].find(row => row.relation === edge.relation)).toMatchObject({ field_provenance: edge.fieldProvenance });
-    expect(result.scan.collectorVersions).toMatchObject({ field_lineage: '1.4.0', dependency_analysis: '1.11.0', interaction_dependencies: '1.0.1', props_precedence: '1.0.0', props_cross_stanza: '1.0.0', props_patterns: '1.0.0', props_domains: '1.0.0', props_callers: '1.0.0' });
+    expect(result.scan.collectorVersions).toMatchObject({ field_lineage: '1.4.0', dependency_analysis: '1.11.1', interaction_dependencies: '1.0.1', props_precedence: '1.0.0', props_cross_stanza: '1.0.0', props_patterns: '1.0.0', props_domains: '1.0.0', props_callers: '1.0.0' });
     const cached = await splunkInventoryClient.getLatestSnapshot();
     expect(cached?.objects.find(row => row.objectId === nativeOrigin.objectId)?.fieldLineage).toEqual(nativeOrigin.fieldLineage);
     expect(cached?.edges.find(row => row.edgeId === edge.edgeId)?.fieldProvenance).toEqual(edge.fieldProvenance);

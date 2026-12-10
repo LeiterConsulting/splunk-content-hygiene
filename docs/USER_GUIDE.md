@@ -304,6 +304,12 @@ filter or reset it. Browser Back restores the previous investigation. If a
 saved evidence link has expired, Explorer says so rather than loading a
 different scan. Use the latest inventory to edit a saved decision.
 
+**Index selection isn’t statically known** means the query uses a variable or
+contains an incomplete variable marker where an index name would go. The scan
+cannot establish the selected index or conclude that it is missing. The query
+location remains available. An older scan may have stored a literal miss for
+this selector; Explorer explains the limitation without changing that record.
+
 Use **Export investigation → Dependency evidence CSV or JSON** to export this
 same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
 Relationship and impact JSON also include it. The filtered relationship export

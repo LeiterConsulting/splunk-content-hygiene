@@ -2036,7 +2036,7 @@ async function runInventoryScan(
         collector_totals: {},
         collector_versions: {
             rest_inventory: '0.2.0',
-            dependency_analysis: '1.11.0',
+            dependency_analysis: '1.11.1',
             interaction_dependencies: '1.0.1',
             knowledge_catalogs: '1.0.0',
             field_lineage: '1.4.0',

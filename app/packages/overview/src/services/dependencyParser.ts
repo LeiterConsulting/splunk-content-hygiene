@@ -1,5 +1,6 @@
 import { CallerContextSummary, ConfidenceLevel, FieldDependencyProvenance, FieldLineageFacts, LookupMappingFacts, PropsEventScope } from '../types';
 import { hasUnboundedIndexScope } from './indexScope';
+import { hasIndexVariableMarker, unknownIndexSelection } from './indexSelectors';
 import { emptyCallerContext, inspectPropsEventScope, mergeCallerContext } from './callerContextDiagnostics';
 
 export type ReferenceTarget =
@@ -72,12 +73,13 @@ interface Token {
     valueQuoted?: boolean;
 }
 const dynamicName = /\$[^$]+\$|\{[^{}]+\}|\*/;
+const dashboardTokenWithFilter = /\$[\w.:-]+(?:\|[\w]+)+\$/y;
 export const SPL_SOURCE_LIMIT = 1024 * 1024;
 export const KNOWLEDGE_REFERENCE_LIMIT = 250;
 
 // Quoted strings, macro bodies, and comments are indivisible. A pipe in a
 // literal must never become an executable command boundary.
-function tokenize(text: string): { tokens: Token[]; warnings: string[] } {
+function tokenize(text: string, dashboardQuery = false): { tokens: Token[]; warnings: string[] } {
     const tokens: Token[] = [];
     const warnings: string[] = [];
     let index = 0;
@@ -134,7 +136,12 @@ function tokenize(text: string): { tokens: Token[]; warnings: string[] } {
             const quoted = text[index] === '"' || text[index] === "'";
             let value = '';
             while (index < text.length && !/[\s|[\]`(),]/.test(text[index])) {
-                if (text[index] === '"' || text[index] === "'") {
+                dashboardTokenWithFilter.lastIndex = index;
+                const filteredToken = dashboardQuery && text[index] === '$' ? dashboardTokenWithFilter.exec(text)?.[0] : undefined;
+                if (filteredToken) {
+                    value += filteredToken;
+                    index += filteredToken.length;
+                } else if (text[index] === '"' || text[index] === "'") {
                     const quote = text[index];
                     index += 1;
                     let closed = false;
@@ -210,19 +217,19 @@ const commandOptions: Record<string, Set<string>> = {
     ]),
 };
 
-export function parseSpl(sourceText: string, sourceLocation = 'search', assessIndexScope = true, implicitEventSearch = false): ParsedSource {
+export function parseSpl(sourceText: string, sourceLocation = 'search', assessIndexScope = true, implicitEventSearch = false, dashboardQuery = false): ParsedSource {
     if (sourceText.length > SPL_SOURCE_LIMIT) {
         const message = `SPL source exceeds the ${SPL_SOURCE_LIMIT}-character parse budget; dependency coverage is unverified.`;
         const callerContext = emptyCallerContext('budget');
         callerContext.counts = { queries: 1, retained: 0, withheld: 1, postProcess: 0 }; callerContext.sourceIncomplete = true;
         return { references: [], warnings: [message], gaps: [{ targets: 'all', message, sourceLocation }], callerContext };
     }
-    const { tokens, warnings } = tokenize(sourceText);
+    const { tokens, warnings } = tokenize(sourceText, dashboardQuery);
     const malformedTokens = warnings.some(message => message.startsWith('Unterminated'));
     const gaps: ParserCoverageGap[] = warnings.map((message) => ({ targets: 'all', message, sourceLocation }));
-    const warn = (message: string, targets: ReferenceTarget[] | 'all' = 'all'): void => {
+    const warn = (message: string, targets: ReferenceTarget[] | 'all' = 'all', location = sourceLocation): void => {
         warnings.push(message);
-        gaps.push({ message, targets, sourceLocation });
+        gaps.push({ message, targets, sourceLocation: location });
     };
     const references: ParsedReference[] = [];
     const eventSelectors: EventSelector[] = [];
@@ -236,6 +243,11 @@ export function parseSpl(sourceText: string, sourceLocation = 'search', assessIn
         if (!token || !token.value || (!token.quoted &&
             ('|[](),'.includes(token.value) || ['AND', 'OR', 'NOT'].includes(token.value.toUpperCase())))) {
             warn(`Missing ${targetType} reference at ${sourceLocation}`, ['lookup', 'lookup_file'].includes(targetType) ? ['lookup', 'lookup_file'] : [targetType]);
+            return;
+        }
+        if (targetType === 'index' && hasIndexVariableMarker(token.value)) {
+            const location = `${sourceLocation}:${token.offset}`;
+            warn(`${unknownIndexSelection}: Dynamic index reference at ${location}`, ['index'], location);
             return;
         }
         if (dynamicName.test(token.value)) {
@@ -591,7 +603,7 @@ export function parseDashboard(text: string, sourceLocation = 'dashboard'): Pars
         warnings.push(message); gaps.push({ message, targets, sourceLocation: path });
     };
     const search = (query: string, path: string, eventSource = true): void => {
-        const parsed = parseSpl(query, path);
+        const parsed = parseSpl(query, path, true, false, true);
         references.push(...parsed.references);
         warnings.push(...parsed.warnings);
         gaps.push(...(parsed.gaps ?? []));

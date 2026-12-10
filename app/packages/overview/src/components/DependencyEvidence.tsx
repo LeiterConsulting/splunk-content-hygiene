@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { variables } from '@splunk/themes';
 import { Card, CardBody, CardHeader, CardTitle, EvidenceList, RowButton, SmallText } from '../AppStyles';
 import { catalogCoverageLabels, evidenceCoverageLabels, evidenceDirectionLabels, ObjectDependencyEvidence, relationshipKindLabels, relationshipKinds } from '../services/objectDependencyEvidence';
+import { isSavedVariableIndexReference, savedVariableIndexNote } from '../services/indexSelectors';
 
 const DirectionGrid = styled.div`
     display: grid;
@@ -91,7 +92,8 @@ export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }
                             <strong>{reference.sourceName} → {reference.targetName}</strong>{reference.sourceLocation ? ` · ${reference.sourceLocation}` : ''}
                             {reference.reason === 'conflicting_records' ? <SmallText>Conflicting records for this reference.</SmallText> : null}
                             {reference.reason === 'ambiguous_scope' ? <SmallText>Ambiguous target or namespace visibility.</SmallText> : null}
-                            <div>{reference.evidence}</div>
+                            <div>{reference.reason !== 'conflicting_records' && isSavedVariableIndexReference(reference)
+                                ? savedVariableIndexNote : reference.evidence}</div>
                         </li>)}
                     </EvidenceList><SmallText>Shows up to five examples. The graph keeps the original captured references.</SmallText></> : null}
                 </section>)}

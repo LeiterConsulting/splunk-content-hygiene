@@ -2,6 +2,7 @@ import { ContentObject, DependencyEdge, EvidenceCoverageDimension, ScanSummary }
 import { isPotentialRelation } from '../utils/dependencySemantics';
 import { SHARED_STATIC_POLICY } from './dependencyCoverage';
 import { DependencyIndex } from './dependencyGraph';
+import { isSavedVariableIndexReference, savedVariableIndexNote, unknownIndexSelection } from './indexSelectors';
 import { evidenceWindowFresh } from './usage';
 
 const catalogLabels: Record<string, string> = {
@@ -50,10 +51,10 @@ export function relationshipKind(edge: DependencyEdge, index: DependencyIndex): 
     return isPotentialRelation(edge.relation) ? 'potential' : 'configured';
 }
 
-/** Only describe the outcome the saved resolver recorded. A missing receipt is
- * not evidence of target absence. Older snapshots remain readable as-is. */
+/** A missing receipt is not evidence of target absence. */
 export function unresolvedReferenceNote(edge: DependencyEdge, index: DependencyIndex): string {
     if (index.ambiguousEdgeIds.has(edge.edgeId)) { return 'Conflicting records for this reference.'; }
+    if (isSavedVariableIndexReference(edge)) { return savedVariableIndexNote; }
     if (edge.evidence.endsWith('; namespace visibility or multiple candidates prevent deterministic resolution')) {
         return 'The saved scan could not distinguish namespace visibility from multiple possible matches.';
     }
@@ -114,12 +115,14 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
     index: DependencyIndex, scan: ScanSummary, warnings: string[], olderPolicy: boolean): DirectionEvidence {
     const counts = { configured: 0, potential: 0, unresolved: 0, membership: 0, ownership: 0 };
     const seen = new Set<string>();
+    let variableIndexReference = false;
     const unresolvedExamples: DirectionEvidence['unresolvedExamples'] = [];
     (index[direction].get(object.objectId) ?? []).forEach(edge => {
         if (seen.has(edge.edgeId)) { return; }
         seen.add(edge.edgeId);
         const kind = relationshipKind(edge, index);
         counts[kind] += 1;
+        if (kind === 'unresolved' && isSavedVariableIndexReference(edge)) { variableIndexReference = true; }
         if (kind !== 'unresolved' || unresolvedExamples.length >= MAX_WITNESSES) { return; }
         let reason: DirectionEvidence['unresolvedExamples'][number]['reason'] = 'not_verified';
         if (index.ambiguousEdgeIds.has(edge.edgeId)) { reason = 'conflicting_records'; }
@@ -147,7 +150,9 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
         summary = 'The scan found these references, but it may have missed others.';
     }
     let limitation: string | null = null;
-    if (catalogs.length) {
+    if (variableIndexReference) {
+        limitation = `${unknownIndexSelection}. An index selector in this saved scan contains a variable marker.`;
+    } else if (catalogs.length) {
         const first = catalogs.find(catalog => catalog.status === 'access_denied') ?? catalogs[0];
         limitation = `${first.label}: ${catalogCoverageLabels[first.status].toLowerCase()}.`;
     } else if (counts.unresolved) {

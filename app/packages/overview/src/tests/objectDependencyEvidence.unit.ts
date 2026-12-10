@@ -1,5 +1,5 @@
-import { buildDependencyIndex } from '../services/dependencyGraph';
-import { dependencyEvidenceCsv, objectDependencyEvidence } from '../services/objectDependencyEvidence';
+import { buildDependencyIndex, nodeFor } from '../services/dependencyGraph';
+import { dependencyEvidenceCsv, objectDependencyEvidence, unresolvedReferenceNote } from '../services/objectDependencyEvidence';
 import { analyzeRemovalImpact } from '../services/removalImpact';
 import { EvidenceCoverageDimension } from '../types';
 import { briefFixture } from './investigationBriefFixtures';
@@ -93,4 +93,22 @@ test('identifies namespace ambiguity without labeling it as an absent or confirm
     const result = objectDependencyEvidence(item, buildDependencyIndex([item], [unresolved]), data.scan, now);
     expect(result.directions[1]).toMatchObject({ counts: { configured: 0, unresolved: 1 }, unresolvedExamples: [{ reason: 'ambiguous_scope' }] });
     expect(result.next.detail).toContain('ambiguous scope');
+});
+
+test('explains previously misclassified variable selectors without changing the saved graph', () => {
+    const { item, data } = briefFixture('Dashboard');
+    const legacy = (name: string) => ({ ...edge(item.objectId, `missing::index::example::${name}`, 'searches'), resolved: false,
+        confidence: 'medium' as const, evidence: `SPL searches index ${name}; no matching target was found in the complete collector result` });
+    const variable = legacy('$selection'); const literal = legacy('missing_literal');
+    const graph = buildDependencyIndex([item], [variable, literal]);
+    const raw = JSON.stringify([item, variable, literal, data.scan]);
+    const result = objectDependencyEvidence(item, graph, data.scan, now);
+    expect(result.directions[1]).toMatchObject({ coverage: 'partial', counts: { unresolved: 2 },
+        limitation: expect.stringContaining('Index selection isn’t statically known'),
+        unresolvedExamples: [expect.objectContaining({ evidence: variable.evidence }), expect.objectContaining({ evidence: literal.evidence })] });
+    expect(unresolvedReferenceNote(variable, graph)).toContain('does not establish a missing index');
+    expect(unresolvedReferenceNote(literal, graph)).toContain('No matching target was found');
+    expect(nodeFor(variable.targetId, 1, graph, variable).status).toBe('unknown');
+    expect(nodeFor(literal.targetId, 1, graph, literal).status).toBe('broken');
+    expect(JSON.stringify([item, variable, literal, data.scan])).toBe(raw);
 });

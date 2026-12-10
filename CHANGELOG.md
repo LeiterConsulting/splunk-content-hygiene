@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.2 — 2026-12-10 (build 125)
+
+- Treat dashboard index variables and incomplete variable markers as unknown
+  index selection, not missing literal indexes. Preserve the query location and
+  partial coverage. Existing saved scans retain their original records; Explorer
+  explains the old false positives without rewriting them.
+
 ## 1.18.1 — 2026-12-10 (build 123)
 
 - Follow **Inspect the unresolved references** to the exact saved scan and a list
