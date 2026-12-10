@@ -85,6 +85,10 @@ captured definitions and, for CSV-style names, captured files separately. An
 app-local entry in a different app explains a name match, not a binding.
 The explanation reads only saved catalog metadata; it does not execute SPL,
 read lookup rows, or change resolution, confidence, or removal impact.
+For recorded unresolved literal sourcetype selectors, the visible sourcetype
+catalog cannot prove that a configured or inactive sourcetype does not exist.
+Explorer exposes the recorded field, exact value and source location as
+non-authoritative catalog evidence, not as a missing target or proof of use.
 Unparsed query/fragment parameters can redirect or add consumers outside the
 literal route's app; their uncertainty is not confined to that route namespace.
 

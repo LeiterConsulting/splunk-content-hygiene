@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.5 — 2026-12-10 (build 128)
+
+- Explorer identifies recorded literal sourcetype selectors that the saved
+  catalog could not verify. The relationship filter and CSV/JSON exports
+  retain the exact recorded value and source location, without treating the
+  selector as missing or changing the saved reference.
+
 ## 1.18.4 — 2026-12-10 (build 127)
 
 - Unresolved literal lookup reads in Explorer show the recorded name and

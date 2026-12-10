@@ -33,6 +33,8 @@ and view and lets you inspect captured matches without opening the route or
 treating them as confirmed dependencies.
 For literal lookup reads, Explorer separates captured files from definitions
 and distinguishes exports from names that are local to other apps.
+Use **Unverified sourcetypes** to see and export recorded sourcetype selectors
+that the saved catalog could not verify.
 Large result sets open as a list; **Show dependency map** opens the graph.
 Browser Back restores your Overview and In-use report settings and reopens
 the same saved-scan comparison when those scans are still available.

@@ -329,6 +329,14 @@ counts include omitted matches. A match is not a confirmed binding, and no
 captured match does not prove the lookup is missing. Lookup writes and
 automatic lookup bindings do not use this explanation.
 
+Under **Filter relationships → Evidence kind**, select **Unverified
+sourcetypes** to see literal sourcetype selectors the saved catalog could not
+verify. Each row shows the recorded selector field, exact value, and source
+location. That does not prove the sourcetype is missing or that the search ran.
+Use **Filtered relationships CSV** or **Filtered relationships JSON** to export
+all matching rows. The original evidence and unresolved status are preserved;
+other unresolved references remain available under **Unresolved**.
+
 Use **Export investigation → Dependency evidence CSV or JSON** to export this
 same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
 Relationship and impact JSON also include it. The filtered relationship export

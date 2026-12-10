@@ -14,6 +14,52 @@ jest.mock('../utils/downloadJson', () => ({ downloadJson: jest.fn() }));
 
 beforeEach(() => { jest.clearAllMocks(); window.history.replaceState(null, '', '/DependencyExplorer'); });
 
+test.each(['light', 'dark'] as const)('filters to saved sourcetype evidence and exports exactly the matching rows in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('Report', 'report');
+    const selector = { ...edge(item.objectId, 'missing::sourcetype::example::Vendor:Log', 'searches'), resolved: false, confidence: 'unknown' as const,
+        evidence: 'SPL searches sourcetype Vendor:Log; target inventory is incomplete or non-authoritative, so absence cannot be asserted',
+        sourceLocation: 'panel.dataSources.query:24; search:13' };
+    const missing = { ...edge(item.objectId, 'missing::index::example::missing_index', 'searches'), resolved: false,
+        evidence: 'SPL searches index missing_index; no matching target was found in the complete collector result', sourceLocation: 'search:7' };
+    data.edges.push(selector, missing);
+    const original = JSON.stringify([data, saved]);
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    window.history.replaceState(null, '', `/DependencyExplorer?object=report&kind=unresolved&evidenceScan=1&scan=${data.scan.scanId}`);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText(/No matching target was found in the complete catalog/)).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Evidence kind' }));
+    await user.click(screen.getByRole('option', { name: 'Unverified sourcetypes' }));
+    expect(table.getAllByRole('row')).toHaveLength(2);
+    expect(table.queryByRole('button', { name: 'missing_index' })).not.toBeInTheDocument();
+    expect(table.getByText('Sourcetype not verified in this scan')).toBeVisible();
+    expect(table.getByText(selector.sourceLocation, { exact: false })).toBeVisible();
+    expect(table.getByRole('button', { name: 'Drill in' })).toBeDisabled();
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('kind')).toBe('unverified_sourcetype');
+    expect(params.get('scan')).toBe(data.scan.scanId);
+    expect(params.get('evidenceScan')).toBe('1');
+    await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships JSON' }));
+    const exported = jest.mocked(downloadJson).mock.calls[0][1] as {
+        relationships: Array<{ sourcetype: unknown }>; dependencyEvidence: { directions: Array<{ counts: { unresolved: number } }> };
+    };
+    expect(exported.relationships).toEqual([expect.objectContaining({ edge: selector, evidenceKind: 'unresolved', sourcetype: expect.objectContaining({
+        field: 'sourcetype', value: 'Vendor:Log', sourceLocation: selector.sourceLocation,
+    }) })]);
+    expect(exported.dependencyEvidence.directions[1].counts.unresolved).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Filtered relationships CSV' }));
+    const [, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(String(rows[0][columns.indexOf('Sourcetype evidence')]))).toEqual(exported.relationships[0].sourcetype);
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+    expect(JSON.stringify([data, saved])).toBe(original);
+}, 20000);
+
 test.each(['light', 'dark'] as const)('shows separate saved lookup file and definition matches without binding them in %s', async scheme => {
     const user = userEvent.setup();
     const { item, data, saved } = briefFixture('Report', 'report');

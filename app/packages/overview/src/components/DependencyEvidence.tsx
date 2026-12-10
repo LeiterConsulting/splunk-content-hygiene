@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader, CardTitle, EvidenceList, RowButton, SmallTe
 import { catalogCoverageLabels, evidenceCoverageLabels, evidenceDirectionLabels, ObjectDependencyEvidence, relationshipKindLabels, relationshipKinds } from '../services/objectDependencyEvidence';
 import { isSavedVariableIndexReference, savedVariableIndexNote } from '../services/indexSelectors';
 import { LookupReadDetails } from './LookupReadDetails';
+import { SourcetypeDetails } from './SourcetypeDetails';
 import { NavigationTargetDetails } from './NavigationTargetDetails';
 
 const DirectionGrid = styled.div`
@@ -91,13 +92,15 @@ export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }
                     </EvidenceList></> : null}
                     {row.unresolvedExamples.length ? <><strong>Unresolved reference examples</strong><EvidenceList>
                         {row.unresolvedExamples.map(reference => <li key={reference.id}>
-                            <strong>{reference.sourceName} → {reference.targetName}</strong>{reference.sourceLocation ? ` · ${reference.sourceLocation}` : ''}
+                            <strong>{reference.sourceName} → {reference.sourcetype?.value ?? reference.targetName}</strong>
+                            {reference.sourceLocation && !reference.sourcetype ? ` · ${reference.sourceLocation}` : ''}
                             {reference.reason === 'conflicting_records' ? <SmallText>Conflicting records for this reference.</SmallText> : null}
                             {reference.reason === 'ambiguous_scope' && !reference.navigationTarget && !reference.lookupRead ? <SmallText>Ambiguous target or namespace visibility.</SmallText> : null}
                             {reference.navigationTarget ? <NavigationTargetDetails evidence={reference.navigationTarget} onInspect={onInspectSource} /> : null}
                             {reference.lookupRead ? <LookupReadDetails evidence={reference.lookupRead} onInspect={onInspectSource} /> : null}
-                            <div>{reference.reason !== 'conflicting_records' && isSavedVariableIndexReference(reference)
-                                ? savedVariableIndexNote : reference.evidence}</div>
+                            {reference.sourcetype ? <SourcetypeDetails evidence={reference.sourcetype} /> : <div>
+                                {reference.reason !== 'conflicting_records' && isSavedVariableIndexReference(reference)
+                                    ? savedVariableIndexNote : reference.evidence}</div>}
                         </li>)}
                     </EvidenceList><SmallText>Shows up to five examples. The graph keeps the original captured references.</SmallText></> : null}
                 </section>)}

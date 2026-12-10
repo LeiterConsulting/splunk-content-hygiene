@@ -103,7 +103,19 @@
         "sourceLocation": { "$ref": "#/$defs/nullableDetail" }, "evidence": { "type": "string", "maxLength": 640 },
         "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] },
         "navigationTarget": { "$ref": "#/$defs/navigationTarget" },
-        "lookupRead": { "$ref": "#/$defs/lookupRead" }
+        "lookupRead": { "$ref": "#/$defs/lookupRead" },
+        "sourcetype": { "$ref": "#/$defs/sourcetypeEvidence" }
+      }
+    },
+    "sourcetypeEvidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "field", "value", "sourceLocation", "summary"],
+      "properties": {
+        "status": { "const": "catalog_not_authoritative" },
+        "field": { "const": "sourcetype" },
+        "value": { "type": "string", "maxLength": 1024 },
+        "sourceLocation": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" }
       }
     },
     "lookupRead": {

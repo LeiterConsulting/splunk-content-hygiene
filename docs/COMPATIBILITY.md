@@ -78,6 +78,22 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.5 Sourcetype selector evidence
+
+The exact build 128 archive was checked on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark using retained scans. The filter preserved the saved scan on
+reload and kept complete-catalog index misses separate from unverified
+sourcetype selectors. The native CSV/JSON exports on both runtimes agreed with
+the retained selector values, source locations and unresolved status. The
+original relationships, saved scans, and review decisions were unchanged.
+No customer search, new scan, or restart was needed.
+Neither 10.2.5 nor 10.6 was retested. AppInspect pre-cert reported no errors,
+failures, or future failures (three advisories and one skip).
+Three existing UI tests timed out during the full frontend run; all three
+passed when their suites were rerun separately. A subsequent clean serial
+release run passed all 1,410 frontend, native-host, server, and archive-policy
+tests without retries.
+
 ### 1.18.4 Literal lookup read evidence
 
 The exact build 127 archive was checked on Enterprise 10.2.8 and 10.4.4 in
