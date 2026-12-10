@@ -304,6 +304,15 @@ filter or reset it. Browser Back restores the previous investigation. If a
 saved evidence link has expired, Explorer says so rather than loading a
 different scan. Use the latest inventory to edit a saved decision.
 
+Under **Why references are unresolved**, select an incoming or outgoing reason
+count to open matching rows for that object and saved scan. A checked-catalog
+miss is different from a catalog that could not verify the target, and neither
+is approval to remove content. **Clear reason filter** keeps the direction and
+shows all unresolved reasons in that direction. **Filtered relationships CSV**
+and **Filtered relationships JSON** include every matching row and its reason
+code, not just the current page. **Dependency evidence CSV/JSON** retain the
+full incoming and outgoing reason counts regardless of display filters.
+
 **Index selection isn’t statically known** means the query uses a variable or
 contains an incomplete variable marker where an index name would go. The scan
 cannot establish the selected index or conclude that it is missing. The query

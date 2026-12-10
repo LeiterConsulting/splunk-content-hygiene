@@ -14,6 +14,57 @@ jest.mock('../utils/downloadJson', () => ({ downloadJson: jest.fn() }));
 
 beforeEach(() => { jest.clearAllMocks(); window.history.replaceState(null, '', '/DependencyExplorer'); });
 
+test.each(['light', 'dark'] as const)('opens directional reason counts in the exact saved scan and exports beyond the page in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('Report', 'reason-center');
+    const misses = Array.from({ length: 26 }, (_v, i) => ({
+        ...edge(item.objectId, `missing::index::example::missing_${String(i).padStart(2, '0')}`, 'searches'), resolved: false,
+        evidence: 'Captured selector; no matching target was found in the complete collector result', sourceLocation: `search:${i}`,
+    }));
+    data.edges.push(...misses, { ...edge(item.objectId, 'missing::index::example::other', 'searches'), resolved: false,
+        evidence: 'Captured selector; target inventory is incomplete or non-authoritative, so absence cannot be asserted' });
+    // The saved receipt, not stale object metadata, is authoritative in the relationship CSV.
+    item.inventoryScanId = 'different-scan';
+    const original = JSON.stringify([data, saved]);
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    window.history.replaceState(null, '', `/DependencyExplorer?object=reason-center&kind=unresolved&scan=${data.scan.scanId}`);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const count = screen.getByRole('link', { name: 'No match in checked catalog: 26' });
+    const href = new URL(count.getAttribute('href')!, 'https://example.invalid');
+    expect(Object.fromEntries(href.searchParams)).toMatchObject({ object: item.objectId, scan: data.scan.scanId, direction: 'outbound',
+        kind: 'unresolved', reason: 'catalog_no_match', evidenceScan: '1' });
+    count.focus(); await user.keyboard('{Enter}');
+    const heading = screen.getByRole('heading', { name: 'Unresolved references' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Clear reason filter' })).toBeVisible();
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(26);
+    const exportMenu = async (name: string) => {
+        await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+        await user.click(screen.getByRole('menuitem', { name }));
+    };
+    await exportMenu('Filtered relationships JSON');
+    const json = jest.mocked(downloadJson).mock.calls[0][1] as { relationships: Array<{ unresolvedReasonCode: string; edge: unknown }> };
+    expect(json).toMatchObject({ scanId: data.scan.scanId, unresolvedReasonFilter: 'catalog_no_match', direction: 'outbound' });
+    expect(json.relationships.map(row => row.edge)).toEqual(misses);
+    expect(json.relationships.every(row => row.unresolvedReasonCode === 'catalog_no_match')).toBe(true);
+    await exportMenu('Filtered relationships CSV');
+    const [, columns, csv] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(csv).toHaveLength(26);
+    expect(csv.every(row => row[columns.indexOf('Unresolved reason code')] === 'catalog_no_match' &&
+        row[columns.indexOf('Inventory scan ID')] === data.scan.scanId)).toBe(true);
+    await act(async () => {
+        await new Promise<void>(resolve => {
+            window.addEventListener('popstate', () => resolve(), { once: true }); window.history.back();
+        });
+    });
+    expect(new URLSearchParams(window.location.search).has('reason')).toBe(false);
+    expect(new URLSearchParams(window.location.search).get('scan')).toBe(data.scan.scanId);
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+    expect(JSON.stringify([data, saved])).toBe(original);
+}, 25000);
+
 test.each(['light', 'dark'] as const)('filters to saved sourcetype evidence and exports exactly the matching rows in %s', async scheme => {
     const user = userEvent.setup();
     const { item, data, saved } = briefFixture('Report', 'report');

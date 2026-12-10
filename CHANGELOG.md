@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.6 — 2026-12-10 (build 129)
+
+- Dependency evidence groups unresolved references by reason and direction.
+  Select a count to open matching links in the same saved scan. Relationship
+  CSV and JSON retain the original evidence and its reason code; the evidence
+  summary exports include the unfiltered reason counts.
+
 ## 1.18.5 — 2026-12-10 (build 128)
 
 - Explorer identifies recorded literal sourcetype selectors that the saved

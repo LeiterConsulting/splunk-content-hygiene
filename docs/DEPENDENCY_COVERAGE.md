@@ -62,6 +62,11 @@ labels require corroborating scan evidence; zero stored results are not a
 successful check. This summary does not change the collector or parser policy,
 graph traversal, confidence, scoring, or removal readiness.
 
+Unresolved reason counts classify every direct unresolved link once per
+direction, independent of the five displayed examples. Conflicting or missing
+saved records remain explicit. The same classification drives the drill-down
+and exports; it describes stored evidence and does not resolve any link.
+
 An index selector containing a dashboard variable is not a literal index
 name, even if a closing `$` is missing. Dependency analysis records an
 index-scoped coverage limit and the query location without guessing a binding

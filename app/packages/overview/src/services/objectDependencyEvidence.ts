@@ -34,6 +34,30 @@ export const relationshipKindLabels: Record<RelationshipKind, string> = {
 };
 export type EvidenceDirection = 'inbound' | 'outbound';
 const directionLabels = { inbound: 'Incoming', outbound: 'Outgoing' };
+export const unresolvedReasonCodes = ['catalog_no_match', 'catalog_unverified', 'ambiguous_scope', 'variable_index',
+    'conflicting_records', 'endpoint_not_captured', 'not_recorded'] as const;
+export type UnresolvedReasonCode = typeof unresolvedReasonCodes[number];
+export const unresolvedReasonLabels: Record<UnresolvedReasonCode, string> = {
+    catalog_no_match: 'No match in checked catalog',
+    catalog_unverified: 'Catalog could not verify target',
+    ambiguous_scope: 'Ambiguous match or visibility',
+    variable_index: 'Variable-driven index',
+    conflicting_records: 'Conflicting saved records',
+    endpoint_not_captured: 'Linked object not in saved scan',
+    not_recorded: 'Reason not recorded',
+};
+const unresolvedReasonNotes: Record<UnresolvedReasonCode, string> = {
+    catalog_no_match: 'No matching target was found in the complete catalog read by this scan.',
+    catalog_unverified: 'The saved scan could not verify its target inventory; this does not mean the target is missing.',
+    ambiguous_scope: 'The saved scan could not distinguish namespace visibility from multiple possible matches.',
+    variable_index: savedVariableIndexNote,
+    conflicting_records: 'Conflicting records for this reference.',
+    endpoint_not_captured: 'The saved link names an object not present in this snapshot. This does not establish deletion.',
+    not_recorded: 'The saved scan did not record why the binding could not be verified.',
+};
+export function readUnresolvedReason(value: string | null): UnresolvedReasonCode | null {
+    return unresolvedReasonCodes.find(reason => reason === value) ?? null;
+}
 const hasOwn = (value: object, key: string): boolean => Object.prototype.hasOwnProperty.call(value, key);
 const boundedDetail = (value: string): string => value.length > MAX_DETAIL_LENGTH ? `${value.slice(0, MAX_DETAIL_LENGTH - 1)}…` : value;
 
@@ -69,24 +93,29 @@ export function savedSourcetype(edge: DependencyEdge, index: DependencyIndex): S
     return sourcetypeEvidence(edge, !index.objects.has(edge.sourceId) || index.ambiguousEdgeIds.has(edge.edgeId));
 }
 
+/** Interpret stored evidence only; this is not a new resolution decision. */
+export function unresolvedReasonCode(edge: DependencyEdge, index: DependencyIndex): UnresolvedReasonCode | null {
+    if (index.ambiguousEdgeIds.has(edge.edgeId)) { return 'conflicting_records'; }
+    if (edge.resolved) {
+        return index.objects.has(edge.sourceId) && index.objects.has(edge.targetId) ? null : 'endpoint_not_captured';
+    }
+    if (isSavedVariableIndexReference(edge)) { return 'variable_index'; }
+    if (edge.evidence.endsWith('; namespace visibility or multiple candidates prevent deterministic resolution')) { return 'ambiguous_scope'; }
+    if (edge.evidence.endsWith('; no matching target was found in the complete collector result')) { return 'catalog_no_match'; }
+    if (edge.evidence.endsWith('; target inventory is incomplete or non-authoritative, so absence cannot be asserted')) { return 'catalog_unverified'; }
+    return 'not_recorded';
+}
+
 /** A missing receipt is not evidence of target absence. */
 export function unresolvedReferenceNote(edge: DependencyEdge, index: DependencyIndex): string {
-    if (index.ambiguousEdgeIds.has(edge.edgeId)) { return 'Conflicting records for this reference.'; }
-    if (isSavedVariableIndexReference(edge)) { return savedVariableIndexNote; }
-    const interpreted = savedNavigationTarget(edge, index) ?? savedLookupRead(edge, index);
-    if (interpreted) { return interpreted.summary; }
-    const sourcetype = savedSourcetype(edge, index);
-    if (sourcetype) { return `${sourcetypeNotVerified}. ${sourcetype.summary}`; }
-    if (edge.evidence.endsWith('; namespace visibility or multiple candidates prevent deterministic resolution')) {
-        return 'The saved scan could not distinguish namespace visibility from multiple possible matches.';
+    const code = unresolvedReasonCode(edge, index);
+    if (code === 'ambiguous_scope' || code === 'catalog_no_match' || code === 'catalog_unverified') {
+        const interpreted = savedNavigationTarget(edge, index) ?? savedLookupRead(edge, index);
+        if (interpreted) { return interpreted.summary; }
+        const sourcetype = savedSourcetype(edge, index);
+        if (sourcetype) { return `${sourcetypeNotVerified}. ${sourcetype.summary}`; }
     }
-    if (edge.evidence.endsWith('; no matching target was found in the complete collector result')) {
-        return 'No matching target was found in the complete catalog read by this scan.';
-    }
-    if (edge.evidence.endsWith('; target inventory is incomplete or non-authoritative, so absence cannot be asserted')) {
-        return 'The saved scan could not verify its target inventory; this does not mean the target is missing.';
-    }
-    return 'The saved scan did not record why the binding could not be verified.';
+    return unresolvedReasonNotes[code ?? 'not_recorded'];
 }
 
 function countOrNull(value: number | undefined): number | null {
@@ -122,13 +151,14 @@ export interface DirectionEvidence {
     coverage: CoverageStatus;
     /** Direct relationship records, not unique objects or execution events. */
     counts: Record<RelationshipKind, number>;
+    unresolvedReasonCounts: Array<{ reason: UnresolvedReasonCode; count: number }>;
     summary: string;
     limitation: string | null;
     reasons: string[];
     catalogs: CoverageCatalog[];
     sourceCount: number | null;
     sourceExamples: Array<{ id: string; name: string; app: string }>;
-    unresolvedExamples: Array<{ id: string; sourceName: string; targetId: string; targetName: string; sourceLocation: string | null; evidence: string; reason: 'conflicting_records' | 'ambiguous_scope' | 'not_verified'; navigationTarget?: NavigationTargetEvidence; lookupRead?: LookupReadEvidence; sourcetype?: SourcetypeEvidence }>;
+    unresolvedExamples: Array<{ id: string; sourceName: string; targetId: string; targetName: string; sourceLocation: string | null; evidence: string; reason: 'conflicting_records' | 'ambiguous_scope' | 'not_verified'; reasonCode: UnresolvedReasonCode; navigationTarget?: NavigationTargetEvidence; lookupRead?: LookupReadEvidence; sourcetype?: SourcetypeEvidence }>;
 }
 
 export type EvidenceCheck = 'references' | 'catalog' | 'source' | 'snapshot' | 'scope_limit' | 'checked_scope';
@@ -137,24 +167,24 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
     index: DependencyIndex, scan: ScanSummary, warnings: string[], olderPolicy: boolean): DirectionEvidence {
     const counts = { configured: 0, potential: 0, unresolved: 0, membership: 0, ownership: 0 };
     const seen = new Set<string>();
-    let variableIndexReference = false;
+    const reasonCounts = new Map<UnresolvedReasonCode, number>();
     const unresolvedExamples: DirectionEvidence['unresolvedExamples'] = [];
     (index[direction].get(object.objectId) ?? []).forEach(edge => {
         if (seen.has(edge.edgeId)) { return; }
         seen.add(edge.edgeId);
         const kind = relationshipKind(edge, index);
         counts[kind] += 1;
-        if (kind === 'unresolved' && isSavedVariableIndexReference(edge)) { variableIndexReference = true; }
-        if (kind !== 'unresolved' || unresolvedExamples.length >= MAX_WITNESSES) { return; }
-        let reason: DirectionEvidence['unresolvedExamples'][number]['reason'] = 'not_verified';
-        if (index.ambiguousEdgeIds.has(edge.edgeId)) { reason = 'conflicting_records'; }
-        else if (edge.evidence.includes('namespace visibility or multiple candidates prevent deterministic resolution')) { reason = 'ambiguous_scope'; }
+        if (kind !== 'unresolved') { return; }
+        const reasonCode = unresolvedReasonCode(edge, index) ?? 'not_recorded';
+        reasonCounts.set(reasonCode, (reasonCounts.get(reasonCode) ?? 0) + 1);
+        if (unresolvedExamples.length >= MAX_WITNESSES) { return; }
+        const reason = reasonCode === 'conflicting_records' || reasonCode === 'ambiguous_scope' ? reasonCode : 'not_verified';
         const navigationTarget = savedNavigationTarget(edge, index);
         const lookupRead = savedLookupRead(edge, index);
         const sourcetype = savedSourcetype(edge, index);
         unresolvedExamples.push({ id: edge.edgeId, sourceName: index.objects.get(edge.sourceId)?.name ?? edge.sourceId,
             targetId: edge.targetId, targetName: index.objects.get(edge.targetId)?.name ?? edge.targetId,
-            sourceLocation: edge.sourceLocation ? boundedDetail(edge.sourceLocation) : null, evidence: boundedDetail(edge.evidence), reason,
+            sourceLocation: edge.sourceLocation ? boundedDetail(edge.sourceLocation) : null, evidence: boundedDetail(edge.evidence), reason, reasonCode,
             ...(navigationTarget ? { navigationTarget } : {}), ...(lookupRead ? { lookupRead } : {}),
             ...(sourcetype ? { sourcetype } : {}) });
     });
@@ -177,7 +207,7 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
         summary = 'The scan found these references, but it may have missed others.';
     }
     let limitation: string | null = null;
-    if (variableIndexReference) {
+    if (reasonCounts.has('variable_index')) {
         limitation = `${unknownIndexSelection}. An index selector in this saved scan contains a variable marker.`;
     } else if (catalogs.length) {
         const first = catalogs.find(catalog => catalog.status === 'access_denied') ?? catalogs[0];
@@ -189,7 +219,11 @@ function directEvidence(object: ContentObject, direction: EvidenceDirection, dim
     } else if (coverage === 'partial' || coverage === 'unavailable') {
         limitation = reasons[0] ?? null;
     }
-    return { direction, coverage, counts, summary, limitation: limitation ? boundedDetail(limitation) : null,
+    const unresolvedReasonCounts = unresolvedReasonCodes.flatMap(reason => {
+        const count = reasonCounts.get(reason);
+        return count ? [{ reason, count }] : [];
+    });
+    return { direction, coverage, counts, unresolvedReasonCounts, summary, limitation: limitation ? boundedDetail(limitation) : null,
         reasons: reasons.map(boundedDetail), catalogs, sourceCount: dimension?.sourceCount ?? null, sourceExamples, unresolvedExamples };
 }
 
@@ -212,7 +246,7 @@ export function objectDependencyEvidence(object: ContentObject, index: Dependenc
     const parserWarning = firstParserWarning ? boundedDetail(firstParserWarning) : null;
     let next: { kind: EvidenceCheck; title: string; detail: string };
     if (inbound.counts.unresolved || outbound.counts.unresolved) {
-        const ambiguous = directions.some(row => row.unresolvedExamples.some(reference => reference.reason === 'ambiguous_scope'));
+        const ambiguous = directions.some(row => row.unresolvedReasonCounts.some(entry => entry.reason === 'ambiguous_scope'));
         next = { kind: 'references', title: 'Inspect the unresolved references', detail: ambiguous ?
             'At least one reference has ambiguous scope. Compare the captured target name, invoking app, and sharing to see if the binding can be verified.' :
             'Check the exact reference, app, sharing, and target name in the captured evidence. Do not assume the target is missing.' };
@@ -255,10 +289,11 @@ export function dependencyEvidenceCsv(evidence: ObjectDependencyEvidence) {
         'Scan limited', 'Retained baseline', 'Coverage policy', 'Older coverage policy', 'Direction', 'Coverage',
         'Configured', 'Potential', 'Unresolved', 'App membership', 'Ownership', 'Interpretation', 'Main coverage limit', 'Recorded reasons',
         'Incomplete catalogs', 'Scoped source count', 'Captured source examples', 'Unresolved reference examples',
-        'Parser diagnostic example', 'Next check category', 'Next check', 'Next check detail', 'Limitation'],
+        'Parser diagnostic example', 'Next check category', 'Next check', 'Next check detail', 'Limitation', 'Unresolved reason counts'],
     rows: evidence.directions.map(row => [evidence.version, evidence.objectId, evidence.objectName, evidence.app, evidence.scan.id,
         evidence.scan.capturedAt, evidence.scan.current, evidence.scan.limited, evidence.scan.retainedBaseline, evidence.scan.coveragePolicy,
         evidence.scan.olderPolicy, row.direction, row.coverage, ...relationshipKinds.map(kind => row.counts[kind]), row.summary, row.limitation,
         JSON.stringify(row.reasons), JSON.stringify(row.catalogs), row.sourceCount, JSON.stringify(row.sourceExamples),
-        JSON.stringify(row.unresolvedExamples), evidence.parserWarning, evidence.next.kind, evidence.next.title, evidence.next.detail, evidence.limitation]) };
+        JSON.stringify(row.unresolvedExamples), evidence.parserWarning, evidence.next.kind, evidence.next.title, evidence.next.detail, evidence.limitation,
+        JSON.stringify(row.unresolvedReasonCounts)]) };
 }

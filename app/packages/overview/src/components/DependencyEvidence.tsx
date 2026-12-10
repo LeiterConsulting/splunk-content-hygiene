@@ -3,7 +3,8 @@ import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import styled from 'styled-components';
 import { variables } from '@splunk/themes';
 import { Card, CardBody, CardHeader, CardTitle, EvidenceList, RowButton, SmallText } from '../AppStyles';
-import { catalogCoverageLabels, evidenceCoverageLabels, evidenceDirectionLabels, ObjectDependencyEvidence, relationshipKindLabels, relationshipKinds } from '../services/objectDependencyEvidence';
+import { catalogCoverageLabels, evidenceCoverageLabels, evidenceDirectionLabels, ObjectDependencyEvidence, relationshipKindLabels, relationshipKinds, unresolvedReasonLabels } from '../services/objectDependencyEvidence';
+import type { EvidenceDirection, UnresolvedReasonCode } from '../services/objectDependencyEvidence';
 import { isSavedVariableIndexReference, savedVariableIndexNote } from '../services/indexSelectors';
 import { LookupReadDetails } from './LookupReadDetails';
 import { SourcetypeDetails } from './SourcetypeDetails';
@@ -45,10 +46,13 @@ export interface UnresolvedReferenceLink {
     onClick: React.MouseEventHandler;
 }
 
-export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }: {
+export type UnresolvedReasonLink = (direction: EvidenceDirection, reason: UnresolvedReasonCode) => UnresolvedReferenceLink;
+
+export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink, reasonLink }: {
     evidence: ObjectDependencyEvidence;
     onInspectSource?: (objectId: string) => void;
     unresolvedLink?: UnresolvedReferenceLink;
+    reasonLink?: UnresolvedReasonLink;
 }): React.ReactElement {
     const visibleKinds = relationshipKinds.filter(kind => ['configured', 'potential', 'unresolved'].includes(kind) ||
         evidence.directions.some(row => row.counts[kind] > 0));
@@ -66,6 +70,17 @@ export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }
                 <CountList>{visibleKinds.map(kind => <div key={kind}>
                     <dt>{relationshipKindLabels[kind]}</dt><dd>{row.counts[kind].toLocaleString()}</dd>
                 </div>)}</CountList>
+                {row.unresolvedReasonCounts.length ? <>
+                    <SmallText><strong>Why references are unresolved</strong></SmallText>
+                    <EvidenceList aria-label={`${evidenceDirectionLabels[row.direction]} unresolved reasons`}>
+                        {row.unresolvedReasonCounts.map(({ reason, count }) => {
+                            const link = reasonLink?.(row.direction, reason);
+                            const label = `${unresolvedReasonLabels[reason]}: ${count.toLocaleString()}`;
+                            return <li key={reason}>{link ?
+                                <RowButton to={link.href} onClick={link.onClick}>{label}</RowButton> : label}</li>;
+                        })}
+                    </EvidenceList>
+                </> : null}
                 {row.limitation ? <SmallText>{row.limitation}</SmallText> : null}
             </section>)}</DirectionGrid>
             <SmallText>{evidence.limitation} App membership and ownership are not dependencies or activity.</SmallText>

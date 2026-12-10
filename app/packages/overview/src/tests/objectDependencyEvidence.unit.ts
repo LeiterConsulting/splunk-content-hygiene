@@ -5,6 +5,28 @@ import { EvidenceCoverageDimension } from '../types';
 import { briefFixture } from './investigationBriefFixtures';
 import { edge, object, snapshot, now } from './milestoneFixtures';
 
+test('reason counts cover every distinct edge independently of the five examples and preserve direction', () => {
+    const item = object('center', 'Report'); const peer = object('peer');
+    const misses = Array.from({ length: 27 }, (_v, i) => ({ ...edge(item.objectId, `missing::index::example::i${i}`, 'searches'), resolved: false,
+        evidence: 'Captured selector; no matching target was found in the complete collector result' }));
+    const unverified = { ...edge(item.objectId, 'missing::sourcetype::example::combined', 'searches'), resolved: false,
+        evidence: 'Captured selector; target inventory is incomplete or non-authoritative, so absence cannot be asserted' };
+    const conflict = { ...misses[0], evidence: 'Conflicting saved text' };
+    const graph = buildDependencyIndex([item, peer], [...misses, unverified, conflict, unverified, edge(peer.objectId, item.objectId),
+        { ...edge('not-captured', item.objectId), evidence: 'Source missing' },
+        { ...edge(item.objectId, item.objectId), resolved: false }]);
+    const proof = objectDependencyEvidence(item, graph, snapshot([item]).scan, now);
+    expect(proof.directions[0].unresolvedReasonCounts).toEqual([{ reason: 'endpoint_not_captured', count: 1 }, { reason: 'not_recorded', count: 1 }]);
+    expect(proof.directions[1]).toMatchObject({ counts: { unresolved: 29 }, unresolvedReasonCounts: [
+        { reason: 'catalog_no_match', count: 26 }, { reason: 'catalog_unverified', count: 1 },
+        { reason: 'conflicting_records', count: 1 }, { reason: 'not_recorded', count: 1 },
+    ] });
+    expect(proof.directions[1].unresolvedExamples).toHaveLength(5);
+    expect(proof.directions[1].unresolvedExamples[0].reasonCode).toBe('conflicting_records');
+    const csv = dependencyEvidenceCsv(proof);
+    expect(JSON.parse(String(csv.rows[1][csv.columns.indexOf('Unresolved reason counts')]))).toEqual(proof.directions[1].unresolvedReasonCounts);
+});
+
 function dim(status: EvidenceCoverageDimension['status'], reasons: string[] = [], sourceObjectIds: string[] = []): EvidenceCoverageDimension {
     return { status, reasons, sourceObjectIds, sourceCount: sourceObjectIds.length, digest: 'fixture' };
 }

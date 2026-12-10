@@ -8,7 +8,7 @@ import { knowledgeFixture } from './knowledgeFixtures';
 import { fieldInvestigationFixture } from './fieldFixtures';
 import { BRIEF_REASON_LIMIT, investigationBrief } from '../services/investigationBrief';
 import { briefFixture } from './investigationBriefFixtures';
-import { objectDependencyEvidence, relationshipKinds } from '../services/objectDependencyEvidence';
+import { objectDependencyEvidence, relationshipKinds, unresolvedReasonCodes } from '../services/objectDependencyEvidence';
 import { buildDependencyIndex } from '../services/dependencyGraph';
 
 test('direct dependency evidence export retains the scoped direction, category counts, and bounded witnesses', () => {
@@ -19,6 +19,8 @@ test('direct dependency evidence export retains the scoped direction, category c
     expect(report.directions.map(row => row.direction)).toEqual(schema.properties.directions.prefixItems.map((entry: { properties: { direction: { const: string } } }) => entry.properties.direction.const));
     expect(schema.$defs.direction.properties.counts.required).toEqual(relationshipKinds);
     expect(schema.$defs.direction.properties.unresolvedExamples.maxItems).toBe(5);
+    expect(schema.$defs.unresolvedReasonCode.enum).toEqual(unresolvedReasonCodes);
+    expect(schema.$defs.direction.properties.unresolvedReasonCounts.maxItems).toBe(unresolvedReasonCodes.length);
     expect(schema.properties.next.properties.kind.enum).toContain(report.next.kind);
 });
 

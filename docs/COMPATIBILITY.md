@@ -78,6 +78,19 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.6 Unresolved reason drill-down
+
+The exact build 129 archive was checked on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark against retained scans. Counts opened the same object's direct
+relationships in the same scan and direction, and focus moved to the list
+heading. Filtered relationship CSV/JSON preserved the raw edge and reason;
+Dependency evidence CSV/JSON preserved the unfiltered counts. One Back
+restored Removal impact on 10.2.8. Retained scans, review decisions, and app
+policies were unchanged. No customer content edit, new scan, or restart was
+needed. Neither 10.2.5 nor 10.6 was retested. All 1,413 automated tests passed
+in one full run. AppInspect pre-cert reported no errors, failures, or future
+failures (three advisories and one skip).
+
 ### 1.18.5 Sourcetype selector evidence
 
 The exact build 128 archive was checked on Enterprise 10.2.8 and 10.4.4 in

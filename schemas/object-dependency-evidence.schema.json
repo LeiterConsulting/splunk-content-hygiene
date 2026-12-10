@@ -73,8 +73,16 @@
         "catalogs": { "type": "array", "items": { "$ref": "#/$defs/catalog" } },
         "sourceCount": { "$ref": "#/$defs/nullableCount" },
         "sourceExamples": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/source" } },
+        "unresolvedReasonCounts": { "type": "array", "maxItems": 7, "items": {
+          "type": "object", "additionalProperties": false, "required": ["reason", "count"],
+          "properties": { "reason": { "$ref": "#/$defs/unresolvedReasonCode" }, "count": { "type": "integer", "minimum": 1 } }
+        } },
         "unresolvedExamples": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/reference" } }
       }
+    },
+    "unresolvedReasonCode": {
+      "enum": ["catalog_no_match", "catalog_unverified", "ambiguous_scope", "variable_index",
+        "conflicting_records", "endpoint_not_captured", "not_recorded"]
     },
     "catalog": {
       "type": "object",
@@ -102,6 +110,7 @@
         "targetId": { "type": "string" }, "targetName": { "type": "string" },
         "sourceLocation": { "$ref": "#/$defs/nullableDetail" }, "evidence": { "type": "string", "maxLength": 640 },
         "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] },
+        "reasonCode": { "$ref": "#/$defs/unresolvedReasonCode" },
         "navigationTarget": { "$ref": "#/$defs/navigationTarget" },
         "lookupRead": { "$ref": "#/$defs/lookupRead" },
         "sourcetype": { "$ref": "#/$defs/sourcetypeEvidence" }

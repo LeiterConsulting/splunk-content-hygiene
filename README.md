@@ -35,6 +35,8 @@ For literal lookup reads, Explorer separates captured files from definitions
 and distinguishes exports from names that are local to other apps.
 Use **Unverified sourcetypes** to see and export recorded sourcetype selectors
 that the saved catalog could not verify.
+Under **Dependency evidence**, select an unresolved reason count to open the
+matching references for that object and saved scan.
 Large result sets open as a list; **Show dependency map** opens the graph.
 Browser Back restores your Overview and In-use report settings and reopens
 the same saved-scan comparison when those scans are still available.
