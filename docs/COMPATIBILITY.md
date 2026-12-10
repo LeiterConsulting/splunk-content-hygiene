@@ -78,6 +78,22 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.20.0 Unresolved references grouped by target
+
+The exact build 131 archive was validated on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark against retained full scans. Target search, reason filtering,
+source locations, and the exact-reference Explorer links were checked on both
+runtimes. Browser Back restored the selected target and filters on 10.2.8 in
+both themes and on 10.4.4 in Light. On 10.2.8, one target's CSV and JSON matched
+all 11 captured source objects; a separate 10.4.4 example matched its saved
+navigation reference. Focused tests also cover pagination, namespace and type
+collisions, and conflicting records.
+
+Saved decisions, policies, scans, and app settings were unchanged. Both theme
+preferences were restored. No customer-content edits, new scans, or restarts
+were used. Neither 10.2.5 nor 10.6 was retested. AppInspect pre-cert reported
+no errors, failures, or future failures (three advisories and one skip).
+
 ### 1.19.0 App inventory unresolved-reference queue
 
 Build 130 was checked on Enterprise 10.2.8 and 10.4.4 in Light and Dark with

@@ -95,3 +95,44 @@ test('rejects a substituted scan and hides stale results when selection changes'
     await user.click(screen.getByRole('option', { name: /scan-published/ }));
     expect(screen.queryByRole('button', { name: 'Export unresolved queue' })).not.toBeInTheDocument();
 }, 18000);
+
+test.each(['light', 'dark'] as const)('finds and exports all target sources and restores the exact filtered target in %s', async scheme => {
+    const user = userEvent.setup();
+    const { client, historical, reviewClient } = fixture();
+    const duplicate = { ...historical.edges[0], edgeId: 'another-literal-reference', targetId: 'missing::index::example::unrelated', sourceLocation: 'query:9' };
+    historical.edges.push(duplicate);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <ContentHygieneApp page="overview" inventoryClient={client} reviewClient={reviewClient} />
+    </SplunkThemeProvider>);
+    await user.click(await screen.findByRole('button', { name: 'Unresolved references' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Queue saved scan' }));
+    await user.click(screen.getByRole('option', { name: /scan-earlier/ }));
+    await user.click(screen.getByRole('button', { name: 'Load queue' }));
+    expect(await screen.findByRole('button', { name: 'By reason' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'By target' }));
+    await user.type(screen.getByRole('textbox', { name: 'Find a target' }), 'old_index');
+    await user.click(screen.getByRole('combobox', { name: 'Target reason' }));
+    await user.click(screen.getByRole('option', { name: 'No match in checked catalog' }));
+    expect(screen.queryByRole('button', { name: 'unrelated' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'old_index' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Export selected target' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Selected target CSV' }));
+    expect(jest.mocked(downloadCsv).mock.calls[0][2]).toHaveLength(17);
+    await user.click(screen.getByRole('button', { name: 'Export selected target' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Selected target JSON' }));
+    expect(downloadJson).toHaveBeenCalledWith('content-hygiene-unresolved-target.json', expect.objectContaining({
+        scanId: historicalId, target: expect.objectContaining({ name: 'old_index', affectedObjectCount: 17 }),
+    }));
+    await user.click(screen.getByRole('link', { name: 'source-00' }));
+    expect(await screen.findByText('Showing one saved reference.')).toBeVisible();
+    expect(new URLSearchParams(window.location.search).get('reference')).toBe(historical.edges[0].edgeId);
+    const tables = screen.getAllByRole('table');
+    expect(tables.some(table => within(table).queryByRole('button', { name: 'old_index' }))).toBe(true);
+    expect(tables.some(table => within(table).queryByRole('button', { name: 'unrelated' }))).toBe(false);
+    await act(async () => { await new Promise<void>(resolve => {
+        window.addEventListener('popstate', () => resolve(), { once: true }); window.history.back();
+    }); });
+    expect(await screen.findByRole('textbox', { name: 'Find a target' })).toHaveValue('old_index');
+    expect(screen.getByRole('combobox', { name: 'Target reason' })).toHaveTextContent('No match in checked catalog');
+    expect(reviewClient.upsertReview).not.toHaveBeenCalled(); expect(client.runFullScan).not.toHaveBeenCalled();
+}, 40000);

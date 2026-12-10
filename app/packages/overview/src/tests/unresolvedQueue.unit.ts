@@ -1,6 +1,6 @@
 import { buildDependencyIndex } from '../services/dependencyGraph';
 import { unresolvedReasonCode } from '../services/objectDependencyEvidence';
-import { buildUnresolvedQueue, queueExplorerParams, unresolvedQueueCsv } from '../services/unresolvedQueue';
+import { buildQueueEvidence, buildUnresolvedQueue, queueExplorerParams, queueTargetCsv, queueTargetReport, unresolvedQueueCsv } from '../services/unresolvedQueue';
 import { edge, object, snapshot } from './milestoneFixtures';
 
 const missing = 'Captured argument; no matching target was found in the complete collector result';
@@ -45,4 +45,25 @@ test('retains scope and limited evidence for empty results and keeps a conflict 
     const csv = unresolvedQueueCsv(empty);
     expect(csv.rows[0]).toHaveLength(csv.columns.length);
     expect(csv.rows[0].slice(0, 2)).toEqual(['unseen', data.scan.scanId]);
+});
+
+test('reconciles target totals and separates exact scope, type, case, and unrecorded identities', () => {
+    const x = 'missing::lookup::example::Same::name';
+    const a = { ...ref('a', x, missing), sourceLocation: 'query:1' };
+    const b = { ...ref('b', x, ambiguous), sourceLocation: 'query:2' };
+    const data = snapshot([object('a'), object('b'), { ...object('other'), app: 'elsewhere' }], [a, a, b,
+        { ...a, edgeId: 'second', sourceLocation: 'query:4' }, ref('other', x, missing),
+        ref('a', 'missing::lookup::elsewhere::Same::name', missing), ref('a', 'missing::lookup_file::example::Same::name', missing),
+        ref('a', 'missing::lookup::example::same::name', missing), ref('a', 'opaque', missing), ref('b', 'opaque', missing),
+        { ...ref('a', 'conflict', missing), edgeId: 'conflict' }, { ...ref('a', x, missing), edgeId: 'conflict' }]);
+    const { report, targets } = buildQueueEvidence('example', data);
+    expect(targets).toHaveLength(7);
+    expect(targets[0]).toMatchObject({ name: 'Same::name', type: 'lookup', namespace: 'example', affectedObjectCount: 2 });
+    expect(targets[0].references.map(row => row.sourceLocation)).toEqual(['query:1', 'query:4', 'query:2']);
+    expect(targets[0].reasons).toEqual(['ambiguous_scope', 'catalog_no_match']);
+    expect(targets.filter(group => group.namespace === null)).toHaveLength(3);
+    expect(targets.find(group => group.name === 'Conflicting target records')).toMatchObject({ targetId: null, type: null });
+    expect(targets.reduce((count, group) => count + group.references.length, 0)).toBe(report.referenceCount);
+    expect(queueTargetReport(report, targets[0])).toMatchObject({ scanId: report.scanId, target: { affectedObjectCount: 2 } });
+    expect(queueTargetCsv(report, targets[0]).rows).toHaveLength(3);
 });

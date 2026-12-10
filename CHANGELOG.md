@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.0 — 2026-12-10 (build 131)
+
+- Group unresolved references by the exact recorded target in App inventory.
+  Search targets, filter by reason, see every affected source and its recorded
+  location, open the matching reference in Explorer, and export just that
+  target as CSV or JSON. The existing reason view and full exports are unchanged.
+
 ## 1.19.0 — 2026-12-10 (build 130)
 
 - App inventory can open a read-only unresolved-reference queue for one

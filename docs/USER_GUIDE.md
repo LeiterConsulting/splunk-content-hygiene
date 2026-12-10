@@ -147,6 +147,14 @@ count counts it once. References to targets outside the app still belong to
 their source objects. Select a reason and then a source object to open the
 exact outgoing reason filter in Explorer; Back returns to the queue.
 CSV and JSON include all reasons and sources, not just the visible page.
+Choose **By target** to see the recorded names that affect the most objects.
+Search by name, type, or namespace and filter the target list by reason. Select
+a target to see its next check, source objects, and recorded source locations.
+Each source link opens the exact saved reference in Explorer; Back restores the
+target and filters. **Export selected target** includes every reference for that
+target, regardless of reason filter or page. Identical display names in different
+namespaces are separate. If the saved record has no namespace or conflicts with
+another record, it stays separate rather than implying a verified match.
 Limited or unavailable evidence is not a clean result. No other scan is
 substituted, and loading the queue does not run a scan or save a decision.
 

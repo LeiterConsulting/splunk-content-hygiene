@@ -393,6 +393,8 @@ export function DependencyPage({
     const [kindFilter, setKindFilter] = useState(() => readRelationshipKindFilter(readQueryParam('kind')));
     const [reasonFilter, setReasonFilter] = useState(() => readUnresolvedReason(readQueryParam('reason')));
     const activeReason = kindFilter === 'unresolved' ? reasonFilter : null;
+    const [referenceFilter, setReferenceFilter] = useState(() => readQueryParam('reference'));
+    const activeReference = kindFilter === 'unresolved' ? referenceFilter : '';
     const [tab, setTab] = useState(() =>
         ['impact', 'changes', 'object', 'review', 'context'].includes(readQueryParam('tab')) ? readQueryParam('tab') : 'relationships',
     );
@@ -473,6 +475,7 @@ export function DependencyPage({
                 if (!adjacentEvidence.get(edge.edgeId)?.sourcetype) { return false; }
             } else if (kindFilter !== 'all' && relationshipKind(edge, index) !== kindFilter) { return false; }
             if (activeReason && adjacentEvidence.get(edge.edgeId)?.reason !== activeReason) { return false; }
+            if (activeReference && edge.edgeId !== activeReference) { return false; }
             const item = index.objects.get(id);
             return (
                 relatedGroup === 'all' ||
@@ -481,7 +484,7 @@ export function DependencyPage({
                     : relatedGroup === 'broken' && edge.confidence !== 'unknown')
             );
         },
-        [index, relatedGroup, kindFilter, activeReason, candidateIds, reviewByObject, freshness, adjacentEvidence],
+        [index, relatedGroup, kindFilter, activeReason, activeReference, candidateIds, reviewByObject, freshness, adjacentEvidence],
     );
     const relatedRows = useMemo<RelatedNode[]>(() => {
         if (!selected) {
@@ -600,6 +603,7 @@ export function DependencyPage({
             related: relatedGroup,
             kind: filteredByKind ? kindFilter : '',
             reason: activeReason ?? '',
+            reference: activeReference,
             evidenceScan: pinEvidenceScan ? '1' : '',
             inspect: inspectedId,
             tab,
@@ -615,7 +619,7 @@ export function DependencyPage({
         currentLocation.current = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', currentLocation.current);
         onLocationChange?.();
-    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, kindFilter, filteredByKind, activeReason, pinEvidenceScan, inspectedId, tab, onLocationChange]);
+    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, kindFilter, filteredByKind, activeReason, activeReference, pinEvidenceScan, inspectedId, tab, onLocationChange]);
 
     useEffect(() => {
         const restoreRequest = (): void => {
@@ -638,6 +642,7 @@ export function DependencyPage({
                 setRelatedGroup(params.get('related') || 'all');
                 setKindFilter(restoredKind);
                 setReasonFilter(readUnresolvedReason(params.get('reason')));
+                setReferenceFilter(params.get('reference') ?? '');
                 setShowRelationshipFilters(typeof listState?.filtersOpen === 'boolean' ? listState.filtersOpen : restoredKind !== 'all');
                 const requestedTab = params.get('tab') ?? '';
                 setTab(['impact', 'changes', 'object', 'review', 'context'].includes(requestedTab) ? requestedTab : 'relationships');
@@ -667,6 +672,7 @@ export function DependencyPage({
         setPage(0);
         setTab('relationships');
         setReasonFilter(null);
+        setReferenceFilter('');
         if (resetScope) { setDirection('all'); setRelatedGroup('all'); setKindFilter('all'); }
     });
     const inspect = (id: string, nextTab = 'object'): void => {
@@ -679,7 +685,7 @@ export function DependencyPage({
         if (id === detailId) { action(); } else { navigate(action); }
     };
     const resetRelationshipFilters = (): void => {
-        setRelatedGroup('all'); setDirection('all'); setKindFilter('all'); setReasonFilter(null); setPage(0);
+        setRelatedGroup('all'); setDirection('all'); setKindFilter('all'); setReasonFilter(null); setReferenceFilter(''); setPage(0);
     };
     const savedUnresolvedLink = (evidence: ObjectDependencyEvidence, scopeDirection: EvidenceDirection | 'all',
         reason: UnresolvedReasonCode | null): UnresolvedReferenceLink => {
@@ -688,7 +694,7 @@ export function DependencyPage({
         Object.entries({ object: objectId, scan: savedScan.id, tab: 'relationships', direction: scopeDirection, group: 'all', related: 'all', kind: 'unresolved', evidenceScan: '1' })
             .forEach(([key, value]) => params.set(key, value));
         if (reason) { params.set('reason', reason); } else { params.delete('reason'); }
-        params.delete('inspect'); params.delete('query');
+        params.delete('inspect'); params.delete('query'); params.delete('reference');
         const href = `${explorerPathname.current}?${serializeQuery(params)}`;
         return { href, onClick: (event) => {
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
@@ -704,7 +710,7 @@ export function DependencyPage({
                 }
                 setSelectedId(objectId); setRequestedScanId(savedScan.id); setInspectedId(''); setQuery(''); setTab('relationships');
                 setCenterGroup('all'); setRelatedGroup('all'); setDirection(scopeDirection); setKindFilter('unresolved');
-                setReasonFilter(reason); setPage(0); setShowRelationshipFilters(true); setPinEvidenceScan(true);
+                setReasonFilter(reason); setReferenceFilter(''); setPage(0); setShowRelationshipFilters(true); setPinEvidenceScan(true);
                 focusInvestigation(() => relationshipListTitle.current, objectId);
             });
         } };
@@ -853,7 +859,7 @@ export function DependencyPage({
                 <ObjectFinder label="Find an object" objects={eligible} query={query} current={selected} disabled={isLoading || !snapshot}
                     onQuery={setQuery} onPick={(item) => navigate(() => {
                         setSelectedId(item.objectId); setRequestedScanId(scan?.scanId ?? ''); setInspectedId('');
-                        setTrail([]); setQuery(''); setPage(0); setKindFilter('all'); setReasonFilter(null); setTab('relationships');
+                        setTrail([]); setQuery(''); setPage(0); setKindFilter('all'); setReasonFilter(null); setReferenceFilter(''); setTab('relationships');
                     })} />
                 <StyledButton aria-expanded={showCenterFilters} onClick={() => setShowCenterFilters((value) => !value)}>
                     {centerFilterLabel}{!showCenterFilters && centerGroup !== 'all' ? ' (active)' : ''}
@@ -960,7 +966,7 @@ export function DependencyPage({
                                                 setRelatedGroup(event.currentTarget.value); setPage(0);
                                             }}>{groupOptions('All related results')}</Select></FilterField>
                                             <FilterField>Evidence kind<Select value={kindFilter} onChange={(event) => {
-                                                setKindFilter(readRelationshipKindFilter(event.currentTarget.value)); setReasonFilter(null); setPage(0);
+                                                setKindFilter(readRelationshipKindFilter(event.currentTarget.value)); setReasonFilter(null); setReferenceFilter(''); setPage(0);
                                             }}>
                                                 <option value="all">All evidence kinds</option>
                                                 {relationshipKinds.map(kind => <option key={kind} value={kind}>{relationshipKindLabels[kind]}</option>)}
@@ -970,6 +976,9 @@ export function DependencyPage({
                                         </FilterBar> : null}
                                         {activeReason ? <SmallText><strong>Unresolved reason:</strong> {unresolvedReasonLabels[activeReason]}{' '}
                                             <RowButton type="button" onClick={() => { setReasonFilter(null); setPage(0); }}>Clear reason filter</RowButton>
+                                        </SmallText> : null}
+                                        {activeReference ? <SmallText><strong>Showing one saved reference.</strong>{' '}
+                                            <RowButton type="button" onClick={() => { setReferenceFilter(''); setPage(0); }}>Show other references</RowButton>
                                         </SmallText> : null}
                                         {tab === 'relationships' && centerEvidence ? <SpacedBlock><DependencyEvidence key={centerEvidence.objectId}
                                             evidence={centerEvidence} onInspectSource={(id) => inspect(id)} unresolvedLink={unresolvedLinkFor(centerEvidence)}
