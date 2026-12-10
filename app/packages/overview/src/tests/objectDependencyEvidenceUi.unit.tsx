@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SplunkThemeProvider } from '@splunk/themes';
+import { ContentHygieneApp } from '../ContentHygieneApp';
 import { DependencyPage } from '../pages/DependencyPage';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
@@ -83,3 +84,100 @@ test('impact evidence and its export follow the inspected object rather than the
             directions: [expect.objectContaining({ coverage: 'not_recorded', counts: expect.objectContaining({ configured: 1 }) }), expect.anything()] }),
     }));
 });
+
+test.each(['light', 'dark'] as const)('opens the exact inspected object and unresolved list, then Back restores impact in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('App', 'center');
+    const peer = object('linked report', 'Report');
+    const unresolved = { ...edge(peer.objectId, 'missing::lookup::example::directory', 'may_use_lookup'),
+        resolved: false, evidence: 'Literal argument; target inventory is incomplete or non-authoritative, so absence cannot be asserted', sourceLocation: 'panel:4 search' };
+    const unknown = { ...edge(peer.objectId, 'missing::lookup::example::older', 'uses_lookup'), resolved: false, sourceLocation: null };
+    data.objects.push(peer);
+    data.edges.push(edge(peer.objectId, item.objectId, 'belongs_to'), unresolved, unknown);
+    const initial = '/DependencyExplorer?object=center&inspect=linked%20report&tab=impact&direction=inbound';
+    window.history.replaceState(null, '', initial);
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const jump = screen.getByRole('link', { name: 'Inspect the unresolved references' });
+    expect(jump.getAttribute('href')).toMatch(/object=linked%20report/);
+    expect(jump.getAttribute('href')).toContain(`scan=${data.scan.scanId}`);
+    const push = jest.spyOn(window.history, 'pushState');
+    try {
+        jump.focus(); await user.keyboard('{Enter}');
+        expect(push).toHaveBeenCalledTimes(1);
+    } finally { push.mockRestore(); }
+    const title = screen.getByRole('heading', { name: 'Unresolved references' });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(window.location.search).toContain('evidenceScan=1');
+    expect(window.location.search).not.toContain('inspect=');
+    expect(screen.getByRole('combobox', { name: 'Evidence kind' })).toHaveTextContent('Unresolved');
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(table.getByText('Source: panel:4 search')).toBeVisible();
+    expect(table.getByText('The saved scan did not record why the binding could not be verified.')).toBeVisible();
+    expect(table.getByText('Source location was not recorded.')).toBeVisible();
+    const openExport = async (name: string) => {
+        await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+        await user.click(screen.getByRole('menuitem', { name }));
+    };
+    await openExport('Filtered relationships JSON');
+    const exportValue = jest.mocked(downloadJson).mock.calls[0][1] as { relationships: Array<{ evidenceKind: string; unresolvedReason: string }>; dependencyEvidence: { directions: Array<{ counts: object }> } };
+    expect(exportValue.relationships).toHaveLength(2);
+    expect(exportValue.relationships.every(row => row.evidenceKind === 'unresolved' && row.unresolvedReason)).toBe(true);
+    expect(exportValue.dependencyEvidence.directions[1].counts).toMatchObject({ unresolved: 2, membership: 1 });
+    await openExport('Filtered relationships CSV');
+    const [, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(rows.map(row => row[columns.indexOf('Relationship evidence kind')])).toEqual(['unresolved', 'unresolved']);
+    expect(rows.every(row => row[columns.indexOf('Unresolved reference reason')])).toBe(true);
+    await act(async () => {
+        await new Promise<void>(resolve => {
+            window.addEventListener('popstate', () => resolve(), { once: true }); window.history.back();
+        });
+    });
+    expect(screen.getByRole('tab', { name: 'Removal impact', selected: true })).toBeVisible();
+    expect(window.location.search).toContain('object=center');
+    expect(window.location.search).toContain('inspect=linked%20report');
+    expect(window.location.search).toContain('direction=inbound');
+    expect(window.location.search).not.toContain('kind=');
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+}, 20000);
+
+test('the app header counts unresolved links separately, and a self-link is one row per direction', () => {
+    const { item, data } = briefFixture('App', 'center');
+    const peer = object('peer');
+    data.objects.push(peer);
+    data.edges.push({ ...edge(peer.objectId, item.objectId, 'may_use_lookup'), resolved: false },
+        { ...edge(item.objectId, item.objectId), resolved: false });
+    window.history.replaceState(null, '', '/DependencyExplorer?object=center&kind=unresolved');
+    render(<SplunkThemeProvider family="enterprise" colorScheme="light">
+        <DependencyPage snapshot={data} isLoading={false} reviews={[]} canWriteReviews={false} onSaveReview={jest.fn()} onDeleteReview={jest.fn()} />
+    </SplunkThemeProvider>);
+    expect(screen.getByText(/0 incoming configuration links · 0 potential incoming links · 2 unresolved incoming references · 1 outgoing link/)).toBeVisible();
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
+});
+
+test.each([false, true])('a bookmarked evidence scope never substitutes the latest graph (available: %s)', async available => {
+    const { item, data } = briefFixture('Report', 'subject');
+    data.edges.push({ ...edge(item.objectId, 'missing::lookup::example::file', 'uses_lookup'), resolved: false });
+    const inventoryClient = { isAvailable: () => true,
+        getSavedDependencySnapshot: available ? jest.fn().mockResolvedValue(data) : jest.fn().mockRejectedValue(new Error('The saved scan is unavailable.')),
+        getLatestSnapshot: jest.fn(), runBoundedScan: jest.fn(), runFullScan: jest.fn(), runUsageScan: jest.fn() };
+    const reviewClient = { isAvailable: () => true, listReviews: jest.fn().mockResolvedValue([]), upsertReview: jest.fn(), deleteReview: jest.fn() };
+    window.history.replaceState(null, '', `/DependencyExplorer?object=subject&scan=${data.scan.scanId}&kind=unresolved&evidenceScan=1`);
+    render(<SplunkThemeProvider family="enterprise" colorScheme="light">
+        <ContentHygieneApp page="dependency-explorer" inventoryClient={inventoryClient} reviewClient={reviewClient} />
+    </SplunkThemeProvider>);
+    if (available) {
+        expect(await screen.findByRole('heading', { name: 'Unresolved references' })).toBeVisible();
+    } else {
+        expect(await screen.findByText('Saved dependency evidence is unavailable')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Open latest inventory' })).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Export investigation' })).not.toBeInTheDocument();
+    }
+    expect(inventoryClient.getSavedDependencySnapshot).toHaveBeenCalledWith(data.scan.scanId);
+    expect(inventoryClient.getLatestSnapshot).not.toHaveBeenCalled();
+    expect(inventoryClient.runFullScan).not.toHaveBeenCalled();
+    expect(reviewClient.upsertReview).not.toHaveBeenCalled();
+}, 15000);

@@ -1518,12 +1518,13 @@ async function getCollectionRecords<T>(
     return records;
 }
 
-function changeSnapshotInfo(record: KvScanRecord | null): ChangeSnapshotInfo | null {
+function changeSnapshotInfo(record: KvScanRecord | null, allowPublishedQuickScan = false): ChangeSnapshotInfo | null {
     if (!record) { return null; }
     const { _key: storedKey } = record;
     if (storedKey !== record.scan_id || !/^scan-[A-Za-z0-9-]+$/.test(record.scan_id) ||
         record.snapshot_version !== SNAPSHOT_VERSION || record.evidence_retired === true ||
-        record.scan_type !== 'full' || !['succeeded', 'partial'].includes(record.status) ||
+        (record.scan_type !== 'full' && !(allowPublishedQuickScan && record.scan_type === 'bounded')) ||
+        !['succeeded', 'partial'].includes(record.status) ||
         !record.completed_at || !Number.isFinite(Date.parse(record.completed_at)) ||
         !Number.isSafeInteger(record.object_count) || record.object_count < 1 ||
         !Number.isSafeInteger(record.edge_count) || record.edge_count < 0) {
@@ -1546,7 +1547,7 @@ async function listChangeSnapshots(): Promise<ChangeSnapshotInfo[]> {
         sort: 'completed_at:-1,_key:1',
         limit: 20,
     }));
-    return records.map(changeSnapshotInfo).filter((info): info is ChangeSnapshotInfo => info !== null);
+    return records.map(record => changeSnapshotInfo(record)).filter((info): info is ChangeSnapshotInfo => info !== null);
 }
 
 async function getChangeSnapshot(scanId: string, app: string): Promise<ChangeSnapshot> {
@@ -1837,23 +1838,27 @@ async function loadSnapshot(
     record: KvScanRecord,
     usageRecordOverride?: KvScanRecord,
     page?: AppPage,
+    savedDependency?: { includeUsage: boolean },
 ): Promise<InventorySnapshot> {
     const includeEdges = !page || ['dependency-explorer', 'in-use-content', 'review-library'].includes(page);
     const includeOwners = !page || page === 'ownership';
     const includeReviewEvidence = !page || ['cleanup-candidates', 'dependency-explorer', 'review-library', 'in-use-content'].includes(page);
     const includeCallerContext = !page || ['dependency-explorer', 'review-library'].includes(page);
-    const usageRecord = usageRecordOverride ?? (await getLatestUsageScanRecord());
+    const usageRecord = savedDependency?.includeUsage === false ? null : usageRecordOverride ?? (await getLatestUsageScanRecord());
     const [objectRecords, edgeRecords, findingRecords, ownerRecords, usageRecords] =
         await Promise.all([
             // The manifest already contains its configuration fingerprint. Do
             // not duplicate those hashes, or send review detail to summary pages.
             getCollectionRecords<KvObjectRecord>('ch_objects', record.scan_id,
                 `source:0,configuration_fingerprint:0${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
-                includeReviewEvidence ? DETAIL_SNAPSHOT_PAGE_SIZE : SNAPSHOT_PAGE_SIZE),
+                includeReviewEvidence ? DETAIL_SNAPSHOT_PAGE_SIZE : SNAPSHOT_PAGE_SIZE,
+                savedDependency ? record.object_count : undefined),
             includeEdges
-                ? getCollectionRecords<KvEdgeRecord>('ch_edges', record.scan_id)
+                ? getCollectionRecords<KvEdgeRecord>('ch_edges', record.scan_id, undefined, SNAPSHOT_PAGE_SIZE,
+                    savedDependency ? record.edge_count : undefined)
                 : Promise.resolve([]),
-            getCollectionRecords<KvFindingRecord>('ch_findings', record.scan_id),
+            getCollectionRecords<KvFindingRecord>('ch_findings', record.scan_id, undefined, SNAPSHOT_PAGE_SIZE,
+                savedDependency ? record.finding_count : undefined),
             includeOwners
                 ? getCollectionRecords<KvOwnerRecord>('ch_owners', record.scan_id, 'source:0')
                 : Promise.resolve([]),
@@ -1868,6 +1873,8 @@ async function loadSnapshot(
     if (
         record.snapshot_version !== SNAPSHOT_VERSION ||
         objectRecords.length !== record.object_count ||
+        (savedDependency && (objectRecords.some(row => row.scan_id !== record.scan_id) ||
+            edgeRecords.some(row => row.scan_id !== record.scan_id) || findingRecords.some(row => row.scan_id !== record.scan_id))) ||
         objectIds.size !== objectRecords.length ||
         findingRecords.length !== record.finding_count ||
         (includeEdges &&
@@ -1915,26 +1922,45 @@ async function loadSnapshot(
     };
 }
 
-async function getLatestSnapshot(page?: AppPage): Promise<InventorySnapshot | null> {
+async function getLatestSnapshot(page?: AppPage, exactDependencyScanId?: string): Promise<InventorySnapshot | null> {
     const manifest = await getRecord<InventoryManifest>('ch_settings', MANIFEST_KEY);
-    if (!manifest) {
+    if (!manifest && !exactDependencyScanId) {
         return null;
     }
-    const record = await getRecord<KvScanRecord>(
-        'ch_scan_runs',
-        manifest.baseline_scan_id ?? manifest.latest_scan_id,
-    );
+    const baseline = manifest?.baseline_scan_id ?? manifest?.latest_scan_id;
+    const scanId = exactDependencyScanId ?? baseline;
+    if (!scanId) { return null; }
+    const record = await getRecord<KvScanRecord>('ch_scan_runs', scanId);
+    if (exactDependencyScanId) {
+        // A published quick scan can be the only available baseline. It can be
+        // reopened exactly, but it is not an eligible historical comparison.
+        const info = changeSnapshotInfo(record, scanId === baseline);
+        if (!record || info?.scanId !== scanId || !Number.isSafeInteger(record.finding_count) || record.finding_count < 0) {
+            throw new Error('This saved scan is no longer available for dependency investigations. Open Explorer without the saved-scan link to view the latest inventory.');
+        }
+        if (record.object_count > 60000 || record.edge_count > 150000 || record.finding_count > 150000) {
+            throw new Error('This saved scan exceeds the dependency investigation limit. The latest inventory has not been substituted.');
+        }
+        if (scanId !== baseline) { return loadSnapshot(record, undefined, page, { includeUsage: false }); }
+    }
     if (!record) {
         throw new Error(
             'The published inventory manifest refers to an unavailable scan. Run a complete scan to rebuild it.',
         );
     }
-    const snapshot = await loadSnapshot(record, undefined, page);
-    snapshot.scan.retainedBaseline = manifest.latest_scan_id !== record.scan_id;
+    const snapshot = await loadSnapshot(record, undefined, page, exactDependencyScanId ? { includeUsage: true } : undefined);
+    snapshot.scan.retainedBaseline = manifest?.latest_scan_id !== record.scan_id;
     if (snapshot.scan.retainedBaseline) {
-        const check = await getRecord<KvScanRecord>('ch_scan_runs', manifest.latest_scan_id);
+        const check = manifest ? await getRecord<KvScanRecord>('ch_scan_runs', manifest.latest_scan_id) : null;
         snapshot.latestCheck = check ? scanRecordToSummary(check) : null;
     }
+    return snapshot;
+}
+
+async function getSavedDependencySnapshot(scanId: string): Promise<InventorySnapshot> {
+    if (!/^scan-[A-Za-z0-9-]+$/.test(scanId)) { throw new Error('The saved scan identity is invalid.'); }
+    const snapshot = await getLatestSnapshot('dependency-explorer', scanId);
+    if (!snapshot) { throw new Error('The saved scan is unavailable.'); }
     return snapshot;
 }
 
@@ -2600,6 +2626,7 @@ async function runFullScan(
 export const splunkInventoryClient: InventoryClient = {
     isAvailable: () => Boolean(splunkdPath),
     getLatestSnapshot,
+    getSavedDependencySnapshot,
     listChangeSnapshots,
     getChangeSnapshot,
     runBoundedScan,

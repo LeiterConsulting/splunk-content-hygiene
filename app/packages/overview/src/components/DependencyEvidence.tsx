@@ -36,9 +36,15 @@ function scanDate(value: string): string {
     return Number.isFinite(time) ? new Date(time).toLocaleString() : 'Unknown';
 }
 
-export function DependencyEvidence({ evidence, onInspectSource }: {
+export interface UnresolvedReferenceLink {
+    href: string;
+    onClick: React.MouseEventHandler;
+}
+
+export function DependencyEvidence({ evidence, onInspectSource, unresolvedLink }: {
     evidence: ObjectDependencyEvidence;
     onInspectSource?: (objectId: string) => void;
+    unresolvedLink?: UnresolvedReferenceLink;
 }): React.ReactElement {
     const visibleKinds = relationshipKinds.filter(kind => ['configured', 'potential', 'unresolved'].includes(kind) ||
         evidence.directions.some(row => row.counts[kind] > 0));
@@ -61,7 +67,9 @@ export function DependencyEvidence({ evidence, onInspectSource }: {
             <SmallText>{evidence.limitation} App membership and ownership are not dependencies or activity.</SmallText>
             {date.olderPolicy ? <SmallText>This scan used an older coverage policy. The newer checks were not verified for this object.</SmallText> : null}
             {date.limited ? <SmallText>The overall scan was limited. Object coverage above describes only the checks recorded for the selected object.</SmallText> : null}
-            <SmallText><strong>Next evidence check: {evidence.next.title}.</strong> {evidence.next.detail}</SmallText>
+            <SmallText><strong>Next evidence check: </strong>{unresolvedLink && evidence.next.kind === 'references'
+                ? <RowButton to={unresolvedLink.href} onClick={unresolvedLink.onClick}>{evidence.next.title}</RowButton>
+                : <strong>{evidence.next.title}</strong>}. {evidence.next.detail}</SmallText>
             <CollapsiblePanel appearance="subtle" title="Show dependency coverage details" renderChildrenWhenCollapsed={false}>
                 <SmallText>Scan ID: {date.id} · Coverage policy: {date.coveragePolicy ?? 'Not recorded'}</SmallText>
                 {evidence.parserWarning ? <SmallText>Recorded parser example: {evidence.parserWarning}</SmallText> : null}

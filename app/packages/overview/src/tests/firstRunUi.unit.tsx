@@ -55,7 +55,7 @@ test('Explorer starts with membership evidence, opens the map on request, and do
     const user = userEvent.setup();
     window.history.replaceState(null, '', `/DependencyExplorer?object=${app.objectId}`);
     render(frame('dark', <DependencyPage {...props} />));
-    expect(screen.getByText(/2 app members · 0 incoming configuration links · 0 potential incoming links/)).toBeVisible();
+    expect(screen.getByText(/2 app membership links · 0 incoming configuration links · 0 potential incoming links/)).toBeVisible();
     expect(screen.getAllByText('App membership — not usage')).toHaveLength(2);
     expect(screen.queryByRole('region', { name: `Dependency graph centered on ${app.name}` })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show dependency map' }));

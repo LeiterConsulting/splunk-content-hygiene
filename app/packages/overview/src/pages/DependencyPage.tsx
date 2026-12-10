@@ -29,7 +29,7 @@ import {
     WorkspaceHeader,
 } from '../AppStyles';
 import { DependencyGraph } from '../components/DependencyGraph';
-import { DependencyEvidence } from '../components/DependencyEvidence';
+import { DependencyEvidence, UnresolvedReferenceLink } from '../components/DependencyEvidence';
 import { ObjectFinder } from '../components/ObjectFinder';
 import { ResultPagination } from '../components/ResultPagination';
 import { PageHeader } from '../components/PageHeader';
@@ -48,7 +48,7 @@ import { useEvidenceClock } from '../components/useEvidenceClock';
 import { StatusBadge } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { buildDependencyIndex } from '../services/dependencyGraph';
-import { dependencyEvidenceCsv, objectDependencyEvidence, relationshipKind, RelationshipKind } from '../services/objectDependencyEvidence';
+import { dependencyEvidenceCsv, objectDependencyEvidence, ObjectDependencyEvidence, readRelationshipKindFilter, relationshipKind, RelationshipKind, relationshipKindLabels, relationshipKinds, unresolvedReferenceNote } from '../services/objectDependencyEvidence';
 import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
 import { reviewStageOptions } from '../services/reviews';
@@ -76,6 +76,7 @@ const candidateFindingTypes = new Set([
     'repair_required',
 ]);
 const candidateStatuses: HealthStatus[] = ['dormant', 'orphaned', 'broken', 'unowned'];
+const RELATIONSHIP_HISTORY = 'contentHygieneRelationshipList';
 
 interface DependencyPageProps {
     snapshot: InventorySnapshot | null;
@@ -85,6 +86,7 @@ interface DependencyPageProps {
     onSaveReview: (input: ReviewInput) => Promise<ReviewRecord>;
     onDeleteReview: (objectId: string, expectedRevisionId?: string | null) => Promise<void>;
     onLocationChange?: () => void;
+    savedScanError?: string | null;
 }
 
 interface RelatedNode {
@@ -176,6 +178,7 @@ function exportRelationships(
     protection: ReadonlyMap<string, PolicyProtection>,
     contexts: ReadonlyMap<string, PathContextEvidence>,
     kinds: ReadonlyMap<string, RelationshipKind>,
+    unresolvedNotes: ReadonlyMap<string, string>,
 ): void {
     downloadCsv(
         `content-hygiene-dependencies-${selected.name}.csv`,
@@ -204,6 +207,7 @@ function exportRelationships(
             'Center app policy protection', 'Related app policy protection',
             'Directed relationship context (one hop)',
             'Relationship evidence kind',
+            'Unresolved reference reason',
         ],
         rows.map((row) => [
             selected.objectId,
@@ -232,6 +236,7 @@ function exportRelationships(
             JSON.stringify(protection.get(selected.objectId) ?? null), JSON.stringify(protection.get(row.objectId) ?? null),
             JSON.stringify(contexts.get(row.edge.edgeId) ?? null),
             kinds.get(row.edge.edgeId) ?? '',
+            unresolvedNotes.get(row.edge.edgeId) ?? '',
         ]),
     );
 }
@@ -343,6 +348,7 @@ export function DependencyPage({
     onSaveReview,
     onDeleteReview,
     onLocationChange,
+    savedScanError,
 }: DependencyPageProps): React.ReactElement {
     const { navigate } = useReviewNavigation();
     const policies = useContext(AppPolicyContext);
@@ -350,6 +356,7 @@ export function DependencyPage({
     const focusInspection = useRef(false);
     const [selectedId, setSelectedId] = useState(() => readQueryParam('object'));
     const [requestedScanId, setRequestedScanId] = useState(() => readQueryParam('scan'));
+    const [pinEvidenceScan, setPinEvidenceScan] = useState(() => readQueryParam('evidenceScan') === '1');
     const explorerPathname = useRef(window.location.pathname);
     const currentLocation = useRef(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     const [inspectedId, setInspectedId] = useState(() => readQueryParam('inspect'));
@@ -357,13 +364,15 @@ export function DependencyPage({
     const [direction, setDirection] = useState(() => readQueryParam('direction') || 'all');
     const [centerGroup, setCenterGroup] = useState(() => readQueryParam('group') || 'all');
     const [relatedGroup, setRelatedGroup] = useState(() => readQueryParam('related') || 'all');
+    const [kindFilter, setKindFilter] = useState(() => readRelationshipKindFilter(readQueryParam('kind')));
     const [tab, setTab] = useState(() =>
         ['impact', 'changes', 'object', 'review', 'context'].includes(readQueryParam('tab')) ? readQueryParam('tab') : 'relationships',
     );
     const [impactDepth, setImpactDepth] = useState(3);
     const [showCenterFilters, setShowCenterFilters] = useState(false);
-    const [showRelationshipFilters, setShowRelationshipFilters] = useState(false);
-    const [graphChoice, setGraphChoice] = useState<{ objectId: string; open: boolean } | null>(null);
+    const [showRelationshipFilters, setShowRelationshipFilters] = useState(() => kindFilter !== 'all');
+    const [graphChoice, setGraphChoice] = useState<{ objectId: string; filteredByKind: boolean; open: boolean } | null>(null);
+    const relationshipsFiltered = direction !== 'all' || relatedGroup !== 'all' || kindFilter !== 'all';
     const centerFilterLabel = showCenterFilters ? 'Hide object filters' : 'Filter objects';
     const relationshipFilterLabel = showRelationshipFilters ? 'Hide relationship filters' : 'Filter relationships';
     const [page, setPage] = useState(0);
@@ -411,18 +420,15 @@ export function DependencyPage({
             selected = eligible.find((item) => index.inbound.has(item.objectId) || index.outbound.has(item.objectId)) ?? eligible[0];
         }
     }
-    const counts = useMemo(() => {
-        const incoming = selected ? index.inbound.get(selected.objectId) ?? [] : [];
-        const outgoing = selected ? index.outbound.get(selected.objectId) ?? [] : [];
-        const memberCount = new Set(incoming.filter(edge => edge.relation === 'belongs_to').map(edge => edge.sourceId)).size;
-        const incomingLinks = incoming.filter(edge => edge.relation !== 'belongs_to' && edge.relation !== 'owned_by');
-        return { memberCount, incoming: incoming.length, outgoing: outgoing.length,
-            incomingPotential: incomingLinks.filter(edge => isPotentialRelation(edge.relation)).length,
-            incomingConfigured: incomingLinks.filter(edge => !isPotentialRelation(edge.relation)).length,
-            outgoingOther: outgoing.filter(edge => edge.relation !== 'belongs_to' && edge.relation !== 'owned_by').length };
-    }, [index, selected]);
+    const scan = snapshot?.scan;
+    const centerEvidence = useMemo(() => selected && scan ? objectDependencyEvidence(selected, index, scan, evidenceNow) : null,
+        [selected, index, scan, evidenceNow]);
+    const [incoming, outgoing] = centerEvidence?.directions ?? [];
+    const incomingCount = incoming ? Object.values(incoming.counts).reduce((sum, count) => sum + count, 0) : 0;
+    const outgoingCount = outgoing ? Object.values(outgoing.counts).reduce((sum, count) => sum + count, 0) : 0;
     const allows = useCallback(
         (id: string, edge: DependencyEdge) => {
+            if (kindFilter !== 'all' && relationshipKind(edge, index) !== kindFilter) { return false; }
             const item = index.objects.get(id);
             return (
                 relatedGroup === 'all' ||
@@ -431,54 +437,41 @@ export function DependencyPage({
                     : relatedGroup === 'broken' && edge.confidence !== 'unknown')
             );
         },
-        [index, relatedGroup, candidateIds, reviewByObject, freshness],
+        [index, relatedGroup, kindFilter, candidateIds, reviewByObject, freshness],
     );
     const relatedRows = useMemo<RelatedNode[]>(() => {
         if (!selected) {
             return [];
         }
-        const adjacent = [
-            ...(direction !== 'outbound' ? (index.inbound.get(selected.objectId) ?? []) : []),
-            ...(direction !== 'inbound' ? (index.outbound.get(selected.objectId) ?? []) : []),
-        ];
-        return Array.from(new Map(adjacent.map((edge) => [edge.edgeId, edge])).values())
-            .map((edge) => {
-                const outbound = edge.sourceId === selected.objectId;
-                const id = outbound ? edge.targetId : edge.sourceId;
+        const rowsFor = (linkDirection: RelatedNode['direction']): RelatedNode[] => {
+            if (direction !== 'all' && direction !== linkDirection) { return []; }
+            const adjacent = index[linkDirection].get(selected.objectId) ?? [];
+            return Array.from(new Map(adjacent.map(edge => [edge.edgeId, edge])).values()).flatMap(edge => {
+                const id = linkDirection === 'outbound' ? edge.targetId : edge.sourceId;
+                if (!allows(id, edge)) { return []; }
                 const item = index.objects.get(id);
-                return item
-                    ? {
-                          edge,
-                          objectId: id,
-                          name: item.name,
-                          objectType: item.objectType,
-                          healthStatus: item.healthStatus,
-                          contentObject: item,
-                          direction: outbound ? ('outbound' as const) : ('inbound' as const),
-                      }
-                    : unresolvedNode(edge, id, outbound ? 'outbound' : 'inbound');
-            })
-            .filter((row) => allows(row.objectId, row.edge))
-            .sort(
-                (a, b) =>
-                    a.direction.localeCompare(b.direction) ||
-                    a.name.localeCompare(b.name) ||
-                    a.edge.edgeId.localeCompare(b.edge.edgeId),
-            );
+                return [item ? { edge, objectId: id, name: item.name, objectType: item.objectType,
+                    healthStatus: item.healthStatus, contentObject: item, direction: linkDirection }
+                    : unresolvedNode(edge, id, linkDirection)];
+            }).sort((a, b) => a.name.localeCompare(b.name) || a.edge.edgeId.localeCompare(b.edge.edgeId));
+        };
+        return [...rowsFor('inbound'), ...rowsFor('outbound')];
     }, [selected, index, direction, allows]);
-    const graphEdges = useMemo(() => relatedRows.map((row) => row.edge), [relatedRows]);
+    const graphEdges = useMemo(() => Array.from(new Map(relatedRows.map(({ edge }) => [edge.edgeId, edge])).values()), [relatedRows]);
     const relationshipKindsById = useMemo(() => new Map(relatedRows.map(row => [row.edge.edgeId, relationshipKind(row.edge, index)])), [relatedRows, index]);
+    const unresolvedNotes = useMemo(() => new Map(relatedRows.flatMap(({ edge }) => relationshipKindsById.get(edge.edgeId) === 'unresolved'
+        ? [[edge.edgeId, unresolvedReferenceNote(edge, index)] as const] : [])), [relatedRows, index, relationshipKindsById]);
     let emptyRelationshipTitle = 'No relationships match these filters';
-    if (relatedGroup === 'all' && direction === 'inbound' && !counts.incoming) { emptyRelationshipTitle = 'No incoming links found in this scan'; }
-    else if (relatedGroup === 'all' && direction === 'outbound' && !counts.outgoing) { emptyRelationshipTitle = 'No outgoing links found in this scan'; }
-    else if (!counts.incoming && !counts.outgoing) { emptyRelationshipTitle = 'No links found in this scan'; }
-    const showGraph = graphChoice && graphChoice.objectId === selected?.objectId ? graphChoice.open :
-        selected?.objectType !== 'App' && relatedRows.length <= 12;
+    if (relatedGroup === 'all' && kindFilter === 'all' && direction === 'inbound' && !incomingCount) { emptyRelationshipTitle = 'No incoming links found in this scan'; }
+    else if (relatedGroup === 'all' && kindFilter === 'all' && direction === 'outbound' && !outgoingCount) { emptyRelationshipTitle = 'No outgoing links found in this scan'; }
+    else if (!incomingCount && !outgoingCount) { emptyRelationshipTitle = 'No links found in this scan'; }
+    const filteredByKind = kindFilter !== 'all';
+    const showGraph = graphChoice && graphChoice.objectId === selected?.objectId && graphChoice.filteredByKind === filteredByKind ? graphChoice.open :
+        !filteredByKind && selected?.objectType !== 'App' && relatedRows.length <= 12;
     const relationshipContexts = useMemo(() => {
         const tracker = createPathContextTracker(index.objects);
         return new Map(relatedRows.map(row => [row.edge.edgeId, tracker.path(row.edge.sourceId, [row.edge])]));
     }, [index, relatedRows]);
-    const scan = snapshot?.scan;
     let emptyTitle = 'No inventory scan results';
     let emptyExplanation = 'Run a full inventory scan in Settings to find objects and their dependencies.';
     if (snapshot) {
@@ -497,10 +490,12 @@ export function DependencyPage({
         emptyTitle = 'Loading inventory…';
         emptyExplanation = 'Your selected object will stay selected while the scan results load.';
     }
+    if (savedScanError) {
+        emptyTitle = 'Saved dependency evidence is unavailable';
+        emptyExplanation = savedScanError;
+    }
     const detailId = inspectedId || selected?.objectId || '';
     const detail = index.objects.get(detailId);
-    const centerEvidence = useMemo(() => selected && scan ? objectDependencyEvidence(selected, index, scan, evidenceNow) : null,
-        [selected, index, scan, evidenceNow]);
     const inspectedEvidence = useMemo(() => {
         if (detail?.objectId === selected?.objectId) { return centerEvidence; }
         return detail && scan ? objectDependencyEvidence(detail, index, scan, evidenceNow) : null;
@@ -523,6 +518,7 @@ export function DependencyPage({
     const impactTarget = useRef<HTMLDivElement>(null);
     const briefUsageTarget = useRef<HTMLDivElement>(null);
     const briefDecisionTarget = useRef<HTMLDivElement>(null);
+    const relationshipListTitle = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         if (focusInspection.current && tab === 'object') {
             inspectionTitle.current?.focus({ preventScroll: true });
@@ -544,6 +540,8 @@ export function DependencyPage({
             direction,
             group: centerGroup,
             related: relatedGroup,
+            kind: filteredByKind ? kindFilter : '',
+            evidenceScan: pinEvidenceScan ? '1' : '',
             inspect: inspectedId,
             tab,
         };
@@ -558,13 +556,15 @@ export function DependencyPage({
         currentLocation.current = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', currentLocation.current);
         onLocationChange?.();
-    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, inspectedId, tab, onLocationChange]);
+    }, [selectedId, selected?.objectId, requestedScanId, scan?.scanId, query, direction, centerGroup, relatedGroup, kindFilter, filteredByKind, pinEvidenceScan, inspectedId, tab, onLocationChange]);
 
     useEffect(() => {
         const restoreRequest = (): void => {
             if (window.location.pathname !== explorerPathname.current) { return; }
             const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
             const params = readQueryParams();
+            const restoredKind = readRelationshipKindFilter(params.get('kind'));
+            const listState = window.history.state?.[RELATIONSHIP_HISTORY];
             // Keep URL and visible center aligned if a review draft blocks Back.
             window.history.replaceState(window.history.state, '', currentLocation.current);
             navigate(() => {
@@ -572,13 +572,17 @@ export function DependencyPage({
                 window.history.replaceState(window.history.state, '', destination);
                 setSelectedId(params.get('object') ?? '');
                 setRequestedScanId(params.get('scan') ?? '');
+                setPinEvidenceScan(params.get('evidenceScan') === '1');
                 setQuery(params.get('query') ?? '');
                 setDirection(params.get('direction') || 'all');
                 setCenterGroup(params.get('group') || 'all');
                 setRelatedGroup(params.get('related') || 'all');
+                setKindFilter(restoredKind);
+                setShowRelationshipFilters(typeof listState?.filtersOpen === 'boolean' ? listState.filtersOpen : restoredKind !== 'all');
                 const requestedTab = params.get('tab') ?? '';
                 setTab(['impact', 'changes', 'object', 'review', 'context'].includes(requestedTab) ? requestedTab : 'relationships');
-                setInspectedId(params.get('inspect') ?? ''); setTrail([]); setPage(0);
+                setInspectedId(params.get('inspect') ?? ''); setTrail(Array.isArray(listState?.trail) ? listState.trail : []);
+                setPage(Number.isSafeInteger(listState?.page) && listState.page >= 0 ? listState.page : 0);
             });
         };
         window.addEventListener('popstate', restoreRequest);
@@ -602,7 +606,7 @@ export function DependencyPage({
         setQuery('');
         setPage(0);
         setTab('relationships');
-        if (resetScope) { setDirection('all'); setRelatedGroup('all'); }
+        if (resetScope) { setDirection('all'); setRelatedGroup('all'); setKindFilter('all'); }
     });
     const inspect = (id: string, nextTab = 'object'): void => {
         const action = (): void => {
@@ -613,12 +617,42 @@ export function DependencyPage({
         };
         if (id === detailId) { action(); } else { navigate(action); }
     };
+    const resetRelationshipFilters = (): void => {
+        setRelatedGroup('all'); setDirection('all'); setKindFilter('all'); setPage(0);
+    };
+    const unresolvedLinkFor = (evidence: ObjectDependencyEvidence | null): UnresolvedReferenceLink | undefined => {
+        if (evidence?.next.kind !== 'references') { return undefined; }
+        const { objectId, scan: savedScan } = evidence;
+        const params = readQueryParams();
+        Object.entries({ object: objectId, scan: savedScan.id, tab: 'relationships', direction: 'all', group: 'all', related: 'all', kind: 'unresolved', evidenceScan: '1' })
+            .forEach(([key, value]) => params.set(key, value));
+        params.delete('inspect'); params.delete('query');
+        const href = `${explorerPathname.current}?${serializeQuery(params)}`;
+        if (tab === 'relationships' && selectedId === objectId && kindFilter === 'unresolved' && direction === 'all' && relatedGroup === 'all') {
+            return undefined;
+        }
+        return { href, onClick: (event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+            event.preventDefault();
+            event.stopPropagation();
+            navigate(() => {
+                if (href !== currentLocation.current) {
+                    const { state } = window.history;
+                    try {
+                        window.history.replaceState({ ...state, [RELATIONSHIP_HISTORY]: { page: currentPage, filtersOpen: showRelationshipFilters, trail } }, '', currentLocation.current);
+                        window.history.pushState({ ...state, [RELATIONSHIP_HISTORY]: { page: 0, filtersOpen: true, trail } }, '', href);
+                    } catch { window.location.assign(href); return; }
+                }
+                setSelectedId(objectId); setRequestedScanId(savedScan.id); setInspectedId(''); setQuery(''); setTab('relationships');
+                setCenterGroup('all'); setRelatedGroup('all'); setDirection('all'); setKindFilter('unresolved'); setPage(0); setShowRelationshipFilters(true); setPinEvidenceScan(true);
+                focusInvestigation(() => relationshipListTitle.current, objectId);
+            });
+        } };
+    };
     const clear = (): void => navigate(() => {
         setCenterGroup('all');
-        setRelatedGroup('all');
-        setDirection('all');
+        resetRelationshipFilters();
         setQuery('');
-        setPage(0);
     });
     const briefAction = (action: BriefAction): void => {
         if (action === 'scan') { navigate(() => navigateToView('settings')); return; }
@@ -627,7 +661,7 @@ export function DependencyPage({
             navigate(() => {
                 if (selected && selected.objectId !== detail.objectId) { setTrail(current => [...current, selected.objectId]); }
                 setSelectedId(detail.objectId); setRequestedScanId(scan?.scanId ?? '');
-                setInspectedId(''); setCenterGroup('all'); setRelatedGroup('all'); setDirection('all'); setQuery(''); setPage(0); setTab('relationships');
+                setInspectedId(''); setCenterGroup('all'); resetRelationshipFilters(); setQuery(''); setTab('relationships');
             });
             return;
         }
@@ -641,6 +675,12 @@ export function DependencyPage({
         app: detail?.app ?? detailReview?.app ?? 'Unverified namespace' }} object={detail} scan={scan} review={detailReview}
         reviewsVerified={policies.reviewsVerified} protection={policies.protection.get(detailId)} onAction={briefAction}
         dependencyEvidence={tab === 'relationships' && detailId === selected.objectId ? centerEvidence : null} /> : null;
+    let emptyAction = <StyledButton onClick={clear}>Reset dependency scope</StyledButton>;
+    if (requestedOutsideGroup && !isLoading) {
+        emptyAction = <StyledButton $primary onClick={() => navigate(() => setCenterGroup('all'))}>Show requested object</StyledButton>;
+    } else if (savedScanError) {
+        emptyAction = <StyledButton onClick={() => navigate(() => navigateToView('dependencies'))}>Open latest inventory</StyledButton>;
+    }
     return (
         <>
             <PageHeader
@@ -650,7 +690,7 @@ export function DependencyPage({
                     selected ? (
                         <ExportMenu label="Export investigation" items={[
                             { label: 'Filtered relationships CSV', disabled: !relatedRows.length,
-                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts, relationshipKindsById) },
+                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts, relationshipKindsById, unresolvedNotes) },
                             { label: 'Filtered relationships JSON', disabled: !relatedRows.length,
                                 onClick: () =>
                                     downloadJson('content-hygiene-dependencies.json', {
@@ -662,6 +702,7 @@ export function DependencyPage({
                                         relationships: relatedRows.map((row) => ({
                                             ...row,
                                             evidenceKind: relationshipKindsById.get(row.edge.edgeId),
+                                            unresolvedReason: unresolvedNotes.get(row.edge.edgeId) ?? null,
                                             pathContext: relationshipContexts.get(row.edge.edgeId),
                                             appPolicyProtection: policies.protection.get(row.objectId) ?? null,
                                             usageValidity: row.contentObject
@@ -738,7 +779,7 @@ export function DependencyPage({
                 <ObjectFinder label="Find an object" objects={eligible} query={query} current={selected} disabled={isLoading || !snapshot}
                     onQuery={setQuery} onPick={(item) => navigate(() => {
                         setSelectedId(item.objectId); setRequestedScanId(scan?.scanId ?? ''); setInspectedId('');
-                        setTrail([]); setQuery(''); setPage(0); setTab('relationships');
+                        setTrail([]); setQuery(''); setPage(0); setKindFilter('all'); setTab('relationships');
                     })} />
                 <StyledButton aria-expanded={showCenterFilters} onClick={() => setShowCenterFilters((value) => !value)}>
                     {centerFilterLabel}{!showCenterFilters && centerGroup !== 'all' ? ' (active)' : ''}
@@ -758,9 +799,7 @@ export function DependencyPage({
                             <strong>{emptyTitle}</strong>
                             <p>{emptyExplanation}</p>
                             {selectedId ? <p style={{ overflowWrap: 'anywhere' }}>Requested identity: {selectedId}</p> : null}
-                            {requestedOutsideGroup && !isLoading ? (
-                                <StyledButton $primary onClick={() => navigate(() => setCenterGroup('all'))}>Show requested object</StyledButton>
-                            ) : <StyledButton onClick={clear}>Reset dependency scope</StyledButton>}
+                            {emptyAction}
                         </div>
                     </EmptyState>
                 </Card>
@@ -771,10 +810,11 @@ export function DependencyPage({
                             <div>
                                 <SmallText>Dependency graph center</SmallText>
                                 <DetailTitle>{selected.name}</DetailTitle>
-                                <p>{selected.objectType} · {selected.app} · {selected.objectType === 'App'
-                                    ? `${counts.memberCount} app members · ${counts.incomingConfigured} incoming configuration links · ${counts.incomingPotential} potential incoming links · ${counts.outgoingOther} other outgoing links`
-                                    : `${counts.incoming} incoming links · ${counts.outgoing} outgoing links`}</p>
-                                {selected.objectType === 'App' && counts.memberCount ? <SmallText>App membership shows where content belongs, not whether it ran or used another object.</SmallText> : null}
+                                <p>{selected.objectType} · {selected.app} · {selected.objectType === 'App' && incoming
+                                    ? `${incoming.counts.membership} app membership links · ${incoming.counts.configured} incoming configuration links · ${incoming.counts.potential} potential incoming links · ${incoming.counts.unresolved} unresolved incoming references · `
+                                    : `${incomingCount} incoming ${incomingCount === 1 ? 'link' : 'links'} · `}
+                                    {outgoingCount} outgoing {outgoingCount === 1 ? 'link' : 'links'}</p>
+                                {selected.objectType === 'App' && incoming?.counts.membership ? <SmallText>App membership shows where content belongs, not whether it ran or used another object.</SmallText> : null}
                                 <StatusBadge status={selected.healthStatus} />
                                 <div><AppRetentionLabel objectId={selected.objectId} /></div>
                                 {detailId !== selected.objectId ? <SmallText>
@@ -824,11 +864,11 @@ export function DependencyPage({
                                             {relatedRows.length === 1 ? '' : 's'}
                                         </CardTitle>
                                         <ButtonRow>{relatedRows.length ? <StyledButton aria-expanded={showGraph}
-                                            onClick={() => setGraphChoice({ objectId: selected.objectId, open: !showGraph })}>
+                                            onClick={() => setGraphChoice({ objectId: selected.objectId, filteredByKind, open: !showGraph })}>
                                             {showGraph ? 'Hide dependency map' : 'Show dependency map'}
                                         </StyledButton> : null}<StyledButton aria-expanded={showRelationshipFilters}
                                             onClick={() => setShowRelationshipFilters((value) => !value)}>
-                                            {relationshipFilterLabel}{!showRelationshipFilters && (direction !== 'all' || relatedGroup !== 'all') ? ' (active)' : ''}
+                                            {relationshipFilterLabel}{!showRelationshipFilters && relationshipsFiltered ? ' (active)' : ''}
                                         </StyledButton></ButtonRow>
                                     </CardHeader>
                                     <CardBody>
@@ -845,12 +885,16 @@ export function DependencyPage({
                                             <FilterField>Related-object group<Select value={relatedGroup} onChange={(event) => {
                                                 setRelatedGroup(event.currentTarget.value); setPage(0);
                                             }}>{groupOptions('All related results')}</Select></FilterField>
-                                            {direction !== 'all' || relatedGroup !== 'all' ? <StyledButton onClick={() => {
-                                                setDirection('all'); setRelatedGroup('all'); setPage(0);
-                                            }}>Reset relationship filters</StyledButton> : null}
+                                            <FilterField>Evidence kind<Select value={kindFilter} onChange={(event) => {
+                                                setKindFilter(readRelationshipKindFilter(event.currentTarget.value)); setPage(0);
+                                            }}>
+                                                <option value="all">All evidence kinds</option>
+                                                {relationshipKinds.map(kind => <option key={kind} value={kind}>{relationshipKindLabels[kind]}</option>)}
+                                            </Select></FilterField>
+                                            {relationshipsFiltered ? <StyledButton onClick={resetRelationshipFilters}>Reset relationship filters</StyledButton> : null}
                                         </FilterBar> : null}
                                         {tab === 'relationships' && centerEvidence ? <SpacedBlock><DependencyEvidence key={centerEvidence.objectId}
-                                            evidence={centerEvidence} onInspectSource={(id) => inspect(id)} /></SpacedBlock> : null}
+                                            evidence={centerEvidence} onInspectSource={(id) => inspect(id)} unresolvedLink={unresolvedLinkFor(centerEvidence)} /></SpacedBlock> : null}
                                         {relatedRows.length && showGraph ? (
                                             <DependencyGraph
                                                 key={selected.objectId}
@@ -869,12 +913,10 @@ export function DependencyPage({
                                                         {emptyRelationshipTitle}
                                                     </strong>
                                                     <p>
-                                                        {direction === 'inbound' && !counts.incoming && counts.outgoing ? `The scan found ${counts.outgoing} outgoing links. ` : ''}
+                                                        {direction === 'inbound' && !incomingCount && outgoingCount ? `The scan found ${outgoingCount} outgoing links. ` : ''}
                                                         No matching links does not mean there is no impact.
                                                     </p>
-                                                    {direction !== 'all' || relatedGroup !== 'all' ? <StyledButton onClick={() => {
-                                                        setRelatedGroup('all'); setDirection('all'); setPage(0);
-                                                    }}>Show both directions and all groups</StyledButton> : null}
+                                                    {relationshipsFiltered ? <StyledButton onClick={resetRelationshipFilters}>Show all relationships</StyledButton> : null}
                                                 </div>
                                             </EmptyState>
                                         ) : null}
@@ -884,8 +926,8 @@ export function DependencyPage({
                                     <SpacedBlock>
                                         <Card>
                                             <CardHeader>
-                                                <CardTitle>
-                                                    Relationship details
+                                                <CardTitle ref={relationshipListTitle} tabIndex={-1} data-investigation-object-id={selected.objectId}>
+                                                    {kindFilter === 'unresolved' ? 'Unresolved references' : 'Relationship details'}
                                                 </CardTitle>
                                                 <ResultPagination
                                                     page={currentPage}
@@ -910,7 +952,7 @@ export function DependencyPage({
                                                     </thead>
                                                     <tbody>
                                                         {pageRows.map((row) => (
-                                                            <tr key={row.edge.edgeId}>
+                                                            <tr key={`${row.direction}:${row.edge.edgeId}`}>
                                                                 <td>
                                                                     <RowButton
                                                                         onClick={() =>
@@ -944,11 +986,11 @@ export function DependencyPage({
                                                                         status={row.healthStatus}
                                                                     />
                                                                 </td>
-                                                                <td>
+                                                                <td style={{ overflowWrap: 'anywhere' }}>
                                                                     {row.edge.evidence}
-                                                                    <SmallText>
-                                                                        {row.edge.sourceLocation}
-                                                                    </SmallText>
+                                                                    {unresolvedNotes.has(row.edge.edgeId) ? <SmallText>{unresolvedNotes.get(row.edge.edgeId)}</SmallText> : null}
+                                                                    {row.edge.sourceLocation ? <SmallText>Source: {row.edge.sourceLocation}</SmallText> : null}
+                                                                    {!row.edge.sourceLocation && unresolvedNotes.has(row.edge.edgeId) ? <SmallText>Source location was not recorded.</SmallText> : null}
                                                                     {relationshipContexts.get(row.edge.edgeId) ? <SmallText>{PATH_CONTEXT_LABELS[relationshipContexts.get(row.edge.edgeId)!.status]}</SmallText> : null}
                                                                 </td>
                                                                 <td>
@@ -983,6 +1025,7 @@ export function DependencyPage({
                                         analysis={impact}
                                         dependencyEvidence={tab === 'impact' ? inspectedEvidence ?? undefined : undefined}
                                         onInspectEvidenceSource={(id) => inspect(id)}
+                                        unresolvedLink={tab === 'impact' ? unresolvedLinkFor(inspectedEvidence) : undefined}
                                         depth={impactDepth}
                                         onDepthChange={setImpactDepth}
                                         onDrillTo={drillTo}
@@ -1113,7 +1156,9 @@ export function DependencyPage({
                                 <Card><CardHeader><CardTitle>Review {detail?.name ?? 'unresolved target'}</CardTitle></CardHeader><CardBody>
                                     <div ref={briefDecisionTarget} tabIndex={-1} aria-label="Review decision details" data-investigation-object-id={detailId}>
                                     {detail ? <ReviewEditor key={detail.objectId} contentObject={detail} review={detailReview}
-                                        scanId={snapshot?.scan.scanId ?? ''} canWrite={canWriteReviews}
+                                        scanId={snapshot?.scan.scanId ?? ''} canWrite={canWriteReviews && !pinEvidenceScan}
+                                        readOnlyReason={pinEvidenceScan ? <>This saved-scan investigation is read-only. <RowButton type="button"
+                                            onClick={() => navigate(() => navigateToView('dependencies', { object: detailId, tab: 'review' }))}>Open latest inventory to review</RowButton></> : undefined}
                                         onSave={onSaveReview} onDelete={onDeleteReview} />
                                         : <InlineNotice>Unresolved targets cannot be added to the library. Inspect source evidence and namespace coverage first.</InlineNotice>}
                                     </div>

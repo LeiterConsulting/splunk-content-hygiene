@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.1 — 2026-12-10 (build 123)
+
+- Follow **Inspect the unresolved references** to the exact saved scan and a list
+  filtered to unresolved links. The list and exports show the captured source
+  location and the reason when recorded. Back returns to the previous view.
+- Use the same evidence classification in Explorer summaries and exports;
+  unresolved references are not counted as configured or potential links.
+
 ## 1.18.0 — 2026-12-10 (build 121)
 
 - Explain dependency counts and object-scoped scan limits in Explorer and

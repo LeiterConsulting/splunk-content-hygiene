@@ -296,6 +296,14 @@ scans cannot supply evidence they did not capture. A new scan may help with
 stale results; it does not fix denied access, unsupported syntax, or ambiguous
 references by itself.
 
+When the next check is **Inspect the unresolved references**, select it to open
+the full list for that object and saved scan. The list starts with only
+unresolved links, in both directions. Each row shows the captured source
+location and the reason when recorded. You can refine the **Evidence kind**
+filter or reset it. Browser Back restores the previous investigation. If a
+saved evidence link has expired, Explorer says so rather than loading a
+different scan. Use the latest inventory to edit a saved decision.
+
 Use **Export investigation → Dependency evidence CSV or JSON** to export this
 same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
 Relationship and impact JSON also include it. The filtered relationship export

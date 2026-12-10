@@ -9,7 +9,7 @@ import { AppPolicyProvider } from './components/AppPolicyContext';
 import { getHygieneAccess } from './services/access';
 import { splunkInventoryClient } from './services/inventory';
 import { splunkReviewClient } from './services/reviews';
-import { ComparisonExplorerParams, navigateToView, viewPath } from './utils/navigation';
+import { ComparisonExplorerParams, navigateToView, readQueryParams, viewPath } from './utils/navigation';
 import {
     AppPage,
     InventoryClient,
@@ -153,6 +153,10 @@ function ContentHygieneWorkspace({
     const [reviewLoadError, setReviewLoadError] = useState<string | null>(null);
     const [isLoadingSnapshot, setIsLoadingSnapshot] = useState(inventoryClient.isAvailable());
     const [isLoadingReviews, setIsLoadingReviews] = useState(reviewClient.isAvailable());
+    const [savedDependencyScan] = useState(() => {
+        const params = readQueryParams();
+        return page === 'dependency-explorer' && params.get('evidenceScan') === '1' ? params.get('scan') ?? '' : null;
+    });
 
     const handleScanCompleted = (completed: InventorySnapshot): void => {
         setSnapshot(completed);
@@ -167,8 +171,9 @@ function ContentHygieneWorkspace({
 
         let isActive = true;
         setIsLoadingSnapshot(true);
-        inventoryClient
-            .getLatestSnapshot(page)
+        const load = savedDependencyScan === null ? inventoryClient.getLatestSnapshot(page)
+            : inventoryClient.getSavedDependencySnapshot?.(savedDependencyScan) ?? Promise.reject(new Error('Saved dependency evidence is unavailable.'));
+        load
             .then((latestSnapshot) => {
                 if (isActive) {
                     setSnapshot(latestSnapshot);
@@ -193,7 +198,7 @@ function ContentHygieneWorkspace({
         return () => {
             isActive = false;
         };
-    }, [inventoryClient, page]);
+    }, [inventoryClient, page, savedDependencyScan]);
 
     useEffect(() => {
         if (!reviewClient.isAvailable()) {
@@ -305,6 +310,7 @@ function ContentHygieneWorkspace({
                     onSaveReview={handleSaveReview}
                     onDeleteReview={handleDeleteReview}
                     onLocationChange={onExplorerLocationChange}
+                    savedScanError={savedDependencyScan !== null ? snapshotLoadError : undefined}
                 />
             );
             break;

@@ -30,7 +30,7 @@ import { useSelectionFocus } from './useSelectionFocus';
 import { AlternativePathPanel } from './AlternativePathPanel';
 import { DependencyIndex } from '../services/dependencyGraph';
 import { ObjectDependencyEvidence } from '../services/objectDependencyEvidence';
-import { DependencyEvidence } from './DependencyEvidence';
+import { DependencyEvidence, UnresolvedReferenceLink } from './DependencyEvidence';
 
 interface RemovalImpactPanelProps {
     index?: DependencyIndex;
@@ -38,6 +38,7 @@ interface RemovalImpactPanelProps {
     analysis: RemovalImpactAnalysis;
     dependencyEvidence?: ObjectDependencyEvidence;
     onInspectEvidenceSource?: (objectId: string) => void;
+    unresolvedLink?: UnresolvedReferenceLink;
     depth: number;
     onDepthChange: (depth: number) => void;
     onDrillTo: (objectId: string) => void;
@@ -87,6 +88,7 @@ export function RemovalImpactPanel({
     analysis,
     dependencyEvidence,
     onInspectEvidenceSource,
+    unresolvedLink,
     depth,
     onDepthChange,
     onDrillTo,
@@ -193,7 +195,8 @@ export function RemovalImpactPanel({
                     </DefinitionList>
                 </CardBody>
             </Card>
-            {dependencyEvidence ? <DependencyEvidence evidence={dependencyEvidence} onInspectSource={onInspectEvidenceSource} /> : null}
+            {dependencyEvidence ? <DependencyEvidence evidence={dependencyEvidence} onInspectSource={onInspectEvidenceSource}
+                unresolvedLink={unresolvedLink} /> : null}
 
             {contextItem ? <Card aria-label="Selected impact witness context" data-investigation-workspace>
                 <CardHeader>

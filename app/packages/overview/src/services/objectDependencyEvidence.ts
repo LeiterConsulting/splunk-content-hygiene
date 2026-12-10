@@ -19,6 +19,10 @@ const MAX_REASONS = 8;
 const CATALOG_PREFIX = 'Potential source catalogs are incomplete: ';
 export const relationshipKinds = ['configured', 'potential', 'unresolved', 'membership', 'ownership'] as const;
 export type RelationshipKind = typeof relationshipKinds[number];
+export type RelationshipKindFilter = RelationshipKind | 'all';
+export function readRelationshipKindFilter(value: string | null): RelationshipKindFilter {
+    return relationshipKinds.find(kind => kind === value) ?? 'all';
+}
 export const relationshipKindLabels: Record<RelationshipKind, string> = {
     configured: 'Configured', potential: 'Potential', unresolved: 'Unresolved', membership: 'App membership', ownership: 'Ownership',
 };
@@ -44,6 +48,22 @@ export function relationshipKind(edge: DependencyEdge, index: DependencyIndex): 
     if (edge.relation === 'belongs_to') { return 'membership'; }
     if (edge.relation === 'owned_by') { return 'ownership'; }
     return isPotentialRelation(edge.relation) ? 'potential' : 'configured';
+}
+
+/** Only describe the outcome the saved resolver recorded. A missing receipt is
+ * not evidence of target absence. Older snapshots remain readable as-is. */
+export function unresolvedReferenceNote(edge: DependencyEdge, index: DependencyIndex): string {
+    if (index.ambiguousEdgeIds.has(edge.edgeId)) { return 'Conflicting records for this reference.'; }
+    if (edge.evidence.endsWith('; namespace visibility or multiple candidates prevent deterministic resolution')) {
+        return 'The saved scan could not distinguish namespace visibility from multiple possible matches.';
+    }
+    if (edge.evidence.endsWith('; no matching target was found in the complete collector result')) {
+        return 'No matching target was found in the complete catalog read by this scan.';
+    }
+    if (edge.evidence.endsWith('; target inventory is incomplete or non-authoritative, so absence cannot be asserted')) {
+        return 'The saved scan could not verify its target inventory; this does not mean the target is missing.';
+    }
+    return 'The saved scan did not record why the binding could not be verified.';
 }
 
 function countOrNull(value: number | undefined): number | null {

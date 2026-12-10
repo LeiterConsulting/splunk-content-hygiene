@@ -34,6 +34,10 @@ coverage details** to see what the scan checked, any incomplete sources, and
 the references it could not resolve. A new scan can address age, but does not
 by itself fix permissions, unsupported syntax, or ambiguous references.
 
+If **Inspect the unresolved references** opens an unavailable-scan notice, the
+saved graph has expired, is unreadable, or exceeds the investigation limit.
+**Open latest inventory** is an explicit choice to use different evidence.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

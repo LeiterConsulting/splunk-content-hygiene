@@ -78,6 +78,18 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.1 Saved unresolved-reference investigations
+
+Build 123 was checked on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+Keyboard activation opened the matching rows for the exact object and saved
+scan. One Back restored the original scope and Removal impact. The older-scan
+links reopened their own evidence, and an unavailable scan did not fall back to
+the latest inventory. Twelve downloaded CSV and JSON files matched saved edge
+identities or source locations and the reported scan. Existing review, policy,
+scan and app settings records were unchanged. Original themes were restored.
+Neither instance restarted, and no new scan or customer-content edit was needed.
+No new runtime qualification was performed on 10.2.5 or 10.6.
+
 ### 1.18.0 Dependency evidence
 
 The exact build 121 archive passed 1,346 automated checks and the portable

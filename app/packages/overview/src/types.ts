@@ -510,6 +510,7 @@ export interface InventoryClient {
     isAvailable: () => boolean;
     cancelScan?: () => void;
     getLatestSnapshot: (page?: AppPage) => Promise<InventorySnapshot | null>;
+    getSavedDependencySnapshot?: (scanId: string) => Promise<InventorySnapshot>;
     listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;

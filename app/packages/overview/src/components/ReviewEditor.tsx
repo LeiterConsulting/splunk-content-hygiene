@@ -27,6 +27,7 @@ interface ReviewEditorProps {
     review: ReviewRecord | null;
     scanId: string;
     canWrite: boolean;
+    readOnlyReason?: React.ReactNode;
     onSave: (input: ReviewInput) => Promise<ReviewRecord>;
     onDelete: (objectId: string, expectedRevisionId?: string | null) => Promise<void>;
     showHistory?: boolean;
@@ -45,6 +46,7 @@ export function ReviewEditor({
     review: suppliedReview,
     scanId,
     canWrite,
+    readOnlyReason,
     onSave,
     onDelete,
     showHistory = true,
@@ -279,7 +281,7 @@ export function ReviewEditor({
                     </> : null}
                 </ButtonRow>
             </WorkflowForm>
-            {!canWrite ? <SmallText>To edit a review, you need the Content Hygiene reviewer or operator role, and the library must load successfully.</SmallText> : null}
+            {!canWrite ? <SmallText>{readOnlyReason ?? 'To edit a review, you need the Content Hygiene reviewer or operator role, and the library must load successfully.'}</SmallText> : null}
             {review && !canCapture ? <SmallText>To save new evidence, this object must appear in a recent, verified scan.</SmallText> : null}
             {(message || error) && (
                 <InlineNotice role={error ? 'alert' : 'status'}>{error ?? message}</InlineNotice>

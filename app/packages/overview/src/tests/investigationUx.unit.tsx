@@ -77,26 +77,34 @@ test.each(['light', 'dark'] as const)('drafts survive evidence/history tabs and 
         <ReviewLibraryPage {...pageProps} loadError={null} />
     </ReviewWorkflowContext.Provider>));
     await user.click(screen.getByRole('button', { name: 'Alpha' }));
-    await user.click(screen.getByRole('tab', { name: 'Review decision' }));
-    const note = screen.getByRole('textbox', { name: 'Investigation note' });
-    await user.type(note, ' - unsaved findings');
-    await user.click(screen.getByRole('tab', { name: 'Evidence & changes' }));
-    expect(screen.getByRole('region', { name: 'Changes since review' })).toBeVisible();
+    const panel = within(screen.getByRole('complementary', { name: 'Review details for Alpha' }));
+    const navigation = within(screen.getByRole('navigation', { name: 'Review navigation' }));
+    await user.click(panel.getByRole('tab', { name: 'Review decision' }));
+    const note = panel.getByRole('textbox', { name: 'Investigation note' });
+    // Exercise the real input handler once: this scenario tests draft retention,
+    // not per-keystroke behavior. The other draft-guard tests still type.
+    await user.click(note);
+    await user.keyboard('{End}');
+    await user.paste(' - unsaved findings');
+    expect(note).toHaveValue('Alpha saved rationale - unsaved findings');
+    await user.click(panel.getByRole('tab', { name: 'Evidence & changes' }));
+    expect(panel.getByRole('region', { name: 'Changes since review' })).toBeVisible();
     expect(note).not.toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Show additional views' }));
-    await user.click(screen.getByRole('tab', { name: 'Revision history' }));
+    await user.click(panel.getByRole('button', { name: 'Show additional views' }));
+    await user.click(panel.getByRole('tab', { name: 'Revision history' }));
     expect(history).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Show saved revisions' }));
+    await user.click(panel.getByRole('button', { name: 'Show saved revisions' }));
     await waitFor(() => expect(history).toHaveBeenCalledWith(objects[0].objectId, undefined));
-    await user.click(screen.getByRole('tab', { name: 'Review decision' }));
-    expect(screen.getByRole('textbox', { name: 'Investigation note' })).toBe(note);
+    await user.click(panel.getByRole('tab', { name: 'Review decision' }));
+    expect(panel.getByRole('textbox', { name: 'Investigation note' })).toBe(note);
     expect(note).toHaveValue('Alpha saved rationale - unsaved findings');
-    await user.click(screen.getByRole('button', { name: 'Next review' }));
+    await user.click(navigation.getByRole('button', { name: 'Next review' }));
+    const dialog = within(screen.getByRole('dialog'));
     expect(screen.getByRole('dialog')).toHaveTextContent('Leave unsaved review changes?');
-    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await user.click(dialog.getByRole('button', { name: 'Keep editing' }));
     expect(note).toHaveValue('Alpha saved rationale - unsaved findings');
-    await user.click(screen.getByRole('button', { name: 'Next review' }));
-    await user.click(screen.getByRole('button', { name: 'Discard draft and continue' }));
+    await user.click(navigation.getByRole('button', { name: 'Next review' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard draft and continue' }));
     expect(screen.getByRole('heading', { name: 'Beta' })).toHaveFocus();
     await user.click(screen.getByRole('tab', { name: 'Review decision' }));
     expect(screen.getByRole('textbox', { name: 'Investigation note' })).toHaveValue('Beta saved rationale');

@@ -291,6 +291,34 @@ test('detail pages bound evidence-heavy KV reads without changing snapshot ident
     expect(summaryReads[0]).toMatchObject({ limit: '1000', fields: 'source:0,configuration_fingerprint:0,review_evidence:0,caller_context:0' });
 });
 
+test('a pinned dependency link reads only its retained graph or reports it unavailable', async () => {
+    sourceSearch = '`initial-macro`';
+    const original = await splunkInventoryClient.runFullScan();
+    sourceSearch = '`later-macro`';
+    const latest = await splunkInventoryClient.runFullScan();
+    expect(latest.scan.scanId).not.toBe(original.scan.scanId);
+    requests = [];
+    const retained = await splunkInventoryClient.getSavedDependencySnapshot!(original.scan.scanId);
+    expect(retained.scan.scanId).toBe(original.scan.scanId);
+    expect(retained.edges).toEqual(original.edges);
+    expect(retained.usage).toBeNull();
+    expect(requests.every(row => row.method === 'GET' && row.path.includes('/storage/collections/data/'))).toBe(true);
+    expect(requests.filter(row => /\/ch_(objects|edges|findings)$/.test(row.path)).every(row => JSON.parse(row.query!).scan_id === original.scan.scanId)).toBe(true);
+    collections.get('ch_scan_runs')!.get(original.scan.scanId)!.evidence_retired = true;
+    requests = [];
+    await expect(splunkInventoryClient.getSavedDependencySnapshot!(original.scan.scanId)).rejects.toThrow('no longer available');
+    expect(requests).toHaveLength(2);
+});
+
+test('a quick scan can be reopened exactly only while it is the published baseline', async () => {
+    const quick = await splunkInventoryClient.runBoundedScan();
+    const result = await splunkInventoryClient.getSavedDependencySnapshot!(quick.scan.scanId);
+    expect(result.scan.scanType).toBe('bounded');
+    expect(result.edges).toEqual(quick.edges);
+    await splunkInventoryClient.runFullScan();
+    await expect(splunkInventoryClient.getSavedDependencySnapshot!(quick.scan.scanId)).rejects.toThrow('no longer available');
+});
+
 test('caller-context diagnostics survive a full scan and cached reads without review or customer writes', async () => {
     sourceSearch = '`scope` host=$node$ OR sourcetype=x';
     const originalReview = { _key: 'preserved', object_id: 'saved_search::example::Daily', note: 'Original rationale', revision_id: 'original' };
