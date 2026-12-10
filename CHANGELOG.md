@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.18.0 — 2026-12-10 (build 121)
+
+- Explain dependency counts and object-scoped scan limits in Explorer and
+  Removal impact. Separate configured, potential, unresolved, membership and
+  ownership records; export the same evidence in CSV and JSON without changing
+  removal blockers, saved decisions, or collector behavior.
+- Use the same ranked object finder to add a starting object to In-use Content
+  without a separate picker or confirmation button.
+
 ## 1.17.2 — 2026-12-10 (build 120)
 
 - Make comparison drill-through use a single navigation to Explorer so Back

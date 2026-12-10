@@ -8,6 +8,19 @@ import { knowledgeFixture } from './knowledgeFixtures';
 import { fieldInvestigationFixture } from './fieldFixtures';
 import { BRIEF_REASON_LIMIT, investigationBrief } from '../services/investigationBrief';
 import { briefFixture } from './investigationBriefFixtures';
+import { objectDependencyEvidence, relationshipKinds } from '../services/objectDependencyEvidence';
+import { buildDependencyIndex } from '../services/dependencyGraph';
+
+test('direct dependency evidence export retains the scoped direction, category counts, and bounded witnesses', () => {
+    const schema = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../schemas/object-dependency-evidence.schema.json'), 'utf8'));
+    const { item, data, now } = briefFixture();
+    const report = objectDependencyEvidence(item, buildDependencyIndex(data.objects, data.edges), data.scan, now);
+    expect(Object.keys(report).sort()).toEqual([...schema.required].sort());
+    expect(report.directions.map(row => row.direction)).toEqual(schema.properties.directions.prefixItems.map((entry: { properties: { direction: { const: string } } }) => entry.properties.direction.const));
+    expect(schema.$defs.direction.properties.counts.required).toEqual(relationshipKinds);
+    expect(schema.$defs.direction.properties.unresolvedExamples.maxItems).toBe(5);
+    expect(schema.properties.next.properties.kind.enum).toContain(report.next.kind);
+});
 
 test('brief export schema keeps derived facts, nullable unknowns and display bounds separate from saved state', () => {
     const schema = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../schemas/investigation-brief.schema.json'), 'utf8'));

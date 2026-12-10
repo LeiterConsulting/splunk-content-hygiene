@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/splunk-content-hygiene/object-dependency-evidence.schema.json",
+  "title": "Content Hygiene direct dependency evidence export",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "objectId", "objectName", "app", "scan", "directions", "parserWarning", "next", "limitation"],
+  "properties": {
+    "version": { "const": 1 },
+    "objectId": { "type": "string" },
+    "objectName": { "type": "string" },
+    "app": { "type": "string" },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "capturedAt", "current", "limited", "retainedBaseline", "coveragePolicy", "olderPolicy"],
+      "properties": {
+        "id": { "type": "string" },
+        "capturedAt": { "type": "string" },
+        "current": { "type": "boolean" },
+        "limited": { "type": "boolean" },
+        "retainedBaseline": { "type": "boolean" },
+        "coveragePolicy": { "type": ["string", "null"] },
+        "olderPolicy": { "type": "boolean" }
+      }
+    },
+    "directions": {
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        { "$ref": "#/$defs/direction", "properties": { "direction": { "const": "inbound" } } },
+        { "$ref": "#/$defs/direction", "properties": { "direction": { "const": "outbound" } } }
+      ],
+      "items": false
+    },
+    "parserWarning": { "$ref": "#/$defs/nullableDetail" },
+    "next": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "title", "detail"],
+      "properties": {
+        "kind": { "enum": ["references", "catalog", "source", "snapshot", "scope_limit", "checked_scope"] },
+        "title": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    },
+    "limitation": { "type": "string" }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "nullableCount": { "type": ["integer", "null"], "minimum": 0 },
+    "nullableDetail": { "type": ["string", "null"], "maxLength": 640 },
+    "direction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["direction", "coverage", "counts", "summary", "limitation", "reasons", "catalogs", "sourceCount", "sourceExamples", "unresolvedExamples"],
+      "properties": {
+        "direction": { "enum": ["inbound", "outbound"] },
+        "coverage": { "enum": ["checked", "partial", "unavailable", "not_recorded"] },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["configured", "potential", "unresolved", "membership", "ownership"],
+          "properties": {
+            "configured": { "$ref": "#/$defs/count" }, "potential": { "$ref": "#/$defs/count" },
+            "unresolved": { "$ref": "#/$defs/count" }, "membership": { "$ref": "#/$defs/count" },
+            "ownership": { "$ref": "#/$defs/count" }
+          }
+        },
+        "summary": { "type": "string" },
+        "limitation": { "$ref": "#/$defs/nullableDetail" },
+        "reasons": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 640 } },
+        "catalogs": { "type": "array", "items": { "$ref": "#/$defs/catalog" } },
+        "sourceCount": { "$ref": "#/$defs/nullableCount" },
+        "sourceExamples": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/source" } },
+        "unresolvedExamples": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/reference" } }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "status", "nativeRead", "nativeVisibleTotal", "detail"],
+      "properties": {
+        "id": { "type": "string" }, "label": { "type": "string" },
+        "status": { "enum": ["access_denied", "limited", "incomplete", "not_recorded"] },
+        "nativeRead": { "$ref": "#/$defs/nullableCount" }, "nativeVisibleTotal": { "$ref": "#/$defs/nullableCount" },
+        "detail": { "$ref": "#/$defs/nullableDetail" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "app"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "app": { "type": "string" } }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sourceName", "targetId", "targetName", "sourceLocation", "evidence", "reason"],
+      "properties": {
+        "id": { "type": "string" }, "sourceName": { "type": "string" },
+        "targetId": { "type": "string" }, "targetName": { "type": "string" },
+        "sourceLocation": { "$ref": "#/$defs/nullableDetail" }, "evidence": { "type": "string", "maxLength": 640 },
+        "reason": { "enum": ["conflicting_records", "ambiguous_scope", "not_verified"] }
+      }
+    }
+  }
+}

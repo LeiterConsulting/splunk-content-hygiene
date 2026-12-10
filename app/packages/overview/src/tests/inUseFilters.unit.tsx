@@ -104,8 +104,7 @@ test.each(['light', 'dark'] as const)('switching to explicit roots cannot strand
     await choose(user, 'Included app', 'lookup_app');
     await choose(user, 'Starting set', 'Explicitly selected objects');
     expect(screen.getByRole('combobox', { name: 'Included app' })).toHaveTextContent('All apps');
-    await choose(user, 'Starting object', 'Observed · Dashboard · dashboard_app');
-    await user.click(screen.getByRole('button', { name: 'Add starting object' }));
+    await choose(user, 'Add a starting object', 'Observed Dashboard · dashboard_app');
     expect(screen.getByRole('heading', { name: '1 objects shown' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Observed' })).toBeVisible();
 });
@@ -114,8 +113,7 @@ test('returning to an in-use history entry restores roots and the inspected row'
     const user = userEvent.setup();
     const { unmount } = render(frame(data, 'dark'));
     await choose(user, 'Starting set', 'Explicitly selected objects');
-    await choose(user, 'Starting object', 'Observed · Dashboard · dashboard_app');
-    await user.click(screen.getByRole('button', { name: 'Add starting object' }));
+    await choose(user, 'Add a starting object', 'Observed Dashboard · dashboard_app');
     await user.click(screen.getByRole('button', { name: 'Observed' }));
     const original = window.history.state;
     unmount();

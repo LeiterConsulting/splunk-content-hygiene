@@ -1,0 +1,85 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SplunkThemeProvider } from '@splunk/themes';
+import { DependencyPage } from '../pages/DependencyPage';
+import { downloadCsv } from '../utils/downloadCsv';
+import { downloadJson } from '../utils/downloadJson';
+import { briefFixture } from './investigationBriefFixtures';
+import { edge, object } from './milestoneFixtures';
+
+jest.mock('../utils/downloadCsv', () => ({ downloadCsv: jest.fn() }));
+jest.mock('../utils/downloadJson', () => ({ downloadJson: jest.fn() }));
+
+beforeEach(() => { jest.clearAllMocks(); window.history.replaceState(null, '', '/DependencyExplorer'); });
+
+test.each(['light', 'dark'] as const)('explains a filtered zero without hiding unfiltered evidence and exports it in %s', async scheme => {
+    const user = userEvent.setup();
+    const { item, data, saved } = briefFixture('Macro', 'subject');
+    const caller = object('caller');
+    data.objects.push(caller);
+    data.edges.push(edge(caller.objectId, item.objectId));
+    data.scan.warnings = ['Macros: Forbidden', 'Lookup definitions: Forbidden'];
+    data.scan.status = 'partial';
+    item.reviewEvidence!.coverage!.inbound = { status: 'partial', digest: 'limited', sourceCount: 0, sourceObjectIds: [],
+        reasons: ['Potential source catalogs are incomplete: macros.'] };
+    window.history.replaceState(null, '', '/DependencyExplorer?object=subject&direction=outbound');
+    const onSaveReview = jest.fn(); const onDeleteReview = jest.fn();
+    render(<SplunkThemeProvider family="enterprise" colorScheme={scheme}>
+        <DependencyPage snapshot={data} isLoading={false} reviews={[saved]} canWriteReviews onSaveReview={onSaveReview} onDeleteReview={onDeleteReview} />
+    </SplunkThemeProvider>);
+    const panel = () => within(screen.getByRole('region', { name: 'Dependency evidence' }));
+    expect(screen.getByText('No outgoing links found in this scan')).toBeVisible();
+    const incoming = within(panel().getByRole('region', { name: 'Incoming dependency evidence' }));
+    expect(incoming.getByText('Incoming · Partial coverage')).toBeVisible();
+    expect(incoming.getByText('1')).toBeVisible();
+    expect(panel().getByText('Macros: access denied.')).toBeVisible();
+    expect(panel().getByText('No dependency references found in the checked scope.')).toBeVisible();
+    const expand = panel().getByRole('button', { name: 'Show dependency coverage details' });
+    expand.focus(); await user.keyboard('{Enter}');
+    expect(panel().getByText(/Potential source catalogs are incomplete: macros/)).toBeVisible();
+    expect(panel().queryByText(/Lookup definitions/)).not.toBeInTheDocument();
+    const exportMenu = async (format: string) => {
+        await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+        await user.click(screen.getByRole('menuitem', { name: `Dependency evidence ${format}` }));
+    };
+    await exportMenu('JSON');
+    expect(downloadJson).toHaveBeenCalledWith('content-hygiene-dependency-evidence.json', expect.objectContaining({
+        objectId: item.objectId, directions: [expect.objectContaining({ counts: expect.objectContaining({ configured: 1 }),
+            catalogs: [expect.objectContaining({ id: 'macros', status: 'access_denied' })] }), expect.objectContaining({ coverage: 'checked' })],
+    }));
+    const exported = jest.mocked(downloadJson).mock.calls[0][1];
+    await user.click(screen.getByRole('button', { name: 'Assess removal impact' }));
+    expect(panel().getByText('Macros: access denied.')).toBeVisible();
+    expect(screen.getByText('Do not plan removal yet.')).toBeVisible();
+    await exportMenu('CSV');
+    const [filename, columns, rows] = jest.mocked(downloadCsv).mock.calls[0];
+    expect(filename).toBe('content-hygiene-dependency-evidence.csv');
+    expect(rows[0][columns.indexOf('Configured')]).toBe(1);
+    expect(rows[0][columns.indexOf('Main coverage limit')]).toBe('Macros: access denied.');
+    await exportMenu('JSON');
+    expect(jest.mocked(downloadJson).mock.calls[1][1]).toEqual(exported);
+    expect(onSaveReview).not.toHaveBeenCalled(); expect(onDeleteReview).not.toHaveBeenCalled();
+}, 20000);
+
+test('impact evidence and its export follow the inspected object rather than the map center', async () => {
+    const user = userEvent.setup();
+    const { item, data } = briefFixture('Macro', 'center');
+    const peer = object('linked lookup', 'Lookup Definition');
+    data.objects.push(peer);
+    data.edges.push(edge(item.objectId, peer.objectId, 'uses_lookup'));
+    window.history.replaceState(null, '', '/DependencyExplorer?object=center&inspect=linked%20lookup&tab=impact');
+    render(<SplunkThemeProvider family="enterprise" colorScheme="light">
+        <DependencyPage snapshot={data} isLoading={false} reviews={[]} canWriteReviews={false} onSaveReview={jest.fn()} onDeleteReview={jest.fn()} />
+    </SplunkThemeProvider>);
+    const evidence = within(screen.getByRole('region', { name: 'Dependency evidence' }));
+    expect(evidence.getByText(/linked lookup · example · Scan collected/)).toBeVisible();
+    expect(evidence.getByText('Incoming · Coverage not recorded')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Export investigation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Full removal impact JSON' }));
+    expect(downloadJson).toHaveBeenCalledWith('content-hygiene-impact.json', expect.objectContaining({
+        selectedObject: expect.objectContaining({ objectId: peer.objectId }),
+        dependencyEvidence: expect.objectContaining({ objectId: peer.objectId,
+            directions: [expect.objectContaining({ coverage: 'not_recorded', counts: expect.objectContaining({ configured: 1 }) }), expect.anything()] }),
+    }));
+});

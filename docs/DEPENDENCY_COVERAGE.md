@@ -53,6 +53,15 @@ or grant customer-content write access just to clear a coverage warning.
    its qualified namespace? Duplicate candidates, private shadows, missing scope
    or omitted inheritance remain unknown rather than guessed bindings.
 
+The object-level **Dependency evidence** projection in Explorer and Removal
+impact reads the existing graph and scan receipts. Incoming and outgoing
+counts separate configured links, potential links, unresolved references, app
+membership, and ownership. Collection failures are associated with an object
+only when its stored coverage names the affected catalog. Access and limit
+labels require corroborating scan evidence; zero stored results are not a
+successful check. This summary does not change the collector or parser policy,
+graph traversal, confidence, scoring, or removal readiness.
+
 For supported ordinary SPL references, visible local versus exported definitions
 follow the resolver's documented namespace rules. Explicit navigation routes and
 named menu views use their exact app and case: a same-name exported view in

@@ -233,10 +233,11 @@ warning. Archived or unverifiable persisted decisions are not accepted as roots.
 verified app-policy roots, not activity roots. Missing/unverifiable policy scope
 remains a blocker to cleanup but does not fabricate verified required objects.
 
-Use **Explicitly selected objects** to choose one or more exact starting identities
-without claiming usage. **Required content report** on an Explorer center opens
-that identity directly. The picker shows 200 matches; refine its search to reach
-other objects. Missing identities are disclosed, not replaced with a default.
+Use **Explicitly selected objects**, then type into **Add a starting object**.
+Choosing a search result adds that exact identity without claiming usage.
+**Required content report** on an Explorer center opens that identity directly.
+Refine the search if there are more than 40 matches. Missing identities are
+disclosed, not replaced with a default.
 
 The report follows all supported outbound dependency hops, including macro,
 lookup and lookup-file chains, deduplicates identities, and handles cycles. App
@@ -276,6 +277,32 @@ dynamic, external and ad-hoc consumers may require more content. Missing activit
 or absence from this list never establishes inactivity or removal eligibility.
 
 ## Dependency Explorer
+
+### Dependency evidence
+
+The **Dependency evidence** section uses the full set of direct links in the
+saved scan, even when the relationship list or graph is filtered. It separates
+configured references, potential matches, unresolved references, app membership,
+and ownership. These are relationship records, not unique consumers or observed
+executions. The Relationships tab reports on the graph center; Removal impact
+reports on the object being assessed, which can be a different object.
+
+Compare the incoming and outgoing coverage labels. **Checked within supported
+scope** describes a recorded check, not full runtime coverage. **Partial**,
+**Unavailable**, or **Not recorded** means a zero count is not a verified
+absence. Expand **Show dependency coverage details** for the saved source
+status, parser examples, or unresolved target and namespace evidence. Older
+scans cannot supply evidence they did not capture. A new scan may help with
+stale results; it does not fix denied access, unsupported syntax, or ambiguous
+references by itself.
+
+Use **Export investigation → Dependency evidence CSV or JSON** to export this
+same summary, even with zero results. See the [JSON format](../schemas/object-dependency-evidence.schema.json).
+Relationship and impact JSON also include it. The filtered relationship export
+still contains only matching rows. These
+checks do not run a scan, change a score or removal blocker, or write a decision.
+
+### Find and follow related objects
 
 Use **Find an object** to switch the center of the investigation. Typing only
 changes search results; the current object remains selected until you choose
@@ -892,14 +919,15 @@ returns to the normal page and restores focus. If Details is open, the first
 Escape closes only Details; a second exits the full-window workspace. All controls
 use native Splunk themes and make no scan, review save or customer-content write.
 
-The **Relationships** tab puts consumers on the left and dependencies on the
-right. Inspect a card to update its details without changing the center. Use
+The **Relationships** map puts incoming links on the left and outgoing links on
+the right. A link is not proof of usage. Inspect a card to update its details
+without changing the center. Use
 **Center on this object** or table **Drill in** to continue the path. High-degree
 relationships group by app or type; expand groups in batches of twelve or
 choose individual objects. Zoom, fit the center, and scroll/keyboard-pan inside
 the contained map. The map discloses represented and omitted counts; the
-paginated evidence table and full filtered exports remain available. The center
-picker shows up to 200 matches; refine its search to reach any other object.
+paginated evidence table and full filtered exports remain available. The object
+finder shows up to 40 matches at a time; refine its search to find other objects.
 Filters and the reset action remain available even when a group is empty.
 
 Detailed graph cards wrap names across three lines and reserve a separate area for status

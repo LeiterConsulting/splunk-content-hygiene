@@ -29,11 +29,15 @@ import { PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { useSelectionFocus } from './useSelectionFocus';
 import { AlternativePathPanel } from './AlternativePathPanel';
 import { DependencyIndex } from '../services/dependencyGraph';
+import { ObjectDependencyEvidence } from '../services/objectDependencyEvidence';
+import { DependencyEvidence } from './DependencyEvidence';
 
 interface RemovalImpactPanelProps {
     index?: DependencyIndex;
     selected: ContentObject;
     analysis: RemovalImpactAnalysis;
+    dependencyEvidence?: ObjectDependencyEvidence;
+    onInspectEvidenceSource?: (objectId: string) => void;
     depth: number;
     onDepthChange: (depth: number) => void;
     onDrillTo: (objectId: string) => void;
@@ -81,6 +85,8 @@ export function RemovalImpactPanel({
     index,
     selected,
     analysis,
+    dependencyEvidence,
+    onInspectEvidenceSource,
     depth,
     onDepthChange,
     onDrillTo,
@@ -123,7 +129,13 @@ export function RemovalImpactPanel({
                     <InlineNotice>
                         <strong>{analysis.readinessLabel}.</strong> {analysis.summary}
                     </InlineNotice>
-                    {nextBlockingStep ? (
+                    {nextBlockingStep?.phase === 'validate' && dependencyEvidence && analysis.truncated ? <SmallText>
+                        <strong>Check next: </strong>The impact traversal reached a depth or work limit. Inspect individual branches; the direct evidence below does not establish the full impact.
+                    </SmallText> : null}
+                    {nextBlockingStep?.phase === 'validate' && dependencyEvidence && !analysis.truncated ? <SmallText>
+                        <strong>Check next: </strong>{dependencyEvidence.next.title}. This evidence check does not change the removal blocker.
+                    </SmallText> : null}
+                    {nextBlockingStep && (nextBlockingStep.phase !== 'validate' || !dependencyEvidence) ? (
                         <SmallText><strong>Check next: </strong>{nextBlockingStep.title}</SmallText>
                     ) : null}
                     {analysis.policyAffectedCount > 0 ? <InlineNotice>Check app-wide protection for {analysis.policyAffectedCount} affected objects before planning cleanup. This is separate from impact scores and individual decisions.</InlineNotice> : null}
@@ -181,6 +193,7 @@ export function RemovalImpactPanel({
                     </DefinitionList>
                 </CardBody>
             </Card>
+            {dependencyEvidence ? <DependencyEvidence evidence={dependencyEvidence} onInspectSource={onInspectEvidenceSource} /> : null}
 
             {contextItem ? <Card aria-label="Selected impact witness context" data-investigation-workspace>
                 <CardHeader>

@@ -22,6 +22,7 @@ import {
     TableScroller,
 } from '../AppStyles';
 import { ExportMenu } from '../components/ExportMenu';
+import { ObjectFinder } from '../components/ObjectFinder';
 import { PageHeader } from '../components/PageHeader';
 import { ResultPagination } from '../components/ResultPagination';
 import { SummaryMetric } from '../components/SummaryMetric';
@@ -156,7 +157,7 @@ export function InUseContentPage({
     const now = useEvidenceClock();
     const [restored] = useState(() => readInvestigationHistory<{
         mode: string; startIds: string[]; activity: InUseOptions['activity']; includeRetained: boolean; successfulOnly: boolean;
-        findStart: string; pickerId: string; type: string; app: string; query: string; page: number; inspectedId: string;
+        findStart: string; type: string; app: string; query: string; page: number; inspectedId: string;
     }>('inuse'));
     const [mode, setMode] = useState(restored.mode ?? (readQueryParam('object') ? 'selected' : 'evidence'));
     const [startIds, setStartIds] = useState<string[]>(() =>
@@ -168,14 +169,13 @@ export function InUseContentPage({
     const [includeRetained, setIncludeRetained] = useState(restored.includeRetained ?? true);
     const [successfulOnly, setSuccessfulOnly] = useState(restored.successfulOnly ?? false);
     const [findStart, setFindStart] = useState(restored.findStart ?? '');
-    const [pickerId, setPickerId] = useState(restored.pickerId ?? '');
     const [type, setType] = useState(restored.type ?? 'all');
     const [app, setApp] = useState(restored.app ?? 'all');
     const [query, setQuery] = useState(restored.query ?? '');
     const [filterNotice, setFilterNotice] = useState('');
     const [page, setPage] = useState(restored.page ?? 0);
     const [inspectedId, setInspectedId] = useState(restored.inspectedId ?? '');
-    useInvestigationHistory('inuse', { mode, startIds, activity, includeRetained, successfulOnly, findStart, pickerId,
+    useInvestigationHistory('inuse', { mode, startIds, activity, includeRetained, successfulOnly, findStart,
         type, app, query, page, inspectedId });
     const [requestedScanId] = useState(() => readQueryParam('scan'));
     const pathIndex = useMemo(() => snapshot ? buildDependencyIndex(snapshot.objects, snapshot.edges) : null, [snapshot]);
@@ -224,17 +224,10 @@ export function InUseContentPage({
         () => new Map(report?.rows.map((row) => [row.objectId, row]) ?? []),
         [report],
     );
-    const matches = useMemo(
-        () =>
-            (snapshot?.objects ?? [])
-                .filter((object) =>
-                    `${object.name} ${object.app} ${object.objectType}`
-                        .toLowerCase()
-                        .includes(findStart.trim().toLowerCase()),
-                )
-                .slice(0, 200),
-        [snapshot, findStart],
-    );
+    const availableStarts = useMemo(() => {
+        const chosen = new Set(startIds);
+        return (snapshot?.objects ?? []).filter(object => !chosen.has(object.objectId));
+    }, [snapshot, startIds]);
     const typeOptions = useMemo(() => Object.keys(report?.groups ?? {}), [report]);
     const appOptions = useMemo(
         () => [...new Set(report?.rows.map((row) => row.app) ?? [])].sort(),
@@ -388,46 +381,14 @@ export function InUseContentPage({
                         </Checkbox>
                     </>
                 ) : (
-                    <>
-                        <FilterField>
-                            Find starting object
-                            <Input
-                                type="search"
-                                value={findStart}
-                                placeholder="Name, app, or type"
-                                onChange={(event) => {
-                                    setFindStart(event.currentTarget.value);
-                                    setPickerId('');
-                                }}
-                            />
-                        </FilterField>
-                        <FilterField>
-                            Starting object
-                            <Select
-                                value={pickerId}
-                                onChange={(event) => setPickerId(event.currentTarget.value)}
-                            >
-                                <option value="" disabled>
-                                    Choose an exact starting object
-                                </option>
-                                {matches.map((object) => (
-                                    <option key={object.objectId} value={object.objectId}>
-                                        {object.name} · {object.objectType} · {object.app}
-                                    </option>
-                                ))}
-                            </Select>
-                        </FilterField>
-                        <StyledButton
-                            disabled={!objects.has(pickerId) || startIds.includes(pickerId)}
-                            onClick={() => {
-                                setStartIds((current) => [...current, pickerId]);
-                                setPickerId('');
-                                setPage(0);
-                            }}
-                        >
-                            Add starting object
-                        </StyledButton>
-                    </>
+                    <ObjectFinder label="Add a starting object" objects={availableStarts} query={findStart} disabled={isLoading || !snapshot}
+                        scopeHelp="Choose a search result to add it. This does not mean it was used."
+                        onQuery={setFindStart} onPick={(chosen) => {
+                            setStartIds(current => current.includes(chosen.objectId) ? current : [...current, chosen.objectId]);
+                            setFindStart('');
+                            setInspectedId('');
+                            setPage(0);
+                        }} />
                 )}
             </FilterBar>
             <div role="status" aria-live="polite" aria-atomic="true">
@@ -454,9 +415,6 @@ export function InUseContentPage({
                                 Choose an object to see what it depends on.
                             </p>
                         ) : null}
-                        <p>
-                            The picker shows up to 200 matches. Narrow your search if needed. Selecting an object does not mean it was used.
-                        </p>
                     </ButtonRow>
                 </Card>
             ) : (

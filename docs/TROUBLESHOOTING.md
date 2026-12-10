@@ -21,6 +21,19 @@ link can take two Back presses. Content Hygiene 1.17.2 fixes this: one Back
 restores the same scan pair and open finding. Unsaved review edits still prompt
 before you leave Explorer.
 
+## Dependency evidence and the relationship list show different counts
+
+**Dependency evidence** counts all direct links to and from the named object in
+the saved scan. Direction and group filters only change the list and map. If
+you opened a related object, check the name on **Removal impact**: it can differ
+from the graph center. Use **Dependency evidence CSV or JSON** for unfiltered
+counts, and **Filtered relationships** for the rows matching your filters.
+
+Zero is not proof that nothing depends on an object. Open **Show dependency
+coverage details** to see what the scan checked, any incomplete sources, and
+the references it could not resolve. A new scan can address age, but does not
+by itself fix permissions, unsupported syntax, or ambiguous references.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

@@ -29,6 +29,7 @@ import {
     WorkspaceHeader,
 } from '../AppStyles';
 import { DependencyGraph } from '../components/DependencyGraph';
+import { DependencyEvidence } from '../components/DependencyEvidence';
 import { ObjectFinder } from '../components/ObjectFinder';
 import { ResultPagination } from '../components/ResultPagination';
 import { PageHeader } from '../components/PageHeader';
@@ -47,6 +48,7 @@ import { useEvidenceClock } from '../components/useEvidenceClock';
 import { StatusBadge } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { buildDependencyIndex } from '../services/dependencyGraph';
+import { dependencyEvidenceCsv, objectDependencyEvidence, relationshipKind, RelationshipKind } from '../services/objectDependencyEvidence';
 import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
 import { reviewStageOptions } from '../services/reviews';
@@ -173,6 +175,7 @@ function exportRelationships(
     reviewByObject: Map<string, ReviewRecord>,
     protection: ReadonlyMap<string, PolicyProtection>,
     contexts: ReadonlyMap<string, PathContextEvidence>,
+    kinds: ReadonlyMap<string, RelationshipKind>,
 ): void {
     downloadCsv(
         `content-hygiene-dependencies-${selected.name}.csv`,
@@ -200,6 +203,7 @@ function exportRelationships(
             'Field relationship provenance', 'Center declared field facts', 'Related declared field facts',
             'Center app policy protection', 'Related app policy protection',
             'Directed relationship context (one hop)',
+            'Relationship evidence kind',
         ],
         rows.map((row) => [
             selected.objectId,
@@ -227,6 +231,7 @@ function exportRelationships(
             row.contentObject?.fieldLineage ? JSON.stringify(row.contentObject.fieldLineage) : '',
             JSON.stringify(protection.get(selected.objectId) ?? null), JSON.stringify(protection.get(row.objectId) ?? null),
             JSON.stringify(contexts.get(row.edge.edgeId) ?? null),
+            kinds.get(row.edge.edgeId) ?? '',
         ]),
     );
 }
@@ -462,6 +467,7 @@ export function DependencyPage({
             );
     }, [selected, index, direction, allows]);
     const graphEdges = useMemo(() => relatedRows.map((row) => row.edge), [relatedRows]);
+    const relationshipKindsById = useMemo(() => new Map(relatedRows.map(row => [row.edge.edgeId, relationshipKind(row.edge, index)])), [relatedRows, index]);
     let emptyRelationshipTitle = 'No relationships match these filters';
     if (relatedGroup === 'all' && direction === 'inbound' && !counts.incoming) { emptyRelationshipTitle = 'No incoming links found in this scan'; }
     else if (relatedGroup === 'all' && direction === 'outbound' && !counts.outgoing) { emptyRelationshipTitle = 'No outgoing links found in this scan'; }
@@ -493,6 +499,13 @@ export function DependencyPage({
     }
     const detailId = inspectedId || selected?.objectId || '';
     const detail = index.objects.get(detailId);
+    const centerEvidence = useMemo(() => selected && scan ? objectDependencyEvidence(selected, index, scan, evidenceNow) : null,
+        [selected, index, scan, evidenceNow]);
+    const inspectedEvidence = useMemo(() => {
+        if (detail?.objectId === selected?.objectId) { return centerEvidence; }
+        return detail && scan ? objectDependencyEvidence(detail, index, scan, evidenceNow) : null;
+    }, [detail, selected?.objectId, index, scan, evidenceNow, centerEvidence]);
+    const exportEvidence = tab === 'relationships' ? centerEvidence : inspectedEvidence;
     const impact = useMemo(
         () =>
             detail && scan
@@ -626,7 +639,8 @@ export function DependencyPage({
     const brief = selected && tab !== 'impact' ? <InvestigationBrief identity={{ objectId: detailId,
         name: detail?.name ?? unresolved?.name ?? detailId, objectType: detail?.objectType ?? unresolved?.objectType ?? 'Unresolved identity',
         app: detail?.app ?? detailReview?.app ?? 'Unverified namespace' }} object={detail} scan={scan} review={detailReview}
-        reviewsVerified={policies.reviewsVerified} protection={policies.protection.get(detailId)} onAction={briefAction} /> : null;
+        reviewsVerified={policies.reviewsVerified} protection={policies.protection.get(detailId)} onAction={briefAction}
+        dependencyEvidence={tab === 'relationships' && detailId === selected.objectId ? centerEvidence : null} /> : null;
     return (
         <>
             <PageHeader
@@ -636,16 +650,18 @@ export function DependencyPage({
                     selected ? (
                         <ExportMenu label="Export investigation" items={[
                             { label: 'Filtered relationships CSV', disabled: !relatedRows.length,
-                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts) },
+                                onClick: () => exportRelationships(selected, relatedRows, reviewByObject, policies.protection, relationshipContexts, relationshipKindsById) },
                             { label: 'Filtered relationships JSON', disabled: !relatedRows.length,
                                 onClick: () =>
                                     downloadJson('content-hygiene-dependencies.json', {
                                         exportedAt: new Date().toISOString(),
                                         scanId: snapshot?.scan.scanId,
                                         centerObject: selected,
+                                        dependencyEvidence: centerEvidence,
                                         centerAppPolicyProtection: policies.protection.get(selected.objectId) ?? null,
                                         relationships: relatedRows.map((row) => ({
                                             ...row,
+                                            evidenceKind: relationshipKindsById.get(row.edge.edgeId),
                                             pathContext: relationshipContexts.get(row.edge.edgeId),
                                             appPolicyProtection: policies.protection.get(row.objectId) ?? null,
                                             usageValidity: row.contentObject
@@ -654,6 +670,12 @@ export function DependencyPage({
                                         })),
                                     })
                                 },
+                            { label: 'Dependency evidence CSV', disabled: !exportEvidence, onClick: () => {
+                                if (exportEvidence) { const csv = dependencyEvidenceCsv(exportEvidence); downloadCsv('content-hygiene-dependency-evidence.csv', csv.columns, csv.rows); }
+                            } },
+                            { label: 'Dependency evidence JSON', disabled: !exportEvidence, onClick: () => {
+                                if (exportEvidence) { downloadJson('content-hygiene-dependency-evidence.json', exportEvidence); }
+                            } },
                             { label: 'Full removal impact CSV', disabled: !detail || !impact,
                                 onClick: () => { if (detail && impact) { exportRemovalImpact(detail, impact); } } },
                             { label: 'Full removal impact JSON', disabled: !detail || !impact, onClick: () => {
@@ -663,6 +685,7 @@ export function DependencyPage({
                                         scanId: snapshot?.scan.scanId,
                                         selectedObject: detail,
                                         usageValidity: usageValidity(detail),
+                                        dependencyEvidence: inspectedEvidence,
                                         analysis: impact,
                                     });
                                 }
@@ -826,6 +849,8 @@ export function DependencyPage({
                                                 setDirection('all'); setRelatedGroup('all'); setPage(0);
                                             }}>Reset relationship filters</StyledButton> : null}
                                         </FilterBar> : null}
+                                        {tab === 'relationships' && centerEvidence ? <SpacedBlock><DependencyEvidence key={centerEvidence.objectId}
+                                            evidence={centerEvidence} onInspectSource={(id) => inspect(id)} /></SpacedBlock> : null}
                                         {relatedRows.length && showGraph ? (
                                             <DependencyGraph
                                                 key={selected.objectId}
@@ -910,7 +935,8 @@ export function DependencyPage({
                                                                             ' ',
                                                                         )}
                                                                     </div>
-                                                                    {isPotentialRelation(row.edge.relation) ? <SmallText>Potential — not observed execution</SmallText> : null}
+                                                                    {relationshipKindsById.get(row.edge.edgeId) === 'unresolved' ? <SmallText>Unresolved — binding not verified</SmallText> : null}
+                                                                    {relationshipKindsById.get(row.edge.edgeId) === 'potential' ? <SmallText>Potential — not observed execution</SmallText> : null}
                                                                 </td>
                                                                 <td>
                                                                     {row.edge.confidence}
@@ -955,6 +981,8 @@ export function DependencyPage({
                                         index={index}
                                         selected={detail}
                                         analysis={impact}
+                                        dependencyEvidence={tab === 'impact' ? inspectedEvidence ?? undefined : undefined}
+                                        onInspectEvidenceSource={(id) => inspect(id)}
                                         depth={impactDepth}
                                         onDepthChange={setImpactDepth}
                                         onDrillTo={drillTo}

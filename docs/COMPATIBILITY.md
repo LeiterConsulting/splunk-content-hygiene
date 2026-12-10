@@ -78,6 +78,26 @@ decisions, app retention policies, retained scans, and app settings were
 unchanged. Neither instance was restarted. No customer content was changed.
 This build was not retested on 10.2.5 or qualified on 10.6.
 
+### 1.18.0 Dependency evidence
+
+The exact build 121 archive passed 1,346 automated checks and the portable
+archive checks. AppInspect pre-cert reported no errors, failures, or future
+failures, with three advisories and one skip.
+
+Light and Dark checks on Enterprise 10.2.8 and 10.4.4 used existing full scans.
+Incoming and outgoing counts agreed with the saved graph, including separate
+membership, configured, potential, and unresolved examples. An empty filtered
+relationship list did not change the evidence shown or exported. Keyboard
+access to coverage details, consistency with Removal impact, and the new
+In-use object finder were checked. Actual CSV and JSON downloads matched each
+other and the saved records; JSON passed schema validation.
+
+Saved decisions, review journals, retention policies, app settings, and the
+retained object and edge records were unchanged. Original themes were restored.
+Neither instance was restarted. No new scans or customer-content writes were
+used. The minimum remains 10.2.5; this release was not retested on 10.2.5 or
+qualified on 10.6.
+
 ### 1.17.2 comparison navigation
 
 The exact build 120 archive was tested on Enterprise 10.2.8 and 10.4.4 using
