@@ -1,3 +1,5 @@
+import type { DownstreamReport, DownstreamScope } from './services/downstreamUsage';
+
 export type AppPage =
     | 'overview'
     | 'cleanup-candidates'
@@ -563,6 +565,7 @@ export interface InventoryClient {
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     readObjectUsage?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<ObjectUsageReport>;
+    readDownstreamUsage?: (scope: DownstreamScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<DownstreamReport>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runFullScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runUsageScan: (

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0 — 2026-12-11 (build 134)
+
+- Removal impact can check weekly activity on downstream dashboards and
+  searches. Inspect each dependent’s saved path, including potential links,
+  without collecting account names or changing saved decisions.
+
 ## 1.22.0 — 2026-12-11 (build 133)
 
 - Removal impact can show observed accounts, current role assignments and

@@ -2632,6 +2632,7 @@ export const splunkInventoryClient: InventoryClient = {
     getChangeSnapshot,
     readUserUsage: (app, scanId, days, signal) => readUserUsage(getLatestSnapshot, app, scanId, days, signal),
     readObjectUsage: (scope, days, signal) => import('./objectUsageClient').then(module => module.readObjectUsage(scope, days, signal)),
+    readDownstreamUsage: (scope, days, signal) => import('./downstreamUsageClient').then(module => module.readDownstreamUsage(scope, days, signal)),
     runBoundedScan,
     runFullScan,
     runUsageScan,

@@ -34,6 +34,18 @@ import { DependencyEvidence, UnresolvedReferenceLink, UnresolvedReasonLink } fro
 import { objectUsageType } from '../services/objectUsage';
 
 const ObjectUsagePanel = lazy(() => import('./ObjectUsagePanel').then(module => ({ default: module.ObjectUsagePanel })));
+const DownstreamUsagePanel = lazy(() => import('./DownstreamUsagePanel').then(module => ({ default: module.DownstreamUsagePanel })));
+
+function DownstreamUsage({ scope, index, analysis, read, onDrillTo }: { scope: ObjectUsageScope; index: DependencyIndex;
+    analysis: RemovalImpactAnalysis; read: NonNullable<InventoryClient['readDownstreamUsage']>; onDrillTo: (id: string) => void;
+}): React.ReactElement {
+    const [open, setOpen] = useState(false);
+    return <Card><CardHeader><StyledButton type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>Observed downstream usage</StyledButton></CardHeader>
+        {open ? <Suspense fallback={<SmallText role="status">Opening downstream activity…</SmallText>}>
+            <DownstreamUsagePanel scope={scope} index={index} analysis={analysis} read={read} onDrillTo={onDrillTo} />
+        </Suspense> : null}
+    </Card>;
+}
 
 function DirectUsage({ scope, read }: { scope: ObjectUsageScope; read: NonNullable<InventoryClient['readObjectUsage']> }): React.ReactElement {
     const [open, setOpen] = useState(false);
@@ -51,6 +63,7 @@ interface RemovalImpactPanelProps {
     dependencyEvidence?: ObjectDependencyEvidence;
     objectUsageScope?: ObjectUsageScope;
     readObjectUsage?: InventoryClient['readObjectUsage'];
+    readDownstreamUsage?: InventoryClient['readDownstreamUsage'];
     onInspectEvidenceSource?: (objectId: string) => void;
     unresolvedLink?: UnresolvedReferenceLink;
     reasonLink?: UnresolvedReasonLink;
@@ -104,6 +117,7 @@ export function RemovalImpactPanel({
     dependencyEvidence,
     objectUsageScope,
     readObjectUsage,
+    readDownstreamUsage,
     onInspectEvidenceSource,
     unresolvedLink,
     reasonLink,
@@ -216,6 +230,9 @@ export function RemovalImpactPanel({
             {objectUsageScope && readObjectUsage && objectUsageType(selected) ?
                 <DirectUsage key={JSON.stringify([objectUsageScope.scanId, selected.objectId, selected.updated])}
                     scope={objectUsageScope} read={readObjectUsage} /> : null}
+            {objectUsageScope && readDownstreamUsage && index && analysis.affectedObjects.length ?
+                <DownstreamUsage key={JSON.stringify([objectUsageScope.scanId, selected.objectId, analysis.maxDepth])}
+                    scope={objectUsageScope} index={index} analysis={analysis} read={readDownstreamUsage} onDrillTo={onDrillTo} /> : null}
             {dependencyEvidence ? <DependencyEvidence evidence={dependencyEvidence} onInspectSource={onInspectEvidenceSource}
                 unresolvedLink={unresolvedLink} reasonLink={reasonLink} /> : null}
 

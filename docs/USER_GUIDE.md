@@ -111,6 +111,23 @@ report and does not change removal scores or saved decisions.
 Named results clear when you close the section, change scope, or leave the
 view. The app does not store or export them.
 
+## Observed downstream usage
+
+In **Explorer → Removal impact**, open **Observed downstream usage**, choose
+30, 90, or 180 days, and select **Load downstream activity**. For each eligible
+shared dashboard, saved search, report, or alert, the table shows one path
+from the saved scan. Select a dependent to see its weekly activity or open
+it in Explorer. Potential paths are labeled separately; membership,
+ownership, and unresolved or ambiguous paths are not treated as dependencies.
+
+The panel checks at most 24 objects within the chosen impact depth, prioritizing
+better-supported and then shorter paths. It verifies each dependent against
+the live catalog. Dashboard requests, successful scheduled jobs, and named
+jobs of unverified origin are shown separately. Missing weeks are not zeroes.
+An active dependent is a reason to investigate its path, not proof that the
+selected object was executed. Counts do not change review or removal status.
+The panel requests aggregate counts only, not identities or role memberships.
+
 ## Investigation brief (1.16)
 
 Select an object in **Cleanup Candidates**, **Review Library** or **Dependency

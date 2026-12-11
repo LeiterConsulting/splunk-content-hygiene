@@ -47,6 +47,13 @@ shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen
 permissions, enable additional audit sources, or store named results.
 
+**Observed downstream usage** uses the same permission boundary and reads
+aggregate weekly counts only. It verifies one saved path per dependent and
+each candidate’s current catalog identity, reads at most 24 supported objects,
+and runs at most two one-shot telemetry searches per request. It does not
+request account names, roles, or raw events, and does not update app-local
+records or change removal scoring.
+
 ## Collected resources
 
 - Installed apps
