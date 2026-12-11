@@ -52,6 +52,20 @@ target. **Export selected target** includes every captured reference for it;
 can have several references. Use **Show other references** in Explorer to
 remove the exact-reference filter while staying on the saved scan.
 
+## Usage by user is unavailable, has no matches, or clears on Back
+
+Open **App inventory** for a single app with a verified inventory snapshot.
+Choose **Usage by user → Load usage**. This view requires an authorized
+operator with existing visibility across object namespaces and read access to
+the relevant audit sources. It does not grant those permissions.
+
+Check each source’s coverage before drawing conclusions. Short retention,
+unsupported audit formats, or unverified shared-object matches can reduce
+the results. An empty window is not evidence that an object was unused. If
+current roles are unavailable, choose **All observed accounts** rather than
+assuming those accounts had no roles. Returning from Explorer clears named
+results; use **Load usage** again to read them fresh.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

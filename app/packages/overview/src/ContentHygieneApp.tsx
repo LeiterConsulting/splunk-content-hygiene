@@ -352,7 +352,7 @@ function ContentHygieneWorkspace({
         default:
             content = (
                 <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
-                    inventoryClient={inventoryClient} openComparisonExplorer={openComparisonExplorer} />
+                    inventoryClient={inventoryClient} canCollect={access.canCollect} openComparisonExplorer={openComparisonExplorer} />
             );
     }
 

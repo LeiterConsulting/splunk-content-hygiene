@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0 — 2026-12-11 (build 132)
+
+- App inventory can read usage by user for one app and a 30-, 90-, or 180-day
+  window. Filter observed accounts by current assigned role and open the exact
+  shared object in Explorer. Named activity is not cached or exported.
+
 ## 1.20.0 — 2026-12-10 (build 131)
 
 - Group unresolved references by the exact recorded target in App inventory.

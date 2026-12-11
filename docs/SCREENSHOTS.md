@@ -1,6 +1,10 @@
 # Screenshot gallery
 
-## Current release: 1.20.0 build 131
+## Unresolved-reference walkthrough (1.20.0 build 131)
+
+The 1.21.0 release adds [Usage by user](USER_GUIDE.md#usage-by-user). No
+screenshots of that view are published because it can show named activity.
+The unresolved-reference workflow below is unchanged in 1.21.0.
 
 **App inventory → Unresolved references → By target**, captured in Splunk
 Enterprise 10.2.8. The example shows a real reference in Content Hygiene’s own

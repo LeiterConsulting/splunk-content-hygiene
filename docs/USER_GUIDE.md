@@ -7,7 +7,7 @@
   browse its inventoried objects and find its candidate or comparison views.
 - To see what changed, open **Overview → Review changes** and compare two scans.
 - To find repeated unknown targets, open an app’s **Unresolved references**
-  queue and switch to **By target**. See the [Light and Dark examples](SCREENSHOTS.md#current-release-1200-build-131).
+  queue and switch to **By target**. See the [Light and Dark examples](SCREENSHOTS.md#unresolved-reference-walkthrough-1200-build-131).
 - To check an object before cleanup, open **Cleanup Candidates** and choose it.
   **Explore dependencies** shows captured links to and from the object.
   **Assess removal impact** explains what could break and which checks remain.
@@ -68,6 +68,28 @@ Only a complete current window with zero observations can increase abandonment
 confidence. Observed activity can lower abandonment confidence. Partial,
 unavailable, stale, or post-modification evidence never produces an inactivity
 classification.
+
+## Usage by user
+
+In **Overview → App inventory**, choose **Usage by user**. The default is 30
+days; you can choose 90 or 180 days. Select **Load usage** to read the visible
+telemetry for this app. Select an observed account, optionally filtering by
+**Current role**, and open an object in Explorer. Roles are direct assignments
+read now, not effective or historical roles. Unknown role memberships stay unknown.
+
+Counts separate successful dashboard page requests from distinct named search
+jobs observed in the legacy `audittrail` stream. A request does not prove
+someone read a dashboard. A named search job can be automated; the view does not
+infer a human session, measure logins, or treat zero results as inactivity.
+Missing, limited, and unverified source coverage are shown separately. The
+current catalog must corroborate the saved shared object; private or ambiguous
+matches are withheld. The feature does not update cleanup scoring.
+
+Only authorized operators with existing all-namespace object visibility can
+load the report. It runs under the signed-in user's existing permissions.
+Named results are held in the open panel, not saved to KV Store, used in reviews,
+or exported. Leaving the panel clears its results; Back from Explorer requires
+loading usage again. Links contain the object and scan, not the account.
 
 ## Investigation brief (1.16)
 

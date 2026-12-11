@@ -12,6 +12,7 @@ import { decodeFieldLineage, FieldCatalog, fieldLineageFacts, readFieldLineageFa
 import { checkPropsPrecedence, PROPS_READ_BYTES, PropsReadRequest, propsReadPlan } from './propsPrecedence';
 import { compareCrossStanzaProps } from './crossStanzaProps';
 import { readCallerContext } from './callerContextDiagnostics';
+import { readUserUsage } from './userUsageClient';
 import {
     CollectedUsageSource,
     DASHBOARD_ACCESS_SOURCE_ID,
@@ -2629,6 +2630,7 @@ export const splunkInventoryClient: InventoryClient = {
     getSavedDependencySnapshot,
     listChangeSnapshots,
     getChangeSnapshot,
+    readUserUsage: (app, scanId, days, signal) => readUserUsage(getLatestSnapshot, app, scanId, days, signal),
     runBoundedScan,
     runFullScan,
     runUsageScan,

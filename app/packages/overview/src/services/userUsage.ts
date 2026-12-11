@@ -1,0 +1,111 @@
+import type { ContentObject, UsageActivityKind, UsageCoverage, UsageWindowDays, UserUsageReport } from '../types';
+
+export const USER_USAGE_ROW_CAP = 4000;
+export const USER_USAGE_APP = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
+export const userUsageKinds = ['dashboard_view', 'saved_search_execution'] as const;
+export type UsageRow = Record<string, unknown>;
+export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null }[];
+export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
+const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
+
+export function userUsageQuery(kind: UsageActivityKind, app: string): string {
+    if (!USER_USAGE_APP.test(app)) { throw new Error('Unsupported app identifier.'); }
+    const scope = JSON.stringify(app);
+    // Constrain by app before aggregating. The only values returned are named
+    // counts and timestamps; no SPL, network addresses, session IDs or job IDs.
+    const scopeNamed = `| where activity_app=${scope} AND len(activity_name)>0 AND len(activity_user)>0 AND activity_user!="-" AND lower(activity_user)!="unknown"`;
+    const search = kind === 'dashboard_view' ?
+        `search index=_internal sourcetype=splunk_web_access method=GET status=200
+| eval route=coalesce(uri_path,uri,path)
+| rex field=route "^(?:/[a-z]{2}-[A-Z]{2})?/app/(?<activity_app>[^/?#]+)/(?<view>[^/?#]+)(?:[?#].*)?$"
+| eval activity_name=urldecode(view), activity_user=user
+${scopeNamed}
+| stats count as hits min(_time) as firstHit max(_time) as seen by activity_app activity_name activity_user` :
+        `search index=_audit sourcetype=audittrail action=search savedsearch_name=* (app=${scope} OR search_app=${scope})
+| eval activity_app=coalesce(app, search_app), activity_name=savedsearch_name, activity_user=user, job=coalesce(search_id,sid)
+${scopeNamed} AND activity_name!="*" AND lower(activity_name)!="unknown" AND len(job)>0
+| stats min(_time) as started max(_time) as observed by activity_app activity_name activity_user job
+| stats count as hits min(started) as firstHit max(observed) as seen by activity_app activity_name activity_user`;
+    const catalog = kind === 'dashboard_view' ? 'index=_internal | search sourcetype=splunk_web_access' : 'index=_audit | search sourcetype=audittrail';
+    return `${search}
+| sort 0 - seen activity_user activity_name
+| head ${USER_USAGE_ROW_CAP}
+| eval kind="activity"
+| append [ | metadata type=sourcetypes ${catalog} | stats sum(totalCount) as events min(firstTime) as first max(recentTime) as last | eval kind="coverage" ]
+| fields kind activity_app activity_name activity_user hits firstHit seen events first last`;
+}
+
+function observed(value: unknown): string | null {
+    if ((typeof value !== 'string' || !value.trim()) && typeof value !== 'number') { return null; }
+    const epoch = Number(value) * 1000;
+    return Number.isFinite(epoch) && epoch > 0 && epoch < 8640000000000000 ? new Date(epoch).toISOString() : null;
+}
+
+function contentKind(object: ContentObject): UsageActivityKind | null {
+    if (object.objectType === 'Dashboard') { return 'dashboard_view'; }
+    return ['Saved Search', 'Report', 'Alert'].includes(object.objectType) ? 'saved_search_execution' : null;
+}
+
+export function buildUserUsage(app: string, scanId: string, windowDays: UsageWindowDays, windowStart: string, windowEnd: string,
+    objects: ContentObject[], roles: Map<string, string[]> | null, rolesReadAt: string | null,
+    inputs: { kind: UsageActivityKind; catalog: UsageCatalog | null; telemetry: UsageTelemetry | null }[]): UserUsageReport {
+    const users = new Map<string, UserUsageReport['users'][number]>();
+    const sources = inputs.map(({ kind, catalog, telemetry }) => {
+        const candidates = new Map<string, ContentObject[]>();
+        objects.forEach(object => {
+            if (object.app !== app || contentKind(object) !== kind || object.sharing === 'user') { return; }
+            const list = candidates.get(object.canonicalName) ?? [];
+            list.push(object); candidates.set(object.canonicalName, list);
+        });
+        const names = new Map<string, UsageCatalog>();
+        (catalog ?? []).forEach(entry => {
+            // Other app-local names do not shadow this context. A global export
+            // can; include it as ambiguity rather than assuming which one ran.
+            if (entry.app !== app && !['global', 'system'].includes(entry.sharing)) { return; }
+            const folded = entry.name.toLowerCase();
+            const list = names.get(folded) ?? [];
+            list.push(entry); names.set(folded, list);
+        });
+        const rows = Array.isArray(telemetry?.results) ? telemetry.results : [];
+        const spans = rows.filter(row => row.kind === 'coverage');
+        const span = spans.length === 1 ? spans[0] : null;
+        const coverageStart = observed(span?.first);
+        const coverageEnd = observed(span?.last);
+        const sourceIsVisible = Number(span?.events) > 0;
+        const activity = rows.filter(row => row.kind === 'activity');
+        const occurrences = new Map<string, number>();
+        activity.forEach(({ activity_name: name, activity_user: user }) => {
+            const key = JSON.stringify([name, user]); occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+        });
+        let omittedRows = 0;
+        activity.slice(0, USER_USAGE_ROW_CAP).forEach(row => {
+            const name = typeof row.activity_name === 'string' ? row.activity_name : '';
+            const account = typeof row.activity_user === 'string' ? row.activity_user : '';
+            const possible = candidates.get(name) ?? [];
+            const native = names.get(name.toLowerCase()) ?? [];
+            const count = Number(row.hits);
+            const lastObserved = observed(row.seen);
+            const firstObserved = observed(row.firstHit);
+            if (!catalog || row.activity_app !== app || !account.trim() || account.length > 256 || ['-', 'unknown'].includes(account.toLowerCase()) ||
+                possible.length !== 1 || native.length !== 1 || native[0].name !== name || native[0].app !== app || !['app', 'global'].includes(native[0].sharing) ||
+                native[0].sharing !== possible[0].sharing || inventoryOwner(native[0].owner) !== possible[0].owner ||
+                !Number.isSafeInteger(count) || count <= 0 || !lastObserved || !firstObserved || firstObserved < windowStart ||
+                lastObserved > windowEnd || firstObserved > lastObserved ||
+                (possible[0].updated && firstObserved < possible[0].updated) || occurrences.get(JSON.stringify([name, account])) !== 1) {
+                omittedRows += 1; return;
+            }
+            const entry = users.get(account) ?? { account, roles: roles?.get(account) ?? null, activity: [] };
+            entry.activity.push({ objectId: possible[0].objectId, name: possible[0].name, kind, count, lastObserved });
+            users.set(account, entry);
+        });
+        const covers = coverageStart && coverageEnd && Date.parse(coverageStart) <= Date.parse(windowStart) + 36 * 3600000 &&
+            Date.parse(coverageEnd) >= Date.parse(windowEnd) - 36 * 3600000;
+        const issues = telemetry?.messages?.some(message => ['WARN', 'ERROR', 'FATAL'].includes(message.type ?? ''));
+        let coverage: UsageCoverage = 'partial';
+        if (!catalog || !telemetry || (!sourceIsVisible && activity.length === 0)) { coverage = 'unavailable'; }
+        else if (covers && !issues && activity.length < USER_USAGE_ROW_CAP && !omittedRows) { coverage = 'complete'; }
+        return { kind, coverage, coverageStart, coverageEnd, omittedRows };
+    });
+    return { app, scanId, windowDays, windowStart, windowEnd, rolesReadAt, sources,
+        users: [...users.values()].sort((a, b) => b.activity.length - a.activity.length || a.account.localeCompare(b.account)) };
+}

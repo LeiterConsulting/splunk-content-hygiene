@@ -12,7 +12,8 @@ export type AppView = keyof typeof viewNames;
 export type ComparisonExplorerParams = { object: string; scan: string; tab: 'relationships' | 'impact'; direction: 'all'; group: 'all'; related: 'all' };
 export type SavedQueueExplorerParams = { object: string; scan: string; tab: 'relationships'; direction: 'outbound';
     group: 'all'; related: 'all'; kind: 'unresolved'; reason: string; evidenceScan: '1'; reference?: string };
-export type OverviewExplorerParams = ComparisonExplorerParams | SavedQueueExplorerParams;
+export type UsageExplorerParams = { object: string; scan: string; tab: 'object'; evidenceScan: '1' };
+export type OverviewExplorerParams = ComparisonExplorerParams | SavedQueueExplorerParams | UsageExplorerParams;
 
 /** Native dashboard navigation can preserve form-style '+' as a literal plus.
  * Keep spaces and real plus signs distinct across redirects and reloads. */

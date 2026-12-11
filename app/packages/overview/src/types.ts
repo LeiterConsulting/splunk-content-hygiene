@@ -506,6 +506,27 @@ export interface ScanProgress {
     stage: string;
 }
 
+export interface UserUsageReport {
+    app: string;
+    scanId: string;
+    windowDays: UsageWindowDays;
+    windowStart: string;
+    windowEnd: string;
+    rolesReadAt: string | null;
+    users: Array<{
+        account: string;
+        roles: string[] | null;
+        activity: Array<{ objectId: string; name: string; kind: UsageActivityKind; count: number; lastObserved: string }>;
+    }>;
+    sources: Array<{
+        kind: UsageActivityKind;
+        coverage: UsageCoverage;
+        coverageStart: string | null;
+        coverageEnd: string | null;
+        omittedRows: number;
+    }>;
+}
+
 export interface InventoryClient {
     isAvailable: () => boolean;
     cancelScan?: () => void;
@@ -513,6 +534,7 @@ export interface InventoryClient {
     getSavedDependencySnapshot?: (scanId: string) => Promise<InventorySnapshot>;
     listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
+    readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runFullScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runUsageScan: (

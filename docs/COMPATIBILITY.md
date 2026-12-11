@@ -27,10 +27,29 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.20.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.20.0 build 131](#1200-unresolved-references-grouped-by-target): saved-scan target workflow and downloads in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.20.0 build 131](#1200-unresolved-references-grouped-by-target): saved-scan target workflow and downloads in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.20.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.21.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.21.0 build 132](#1210-usage-by-user): Usage by user in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.21.0 build 132](#1210-usage-by-user): Usage by user in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.21.0. |
+
+### 1.21.0 Usage by user
+
+The same build 132 archive was verified on Enterprise 10.2.8 and 10.4.4 in
+Light and Dark against retained inventory. Splunk Web checks covered the
+30-, 90-, and 180-day windows, the current-role filter, and the exact saved
+object and scan in Explorer. Back from Explorer clears named results rather
+than reloading them. Read-only telemetry checks also confirmed successful
+dashboard requests and named-search job matches on both runtimes. These
+checks do not qualify unsupported audit formats, historical role attribution,
+or login reporting.
+
+Saved decisions, policies, scans, and app settings were unchanged. Original
+theme preferences were restored. No customer content edits, new scans, or
+restarts were used. All 1,428 automated tests passed in the local full run
+with a 20-second default deadline for the frontend suite; no tests were
+skipped. Lint, build, and archive verification passed. AppInspect reported no
+errors, failures, or future failures (three advisories and one skip). Neither
+10.2.5 nor 10.6 was tested for this release.
 
 ### 1.20.0 Unresolved references grouped by target
 

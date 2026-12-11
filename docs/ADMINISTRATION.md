@@ -33,6 +33,15 @@ access. Each source is evaluated independently. Missing permissions, retention
 gaps, empty sources, and truncated results remain explicit and never become
 evidence of inactivity.
 
+**Usage by user** is separate from the saved aggregate overlay. It requires an
+operator with existing `admin_all_objects` visibility to check for private
+and exported name collisions, plus the existing native source permissions.
+The app grants no new capabilities and passes no elevated credentials. Named
+results stay in the open browser panel; no account activity or role assignment
+is added to the shared store. Directory failure limits role filtering rather
+than being interpreted as no roles. Named search jobs currently use the legacy
+`audittrail` stream; other audit formats are not interpreted by this panel.
+
 ## Collected resources
 
 - Installed apps
