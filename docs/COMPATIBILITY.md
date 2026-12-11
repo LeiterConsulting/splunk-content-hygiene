@@ -27,10 +27,27 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.21.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.21.0 build 132](#1210-usage-by-user): Usage by user in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.21.0 build 132](#1210-usage-by-user): Usage by user in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.21.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.22.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.22.0 build 133](#1220-who-uses-this): object-scoped activity in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.22.0 build 133](#1220-who-uses-this): object-scoped activity in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.22.0. |
+
+### 1.22.0 Who uses this?
+
+The same build 133 archive ran on Enterprise 10.2.8 and 10.4.4. In Splunk Web,
+the 30-day dashboard view was checked in Light on both runtimes. The scheduled
+job view was checked in Dark at 90 days on 10.4.4 and 180 days on 10.2.8. Checks
+covered observed accounts, current roles, weekly rows and partial-week labels,
+separate scheduled and unverified activity, and clearing named data when the
+panel closed or the tab changed. The original themes were restored.
+
+Saved decisions, policies, scans, and settings were unchanged. There were no
+customer content edits, new inventory scans, or restarts. All 1,435 automated
+tests passed locally, with a 20-second default timeout for the frontend suite
+and no changes to assertions or CI settings. Lint, build, and portable
+archive verification passed. AppInspect reported no errors, failures, or
+future failures (three advisories and one skip). This does not qualify login
+telemetry, group membership, or structured audit formats.
 
 ### 1.21.0 Usage by user
 

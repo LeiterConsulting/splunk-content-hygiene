@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.0 — 2026-12-11 (build 133)
+
+- Removal impact can show observed accounts, current role assignments and
+  weekly activity for one verified shared object. Successful scheduled jobs
+  are separate from named jobs of unverified origin. Named evidence is not
+  saved or exported and does not change the removal assessment.
+
 ## 1.21.0 — 2026-12-11 (build 132)
 
 - App inventory can read usage by user for one app and a 30-, 90-, or 180-day

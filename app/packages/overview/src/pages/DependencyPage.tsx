@@ -67,6 +67,7 @@ import {
     ContentObject,
     DependencyEdge,
     HealthStatus,
+    InventoryClient,
     InventorySnapshot,
     ReviewInput,
     ReviewRecord,
@@ -96,6 +97,7 @@ interface DependencyPageProps {
     onDeleteReview: (objectId: string, expectedRevisionId?: string | null) => Promise<void>;
     onLocationChange?: () => void;
     savedScanError?: string | null;
+    readObjectUsage?: InventoryClient['readObjectUsage'];
 }
 
 interface RelatedNode {
@@ -375,6 +377,7 @@ export function DependencyPage({
     onDeleteReview,
     onLocationChange,
     savedScanError,
+    readObjectUsage,
 }: DependencyPageProps): React.ReactElement {
     const { navigate } = useReviewNavigation();
     const policies = useContext(AppPolicyContext);
@@ -1118,11 +1121,13 @@ export function DependencyPage({
                                 <div ref={impactTarget} tabIndex={-1} aria-label="Removal impact details" data-investigation-object-id={detailId}>
                                 {impact && detail ? (
                                     <RemovalImpactPanel
-                                        key={detail.objectId}
+                                        key={JSON.stringify([detail.objectId, scan?.scanId])}
                                         index={index}
                                         selected={detail}
                                         analysis={impact}
                                         dependencyEvidence={tab === 'impact' ? inspectedEvidence ?? undefined : undefined}
+                                        objectUsageScope={tab === 'impact' && scan ? { object: detail, scanId: scan.scanId, scanCompletedAt: scan.completedAt } : undefined}
+                                        readObjectUsage={readObjectUsage}
                                         onInspectEvidenceSource={(id) => inspect(id)}
                                         unresolvedLink={tab === 'impact' ? unresolvedLinkFor(inspectedEvidence) : undefined}
                                         reasonLink={tab === 'impact' && inspectedEvidence ?

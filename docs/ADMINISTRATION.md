@@ -42,6 +42,11 @@ is added to the shared store. Directory failure limits role filtering rather
 than being interpreted as no roles. Named search jobs currently use the legacy
 `audittrail` stream; other audit formats are not interpreted by this panel.
 
+Explorer’s **Who uses this?** uses the same permission boundary for one exact
+shared object. It uses successful scheduler records as corroboration for
+scheduled jobs and never treats a skipped run as a success. It does not widen
+permissions, enable additional audit sources, or store named results.
+
 ## Collected resources
 
 - Installed apps

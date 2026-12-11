@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
     ButtonRow,
     Card,
@@ -23,7 +23,7 @@ import { SummaryMetric } from './SummaryMetric';
 import { ResultPagination } from './ResultPagination';
 import { usageValidity } from '../services/usage';
 import { RemovalImpactAnalysis, RemovalImpactLevel } from '../services/removalImpact';
-import { ContentObject } from '../types';
+import { ContentObject, InventoryClient, ObjectUsageScope } from '../types';
 import { PathContextDetails } from './PathContextDetails';
 import { PATH_CONTEXT_LABELS } from '../services/pathContext';
 import { useSelectionFocus } from './useSelectionFocus';
@@ -31,12 +31,26 @@ import { AlternativePathPanel } from './AlternativePathPanel';
 import { DependencyIndex } from '../services/dependencyGraph';
 import { ObjectDependencyEvidence } from '../services/objectDependencyEvidence';
 import { DependencyEvidence, UnresolvedReferenceLink, UnresolvedReasonLink } from './DependencyEvidence';
+import { objectUsageType } from '../services/objectUsage';
+
+const ObjectUsagePanel = lazy(() => import('./ObjectUsagePanel').then(module => ({ default: module.ObjectUsagePanel })));
+
+function DirectUsage({ scope, read }: { scope: ObjectUsageScope; read: NonNullable<InventoryClient['readObjectUsage']> }): React.ReactElement {
+    const [open, setOpen] = useState(false);
+    return <Card><CardHeader><StyledButton type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>Who uses this?</StyledButton></CardHeader>
+        {open ? <Suspense fallback={<SmallText role="status">Opening activity controls…</SmallText>}>
+            <ObjectUsagePanel scope={scope} read={read} />
+        </Suspense> : null}
+    </Card>;
+}
 
 interface RemovalImpactPanelProps {
     index?: DependencyIndex;
     selected: ContentObject;
     analysis: RemovalImpactAnalysis;
     dependencyEvidence?: ObjectDependencyEvidence;
+    objectUsageScope?: ObjectUsageScope;
+    readObjectUsage?: InventoryClient['readObjectUsage'];
     onInspectEvidenceSource?: (objectId: string) => void;
     unresolvedLink?: UnresolvedReferenceLink;
     reasonLink?: UnresolvedReasonLink;
@@ -88,6 +102,8 @@ export function RemovalImpactPanel({
     selected,
     analysis,
     dependencyEvidence,
+    objectUsageScope,
+    readObjectUsage,
     onInspectEvidenceSource,
     unresolvedLink,
     reasonLink,
@@ -197,6 +213,9 @@ export function RemovalImpactPanel({
                     </DefinitionList>
                 </CardBody>
             </Card>
+            {objectUsageScope && readObjectUsage && objectUsageType(selected) ?
+                <DirectUsage key={JSON.stringify([objectUsageScope.scanId, selected.objectId, selected.updated])}
+                    scope={objectUsageScope} read={readObjectUsage} /> : null}
             {dependencyEvidence ? <DependencyEvidence evidence={dependencyEvidence} onInspectSource={onInspectEvidenceSource}
                 unresolvedLink={unresolvedLink} reasonLink={reasonLink} /> : null}
 

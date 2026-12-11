@@ -527,6 +527,33 @@ export interface UserUsageReport {
     }>;
 }
 
+export type ObjectUsageKind = 'dashboard_requests' | 'scheduled_jobs' | 'unverified_jobs';
+
+export interface ObjectUsageRow {
+    account: string;
+    kind: ObjectUsageKind;
+    week: number;
+    count: number;
+    lastObserved: number;
+}
+
+export interface ObjectUsageReport {
+    objectId: string;
+    scanId: string;
+    windowDays: UsageWindowDays;
+    start: number;
+    end: number;
+    notBefore: number;
+    kinds: ObjectUsageKind[];
+    rows: ObjectUsageRow[];
+    currentRoles: Array<{ account: string; roles: string[] }>;
+    rolesReadAt: string | null;
+    limited: boolean;
+    sources: Array<{ label: string; first: number | null; last: number | null }>;
+}
+
+export interface ObjectUsageScope { object: ContentObject; scanId: string; scanCompletedAt: string | null }
+
 export interface InventoryClient {
     isAvailable: () => boolean;
     cancelScan?: () => void;
@@ -535,6 +562,7 @@ export interface InventoryClient {
     listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
+    readObjectUsage?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<ObjectUsageReport>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runFullScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runUsageScan: (

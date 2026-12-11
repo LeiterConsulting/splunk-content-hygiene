@@ -91,6 +91,26 @@ Named results are held in the open panel, not saved to KV Store, used in reviews
 or exported. Leaving the panel clears its results; Back from Explorer requires
 loading usage again. Links contain the object and scan, not the account.
 
+## Who uses this?
+
+In Explorer, open **Removal impact → Who uses this?** for a shared dashboard,
+saved search, report, or alert. Choose 30, 90, or 180 days and select **Load
+activity**. The live query requires the signed-in user's existing app operator
+and all-object visibility and matches the exact object in the saved scan to
+the current catalog. Private, ambiguous, and changed identities are withheld.
+
+Weekly rows use Monday UTC boundaries, label partial weeks, and show only
+verified observations. A dash is not proof of zero usage. Source spans do not
+prove continuous coverage. For searches, successful scheduler jobs are counted
+once by job ID; when also recorded in the legacy audit log, they are not
+counted again. Other matched named jobs have unverified origin. Dashboard
+requests do not prove human readership. Assigned roles are read now; an
+unmatched role remains unknown. This view is not a login or downstream-usage
+report and does not change removal scores or saved decisions.
+
+Named results clear when you close the section, change scope, or leave the
+view. The app does not store or export them.
+
 ## Investigation brief (1.16)
 
 Select an object in **Cleanup Candidates**, **Review Library** or **Dependency

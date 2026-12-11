@@ -6,7 +6,7 @@ export const userUsageKinds = ['dashboard_view', 'saved_search_execution'] as co
 export type UsageRow = Record<string, unknown>;
 export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null }[];
 export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
-const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
+export const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
 
 export function userUsageQuery(kind: UsageActivityKind, app: string): string {
     if (!USER_USAGE_APP.test(app)) { throw new Error('Unsupported app identifier.'); }

@@ -5,7 +5,7 @@ import { buildUserUsage, USER_USAGE_APP, userUsageKinds, userUsageQuery } from '
 import type { UsageCatalog, UsageRow, UsageTelemetry } from './userUsage';
 import type { InventoryClient, UsageActivityKind, UsageWindowDays, UserUsageReport } from '../types';
 
-interface Entry { name?: string; acl?: UsageRow; content?: UsageRow }
+interface Entry { name?: string; updated?: string; acl?: UsageRow; content?: UsageRow }
 interface Entries { entry?: Entry[]; paging?: { total?: number } }
 const bound = 10000;
 const get = async <T,>(endpoint: string, namespace: { owner?: string; app?: string }, params: URLSearchParams, signal: AbortSignal): Promise<T> => {
@@ -39,19 +39,19 @@ async function readEntries(endpoint: string, namespace: { owner?: string; app?: 
     return [...entries.values()];
 }
 
-const identity = (entry: Entry): UsageCatalog[number] => {
+const identity = (entry: Entry): UsageCatalog[number] & { updated?: string } => {
     const acl = entry.acl ?? (typeof entry.content?.['eai:acl'] === 'object' ? entry.content['eai:acl'] as UsageRow : {}) ?? {};
     if (!entry.name || typeof acl.app !== 'string' || typeof acl.sharing !== 'string') { throw new Error('Catalog identity unavailable.'); }
-    return { name: entry.name, app: acl.app, sharing: acl.sharing, owner: typeof acl.owner === 'string' ? acl.owner : null };
+    return { name: entry.name, app: acl.app, sharing: acl.sharing, owner: typeof acl.owner === 'string' ? acl.owner : null, updated: entry.updated };
 };
-const catalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal): Promise<UsageCatalog> => {
+export const readUsageCatalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal): Promise<ReturnType<typeof identity>[]> => {
     const entries = await readEntries(kind === 'dashboard_view' ? 'data/ui/views' : 'saved/searches', { owner: '-', app },
-        entry => JSON.stringify(identity(entry)), ['name', 'eai:acl'], signal);
+        entry => { const { name, app: scope, owner, sharing } = identity(entry); return JSON.stringify([name, scope, owner, sharing]); }, ['name', 'eai:acl'], signal);
     return entries.map(identity);
 };
 
-async function telemetry(kind: UsageActivityKind, app: string, earliest: number, latest: number, signal: AbortSignal): Promise<UsageTelemetry> {
-    const body = new URLSearchParams({ search: userUsageQuery(kind, app), exec_mode: 'oneshot', output_mode: 'json', count: '0',
+export async function readUsageTelemetry(search: string, earliest: number, latest: number, signal: AbortSignal): Promise<UsageTelemetry> {
+    const body = new URLSearchParams({ search, exec_mode: 'oneshot', output_mode: 'json', count: '0',
         earliest_time: String(earliest), latest_time: String(latest), max_time: '110', timeout: '120' });
     const response = await splunkRequest<UsageTelemetry>(createRESTURL('search/jobs', { owner: username || '-', app: 'content_hygiene' }), {
         method: 'POST', body: String(body), signal, cache: 'no-store', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -60,11 +60,7 @@ async function telemetry(kind: UsageActivityKind, app: string, earliest: number,
     return response;
 }
 
-export async function readUserUsage(readInventory: InventoryClient['getLatestSnapshot'], app: string, scanId: string,
-    windowDays: UsageWindowDays, signal: AbortSignal): Promise<UserUsageReport> {
-    if (!USER_USAGE_APP.test(app) || !/^scan-[A-Za-z0-9-]+$/.test(scanId) || ![30, 90, 180].includes(windowDays)) {
-        throw new Error('Choose a supported app, inventory, and usage window.');
-    }
+export async function requireNamedUsageAccess(signal: AbortSignal): Promise<void> {
     const context = await get<Entries>('authentication/current-context', {}, new URLSearchParams(), signal);
     const capabilities = context?.entry?.[0]?.content?.capabilities;
     const callerRoles = context?.entry?.[0]?.content?.roles;
@@ -74,20 +70,31 @@ export async function readUserUsage(readInventory: InventoryClient['getLatestSna
         !Array.isArray(callerRoles) || !callerRoles.some(role => ['admin', 'sc_admin', 'content_hygiene_operator'].includes(role))) {
         throw new Error('Usage by user requires existing permission to see all object namespaces. No permissions were changed.');
     }
+}
+
+export const readUsageRoles = (signal: AbortSignal): Promise<{ readAt: string; roles: Map<string, string[]> } | null> =>
+    readEntries('authentication/users', {}, entry => entry.name ?? '', ['name', 'roles'], signal)
+        .then(entries => ({ readAt: new Date().toISOString(), roles: new Map(entries.flatMap(entry => Array.isArray(entry.content?.roles)
+            ? [[entry.name!, entry.content.roles.filter((role): role is string => typeof role === 'string')] as const] : [])) }))
+        .catch(() => null);
+
+export async function readUserUsage(readInventory: InventoryClient['getLatestSnapshot'], app: string, scanId: string,
+    windowDays: UsageWindowDays, signal: AbortSignal): Promise<UserUsageReport> {
+    if (!USER_USAGE_APP.test(app) || !/^scan-[A-Za-z0-9-]+$/.test(scanId) || ![30, 90, 180].includes(windowDays)) {
+        throw new Error('Choose a supported app, inventory, and usage window.');
+    }
+    await requireNamedUsageAccess(signal);
     const snapshot = await readInventory('overview');
     if (signal.aborted || !snapshot || snapshot.scan.scanId !== scanId || !snapshot.objects.some(object => object.app === app)) {
         throw new Error('The inventory changed or is unavailable. Reopen App inventory and retry.');
     }
     const latest = Math.floor(Date.now() / 1000);
     const earliest = latest - windowDays * 86400;
-    const rolesPromise = readEntries('authentication/users', {}, entry => entry.name ?? '', ['name', 'roles'], signal)
-        .then(entries => ({ readAt: new Date().toISOString(), roles: new Map(entries.map(entry => [entry.name!,
-            Array.isArray(entry.content?.roles) ? entry.content.roles.filter((role): role is string => typeof role === 'string') : []])) }))
-        .catch(() => null);
+    const rolesPromise = readUsageRoles(signal);
     const sourcesPromise = Promise.all(userUsageKinds.map(async kind => {
         try {
-            const currentCatalog = await catalog(kind, app, signal);
-            return { kind, catalog: currentCatalog, telemetry: await telemetry(kind, app, earliest, latest, signal) };
+            const currentCatalog = await readUsageCatalog(kind, app, signal);
+            return { kind, catalog: currentCatalog, telemetry: await readUsageTelemetry(userUsageQuery(kind, app), earliest, latest, signal) };
         } catch { return { kind, catalog: null, telemetry: null }; }
     }));
     const [directory, inputs] = await Promise.all([rolesPromise, sourcesPromise]);
