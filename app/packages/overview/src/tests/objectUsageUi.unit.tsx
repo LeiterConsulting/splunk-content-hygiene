@@ -15,7 +15,9 @@ const report: ObjectUsageReport = { objectId: scope.object.objectId, scanId: sco
 
 test.each(['light', 'dark'] as const)('renders scoped live observation and clears it on page exit in %s', async colorScheme => {
     const user = userEvent.setup();
-    const read = jest.fn().mockResolvedValue(report);
+    const historical = colorScheme === 'light';
+    const read = jest.fn().mockResolvedValue({ ...report, eventRoles: { status: historical ? 'observed' : 'not_verified',
+        rows: historical ? [{ account: 'fixture-operator', roles: ['audit-example-role'], jobs: 2, lastObserved: week + 1 }] : [], withheldJobs: 0, limited: false } });
     render(<SplunkThemeProvider family="enterprise" colorScheme={colorScheme}><ObjectUsagePanel scope={scope} read={read} /></SplunkThemeProvider>);
     expect(read).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: 'Activity window' })).toHaveTextContent('Last 30 days');
@@ -23,6 +25,14 @@ test.each(['light', 'dark'] as const)('renders scoped live observation and clear
     const users = await screen.findByRole('region', { name: 'Observed accounts' });
     expect(within(users).getByText('fixture-operator')).toBeInTheDocument();
     expect(within(users).getByText('power')).toBeInTheDocument();
+    const atEvent = screen.getByRole('region', { name: 'Roles recorded at event time' });
+    if (historical) {
+        expect(within(atEvent).getByRole('columnheader', { name: 'Current assigned roles' })).toBeInTheDocument();
+        expect(within(atEvent).getByText('audit-example-role')).toBeInTheDocument();
+    } else {
+        expect(within(atEvent).getByText('Not verified.')).toBeInTheDocument();
+        expect(within(atEvent).queryByText('power')).not.toBeInTheDocument();
+    }
     const trend = screen.getByRole('region', { name: 'Weekly activity' });
     expect(within(trend).getByRole('columnheader', { name: 'Successful scheduled jobs' })).toBeInTheDocument();
     expect(within(trend).getByRole('columnheader', { name: 'Named jobs (origin unverified)' })).toBeInTheDocument();
@@ -31,6 +41,7 @@ test.each(['light', 'dark'] as const)('renders scoped live observation and clear
     expect(window.location.href + JSON.stringify(window.history.state) + JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('fixture-operator');
     act(() => window.dispatchEvent(new Event('pagehide')));
     expect(screen.queryByText('fixture-operator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Roles recorded at event time' })).not.toBeInTheDocument();
 }, 15000);
 
 test('aborts a previous window query and never presents its late result', async () => {

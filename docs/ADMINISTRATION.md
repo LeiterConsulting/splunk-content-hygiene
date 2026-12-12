@@ -47,6 +47,12 @@ shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen
 permissions, enable additional audit sources, or store named results.
 
+**Roles recorded at event time** in that panel uses only `audittrailv2` search
+events with an explicit actor, role set, and exact app, saved-search name and
+job ID. It never joins to legacy audit by time or account name. No audit
+settings or directory group configuration are changed. The read is bounded;
+missing, malformed, or incomplete structured evidence is shown as unverified.
+
 **Observed downstream usage** uses the same permission boundary and reads
 aggregate weekly counts only. It verifies one saved path per dependent and
 each candidate’s current catalog identity, reads at most 24 supported objects,

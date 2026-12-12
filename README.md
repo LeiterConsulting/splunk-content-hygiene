@@ -17,6 +17,7 @@ the app, and never deletes, disables, reassigns, or rewrites customer content.
 | What might removal affect? | **Overview → Find an object**. Open it in **Dependency Explorer**, then select **Assess removal impact**. Authorized operators can check direct activity in **Who uses this?** and activity on dependents in **Observed downstream usage**. |
 | Which unresolved references affect the most objects? | Open an app in **Overview → App inventory → Unresolved references**. Choose a retained full scan. Start **By reason**, or switch to **By target** to see repeated targets, affected sources, and exact references. |
 | Which accounts were observed using this app’s content? | Open **App inventory → Usage by user**. Select a 30-, 90-, or 180-day window and filter by current assigned role. Named evidence stays in the open panel. |
+| What roles were recorded on a saved-search event? | Open **Removal impact → Who uses this?** and load activity. **Roles recorded at event time** uses matching structured audit records only. If those records can’t be verified, the panel says so. |
 | What changed in an app? | Open **Review changes** and compare two retained full scans. Changes in scope or visibility can make evidence incomparable. |
 | What content do we need to keep? | Use **In-use Content** for a bounded dependency footprint from activity and Retain evidence, or start from objects you select explicitly. |
 | What have we already reviewed? | Use **Cleanup Candidates** to triage and **Review Library** to save or revisit a decision. The decision, its evidence freshness, and app-wide protection are separate. |
@@ -37,10 +38,10 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    first; check the warnings before running a complete scan.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.23.0 build 134** was checked against real saved
+head with healthy KV Store. **1.24.0 build 135** was checked against real saved
 inventory and activity on Enterprise **10.2.8 and 10.4.4**, in Light and Dark.
 The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested
-for 1.23.0.
+for 1.24.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 

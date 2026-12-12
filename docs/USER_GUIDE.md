@@ -111,6 +111,16 @@ report and does not change removal scores or saved decisions.
 Named results clear when you close the section, change scope, or leave the
 view. The app does not store or export them.
 
+For shared saved searches, reports, and alerts, **Roles recorded at event
+time** compares the role sets recorded on matching structured search audit
+events with current assigned roles. Different role sets are listed separately.
+The same actor, object, and consistent role set must be recorded for the
+matched job. Missing or conflicting evidence stays **Not verified**; current
+roles and legacy audit records are never substituted. The structured records
+do not establish job completion or human activity and are not added to the
+weekly usage counts. Directory groups and historical dashboard roles are not
+included.
+
 ## Observed downstream usage
 
 In **Explorer → Removal impact**, open **Observed downstream usage**, choose

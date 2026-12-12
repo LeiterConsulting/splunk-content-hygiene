@@ -27,10 +27,27 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.23.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.23.0 build 134](#1230-observed-downstream-usage): downstream activity in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.23.0 build 134](#1230-observed-downstream-usage): downstream activity in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.23.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.24.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.24.0 build 135](#1240-roles-recorded-at-event-time): unverified event-time roles in Light and Dark when structured audit evidence was unavailable. |
+| 10.4.4 | Representative modern navigation and theme host | [1.24.0 build 135](#1240-roles-recorded-at-event-time): structured event-time roles in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.24.0. |
+
+### 1.24.0 Roles recorded at event time
+
+The same build 135 archive was exercised on Enterprise 10.4.4 and 10.2.8
+in Light and Dark against retained inventory. Structured roles appeared for
+a matched shared search on 10.4.4. On 10.2.8, the role section showed
+**Not verified** while ordinary activity was still visible, without using
+legacy audit or current roles as substitutes. Closing or leaving the panel
+cleared the results. Original appearance preferences were restored.
+
+Saved decisions, policies, scans, and settings were unchanged. No customer
+content, authentication settings, or audit settings were edited. All 1,443
+automated tests passed locally with a 20-second default timeout for the
+frontend suite and no changes to assertions or CI settings. Lint, build, and
+archive verification passed. AppInspect reported no errors, failures, or
+future failures (three advisories and one skip). Directory groups were not
+added or qualified.
 
 ### 1.23.0 Observed downstream usage
 

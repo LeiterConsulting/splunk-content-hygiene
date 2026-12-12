@@ -539,6 +539,13 @@ export interface ObjectUsageRow {
     lastObserved: number;
 }
 
+export interface EventRoleEvidence {
+    status: 'observed' | 'not_verified';
+    rows: Array<{ account: string; roles: string[]; jobs: number; lastObserved: number }>;
+    withheldJobs: number;
+    limited: boolean;
+}
+
 export interface ObjectUsageReport {
     objectId: string;
     scanId: string;
@@ -550,6 +557,7 @@ export interface ObjectUsageReport {
     rows: ObjectUsageRow[];
     currentRoles: Array<{ account: string; roles: string[] }>;
     rolesReadAt: string | null;
+    eventRoles?: EventRoleEvidence;
     limited: boolean;
     sources: Array<{ label: string; first: number | null; last: number | null }>;
 }

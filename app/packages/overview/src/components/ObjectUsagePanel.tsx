@@ -1,13 +1,35 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardBody, CardHeader, CardTitle, FilterBar, FilterField, InlineNotice, Select, SmallText, StyledButton, Table, TableScroller } from '../AppStyles';
 import { objectUsageLabels, USAGE_WEEK, usageWeeks } from '../services/objectUsage';
-import type { InventoryClient, ObjectUsageKind, ObjectUsageReport, ObjectUsageScope, UsageWindowDays } from '../types';
+import type { EventRoleEvidence, InventoryClient, ObjectUsageKind, ObjectUsageReport, ObjectUsageScope, UsageWindowDays } from '../types';
 import { ResultPagination } from './ResultPagination';
 
 const pageSize = 15;
 const utcDay = (epoch: number): string => new Date(epoch * 1000).toISOString().slice(0, 10);
 const observedAt = (epoch: number): string => new Date(epoch * 1000).toLocaleString();
 const perKind = (): Record<ObjectUsageKind, number> => ({ dashboard_requests: 0, scheduled_jobs: 0, unverified_jobs: 0 });
+
+function EventRoles({ evidence, current }: { evidence: EventRoleEvidence | undefined; current: Map<string, string[]> }): React.ReactElement {
+    const [page, setPage] = useState(0);
+    return <section aria-label="Roles recorded at event time">
+        <h3>Roles recorded at event time</h3>
+        <SmallText>From structured search audit events for this object only. These records do not establish job completion or whether a person ran the search. They are not added to the usage counts above.</SmallText>
+        {evidence?.status !== 'observed' ? <InlineNotice><strong>Not verified.</strong> {evidence?.limited ?
+            'The structured audit read was incomplete or could not be validated.' : 'No matching structured role records could be verified. Current assignments and legacy audit are not used as substitutes.'}</InlineNotice> : null}
+        {evidence?.withheldJobs ? <SmallText>{evidence.withheldJobs.toLocaleString()} job records withheld because the actor or roles were missing, invalid, or conflicting.</SmallText> : null}
+        {evidence?.status === 'observed' ? <>
+            {evidence.rows.length > pageSize ? <ResultPagination page={page} total={evidence.rows.length} pageSize={pageSize} onChange={setPage} /> : null}
+            <TableScroller role="region" aria-label="Structured audit role records"><Table>
+                <thead><tr><th scope="col">Account</th><th scope="col">Current assigned roles</th><th scope="col">Roles recorded at event time</th>
+                    <th scope="col">Jobs with this role set</th><th scope="col">Last recorded</th></tr></thead>
+                <tbody>{evidence.rows.slice(page * pageSize, (page + 1) * pageSize).map(row => <tr key={JSON.stringify([row.account, row.roles])}>
+                    <td>{row.account}</td><td>{current.get(row.account)?.join(', ') || (current.has(row.account) ? 'None returned' : 'Not verified')}</td>
+                    <td>{row.roles.join(', ')}</td><td>{row.jobs.toLocaleString()}</td><td>{observedAt(row.lastObserved)}</td>
+                </tr>)}</tbody>
+            </Table></TableScroller>
+        </> : null}
+    </section>;
+}
 
 function summarize(report: ObjectUsageReport | null) {
     const weeks = new Map<number, { accounts: Set<string>; counts: Record<ObjectUsageKind, number> }>();
@@ -69,7 +91,7 @@ export function ObjectUsagePanel({ scope, read }: { scope: ObjectUsageScope; rea
             <StyledButton type="submit" appearance="primary" disabled={busy}>Load activity</StyledButton>
             {busy ? <StyledButton type="button" onClick={clear}>Cancel activity read</StyledButton> : null}
         </FilterBar>
-        {busy ? <SmallText role="status">Reading available activity and current roles…</SmallText> : null}
+        {busy ? <SmallText role="status">Reading available activity and role evidence…</SmallText> : null}
         {unavailable ? <InlineNotice role="alert">Activity could not be verified. Check audit access and existing all-object visibility, or open the latest saved inventory if the object changed.</InlineNotice> : null}
         {result ? <>
             <SmallText role="status">{summary.users.length ? `${summary.users.length.toLocaleString()} distinct accounts observed` : 'No matching named activity was observed'}. This is not proof of use by a person or of non-use.</SmallText>
@@ -101,6 +123,7 @@ export function ObjectUsagePanel({ scope, read }: { scope: ObjectUsageScope; rea
                     <td>{user.weeks.size}</td>{result.kinds.map(kind => <td key={kind}>{user.counts[kind] ? user.counts[kind].toLocaleString() : '—'}</td>)}<td>{observedAt(user.last)}</td>
                 </tr>)}</tbody>
             </Table></TableScroller> : null}
+            {!result.kinds.includes('dashboard_requests') ? <EventRoles evidence={result.eventRoles} current={summary.roles} /> : null}
         </> : null}
     </CardBody></Card>;
 }

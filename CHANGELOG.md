@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.0 — 2026-12-11 (build 135)
+
+- **Who uses this?** distinguishes roles recorded on exact matching structured
+  search audit events from current assigned roles. Missing, conflicting, or
+  incomplete evidence is not verified; no legacy role fields are substituted.
+
 ## 1.23.0 — 2026-12-11 (build 134)
 
 - Removal impact can check weekly activity on downstream dashboards and
