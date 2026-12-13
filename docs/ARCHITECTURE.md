@@ -64,6 +64,20 @@ Saved Search, Report, and Alert share one saved-search identity so schedule
 changes do not detach reviews. Snapshot storage keys additionally include the
 scan ID. Private user-namespace objects are excluded from the shared cache.
 
+### Investigation perspectives (1.26.0)
+
+Overview projects the current saved snapshot into three question-specific
+lists. It uses the candidate index shared with Cleanup Candidates and Explorer,
+the existing activity assessment and saved link counts. The summary read
+keeps configuration and access digests for app policy checks, excluding
+per-field hashes, source, review detail and caller context. It does not
+download graph edges or request account activity to switch perspectives.
+
+Browser history holds only the view, scope, filters, order, page and evidence
+identifiers. Explorer opens the specified scan and warns on a changed usage
+run. Returning to an updated snapshot requires explicit confirmation before
+showing replacement results. No new collection, migration or write is needed.
+
 ## Dependency analysis
 
 The parser recognizes explicit saved-search references in dashboards and

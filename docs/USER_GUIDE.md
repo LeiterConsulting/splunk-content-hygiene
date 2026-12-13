@@ -42,6 +42,35 @@ reviews or their notes. A missing or unverified count is shown as a dash
 and exported as `null`, not zero. For decisions and notes, use the explicit
 Review Library exports and protect those files accordingly.
 
+## Investigation perspectives
+
+Once you have a saved inventory, start in **Overview**
+for all visible apps or open an app inventory to stay in that app.
+
+| Choose | Start here | Select an object to see |
+| --- | --- | --- |
+| **Environment Health** | Check broken references, missing owners, job problems and conflicting activity. Use **Show → Analysis limits** to see what the scan could not check. A limit alone is not a defect. | Relationships for references and analysis limits, or object details for ownership and activity. |
+| **Content Optimization** | Start with the same objects as Cleanup Candidates. Filter by activity evidence. An abandonment score sets review order, not permission to remove. | Removal impact, including dependencies and remaining checks. |
+| **Dependency & Impact** | Search the entire visible inventory, including protected objects. Incoming and outgoing counts describe captured links, not confirmed breakage. | Removal impact for the selected object. |
+
+Switching questions keeps the app and object search. **Reset filters** clears
+the search but stays in the app if you started from an app inventory. The
+counts in **Show** reflect your app and search; an object can have several
+health issues. Usage, saved decisions and protection are separate.
+
+When the app has less room, selected filters wrap and each object's evidence
+stacks beneath its name. Widening the workspace restores the table without
+clearing your search or changing the page. Splunk controls the surrounding
+navigation. On a phone-sized display, use **Menu shrink** if available to
+make more room. You can also tab through the questions and filters, use the
+arrow keys to change a selection and press Enter to open an object.
+
+Use browser **Back** once from Explorer to return to the same results page.
+If the saved scan or usage check changed, check the warning before choosing
+**Use updated evidence**. An older scan may no longer have the same usage
+window available in Explorer. These views do not start scans, change decisions
+or load named account activity.
+
 ## Collect usage evidence
 
 After an inventory scan, choose a 30, 90, or 180-day window in **Settings &

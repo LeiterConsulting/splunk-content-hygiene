@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { CustomizeTheme, SplunkThemeProvider } from '@splunk/themes';
 import { InlineNotice, Page, StyledApp } from './AppStyles';
+import { OverviewWorkspace } from './components/OverviewWorkspace';
 import { ScanStatusBanner } from './components/ScanStatusBanner';
 import { ReviewWorkflowContext } from './components/ReviewWorkflowContext';
 import { ReviewNavigationProvider, useReviewNavigation } from './components/ReviewNavigationContext';
@@ -355,14 +356,15 @@ function ContentHygieneWorkspace({
         default:
             content = (
                 <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
-                    inventoryUnavailable={Boolean(snapshotLoadError)} reviewsVerified={!isLoadingReviews && !reviewLoadError}
+                    inventoryUnavailable={Boolean(snapshotLoadError)} reviewsVerified={reviewClient.isAvailable() && !isLoadingReviews && !reviewLoadError}
                     inventoryClient={inventoryClient} canCollect={access.canCollect} openComparisonExplorer={openComparisonExplorer} />
             );
     }
 
+    const Workspace = page === 'overview' ? OverviewWorkspace : Page;
     return (
             <StyledApp>
-                <Page>
+                <Workspace>
                     <ScanStatusBanner
                         scan={snapshot?.scan ?? null}
                         isLoading={isLoadingSnapshot}
@@ -386,7 +388,7 @@ function ContentHygieneWorkspace({
                             </AppPolicyProvider>
                         </ReviewWorkflowContext.Provider>
                     </Suspense>
-                </Page>
+                </Workspace>
             </StyledApp>
     );
 }

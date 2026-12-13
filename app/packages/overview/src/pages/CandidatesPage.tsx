@@ -1,5 +1,6 @@
-import React, { useContext, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import Checkbox from '@splunk/react-ui/Checkbox';
+import { candidateIndex } from '../services/candidateIndex';
 import { AppPolicyContext, AppRetentionLabel } from '../components/AppPolicyContext';
 import { PolicyProtection } from '../services/appPolicies';
 import {
@@ -48,7 +49,6 @@ import { assessUsage, usageEvidenceState, usageValidity } from '../services/usag
 import {
     ContentFinding,
     ContentObject,
-    HealthStatus,
     InventorySnapshot,
     ReviewInput,
     ReviewRecord,
@@ -58,14 +58,6 @@ import { downloadJson } from '../utils/downloadJson';
 import { navigateToView, readQueryParam } from '../utils/navigation';
 import { ownerLabel } from '../utils/objectLabels';
 
-const analyzedCandidateStatuses: HealthStatus[] = ['dormant', 'orphaned', 'broken', 'unowned'];
-const candidateFindingTypes = new Set([
-    'cleanup_candidate',
-    'broken_reference',
-    'unowned',
-    'needs_review',
-    'repair_required',
-]);
 const PAGE_SIZE = 50;
 
 interface CandidatesPageProps {
@@ -257,22 +249,9 @@ export function CandidatesPage({
     const [bulkSelection, setBulkSelection] = useState<{ scope: string; ids: Set<string> }>({ scope: '', ids: new Set() });
     useSelectionLocation(selectedId);
     const [page, setPage] = useState(0);
-    const findingsByObject = new Map<string, ContentFinding[]>();
+    const { candidates, findingsByObject } = useMemo(() =>
+        candidateIndex(snapshot?.objects ?? [], snapshot?.findings ?? []), [snapshot]);
     const reviewByObject = new Map(reviews.map((review) => [review.objectId, review]));
-
-    (snapshot?.findings ?? []).forEach((finding) => {
-        const existing = findingsByObject.get(finding.objectId) ?? [];
-        if (candidateFindingTypes.has(finding.findingType)) {
-            existing.push(finding);
-            findingsByObject.set(finding.objectId, existing);
-        }
-    });
-
-    const candidates = (snapshot?.objects ?? []).filter(
-        (contentObject) =>
-            analyzedCandidateStatuses.includes(contentObject.healthStatus) ||
-            findingsByObject.has(contentObject.objectId),
-    );
     const candidateStatusOptions = Array.from(
         new Set(candidates.map((contentObject) => contentObject.healthStatus)),
     ).sort();

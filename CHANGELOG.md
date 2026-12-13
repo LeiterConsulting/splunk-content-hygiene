@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.26.0 — 2026-12-13 (build 140)
+
+- Start an investigation in Overview or an app inventory with **Environment
+  Health**, **Content Optimization** or **Dependency & Impact**. Each uses the
+  same saved evidence. Switching views does not run a scan or change a review.
+- Open a specific object and scan in Explorer. Back restores the selected
+  question, app, search, filters, sort and page. A changed scan or usage
+  check requires confirmation before the perspective displays new results.
+- Selected filters wrap instead of hiding counts. Narrow investigations
+  stack the evidence for each object without changing Splunk navigation.
+
 ## 1.25.0 — 2026-12-13 (build 138)
 
 - **Evidence Integrity II** checks the current catalog for private copies,

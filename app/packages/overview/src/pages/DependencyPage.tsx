@@ -76,16 +76,9 @@ import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
 import { navigateToView, readQueryParam, readQueryParams, serializeQuery } from '../utils/navigation';
 import { ownerLabel } from '../utils/objectLabels';
+import { candidateIndex, candidateStatuses } from '../services/candidateIndex';
 import { isPotentialRelation } from '../utils/dependencySemantics';
 
-const candidateFindingTypes = new Set([
-    'cleanup_candidate',
-    'broken_reference',
-    'unowned',
-    'needs_review',
-    'repair_required',
-]);
-const candidateStatuses: HealthStatus[] = ['dormant', 'orphaned', 'broken', 'unowned'];
 const RELATIONSHIP_HISTORY = 'contentHygieneRelationshipList';
 
 interface DependencyPageProps {
@@ -396,6 +389,7 @@ export function DependencyPage({
     const [selectedId, setSelectedId] = useState(() => readQueryParam('object'));
     const [requestedScanId, setRequestedScanId] = useState(() => readQueryParam('scan'));
     const [pinEvidenceScan, setPinEvidenceScan] = useState(() => readQueryParam('evidenceScan') === '1');
+    const activityRun = readQueryParam('activityRun');
     const explorerPathname = useRef(window.location.pathname);
     const currentLocation = useRef(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     const [inspectedId, setInspectedId] = useState(() => readQueryParam('inspect'));
@@ -433,19 +427,8 @@ export function DependencyPage({
     ])), [reviews, index, snapshot?.scan, evidenceNow]);
     const selectedFreshness = (id: string): ReviewFreshness => freshness.get(id) ??
         compareReviewEvidence(null, index.objects.get(id), snapshot?.scan);
-    const candidateIds = useMemo(() => {
-        const ids = new Set(
-            (snapshot?.findings ?? [])
-                .filter((finding) => candidateFindingTypes.has(finding.findingType))
-                .map((finding) => finding.objectId),
-        );
-        objects.forEach((item) => {
-            if (candidateStatuses.includes(item.healthStatus)) {
-                ids.add(item.objectId);
-            }
-        });
-        return ids;
-    }, [snapshot, objects]);
+    const candidateIds = useMemo(() => new Set(candidateIndex(objects, snapshot?.findings ?? [])
+        .candidates.map(item => item.objectId)), [snapshot, objects]);
     const eligible = useMemo(
         () =>
             objects.filter((item) => matchesGroup(item, centerGroup, candidateIds, reviewByObject, freshness)),
@@ -879,6 +862,12 @@ export function DependencyPage({
                 </StyledButton>
                 {showCenterFilters && (centerGroup !== 'all' || query) ? <StyledButton onClick={clear}>Clear filters</StyledButton> : null}
             </FilterBar>
+            {!isLoading && pinEvidenceScan && snapshot && activityRun && activityRun !== (snapshot.usage?.runId ?? 'none') ? (
+                <InlineNotice role="alert">
+                    <strong>The usage check differs from the one in Overview.</strong> The selected inventory is pinned, but
+                    its original activity window is no longer shown. Check the dates before comparing these results.
+                </InlineNotice>
+            ) : null}
             {!isLoading && requestedScanId && scan && requestedScanId !== scan.scanId ? (
                 <InlineNotice role="status">
                     <strong>Inventory changed since this link was opened</strong>

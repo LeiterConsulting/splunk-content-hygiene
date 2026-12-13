@@ -1,5 +1,7 @@
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { evidenceWindowFresh } from '../services/usage';
+import { candidateIndex } from '../services/candidateIndex';
+import { InvestigationPerspective, usePerspective } from '../components/InvestigationPerspective';
 import {
     ButtonRow,
     Card,
@@ -44,13 +46,6 @@ import { OverviewExplorerParams, navigateToView, readQueryParam, viewPath } from
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
-const candidateFindingTypes = new Set([
-    'cleanup_candidate',
-    'broken_reference',
-    'unowned',
-    'needs_review',
-    'repair_required',
-]);
 const appPageSizeOptions = [5, 10, 25];
 const SnapshotChangesPanel = lazy(() => import('../components/SnapshotChangesPanel')
     .then((module) => ({ default: module.SnapshotChangesPanel })));
@@ -205,6 +200,7 @@ export function OverviewPage({
     const [objectQuery, setObjectQuery] = useState(restored.objectQuery ?? '');
     const [inventoryPage, setInventoryPage] = useState(restored.inventoryPage ?? 0);
     const [appScope] = useState(() => readQueryParam('app'));
+    const investigation = usePerspective(snapshot, appScope);
     useInvestigationHistory('overview', { appQuery, appSortKey, appSortDirection, appPageSize, appPage,
         selectedAppName, showChanges, objectQuery, inventoryPage, showQueue, showUserUsage });
     const changesButton = useRef<HTMLSpanElement | null>(null);
@@ -252,13 +248,11 @@ export function OverviewPage({
     const appComposition = sortedAppComposition.slice(appPageStart, appPageStart + appPageSize);
     const selectedApp = filteredAppComposition.find((app) => app.app === selectedAppName) ?? null;
     const reviewByObject = useMemo(() => new Map(reviews.map((review) => [review.objectId, review])), [reviews]);
-    const { reviewTargets, findingByObject } = useMemo(() => {
-        const byId = new Map(findings.map(finding => [finding.objectId, finding]));
-        const candidateIds = new Set(findings.filter(finding => candidateFindingTypes.has(finding.findingType)).map(finding => finding.objectId));
-        const score = (object: ContentObject): number => byId.get(object.objectId)?.abandonmentConfidence ?? object.abandonmentConfidence ?? -1;
-        const targets = objects.filter(object => candidateIds.has(object.objectId) || ['dormant', 'orphaned', 'broken', 'unowned'].includes(object.healthStatus))
-            .sort((left, right) => score(right) - score(left)).slice(0, 5);
-        return { reviewTargets: targets, findingByObject: byId };
+    const { reviewTargets, findingsByObject } = useMemo(() => {
+        const index = candidateIndex(objects, findings);
+        const score = (object: ContentObject): number => index.findingsByObject.get(object.objectId)?.[0]?.abandonmentConfidence ?? object.abandonmentConfidence ?? -1;
+        const targets = index.candidates.sort((left, right) => score(right) - score(left)).slice(0, 5);
+        return { reviewTargets: targets, findingsByObject: index.findingsByObject };
     }, [objects, findings]);
     const { protectedCount, unknownCount, ownershipGapCount } = useMemo(() => objects.reduce((counts, object) => ({
         protectedCount: counts.protectedCount + Number(object.protected),
@@ -302,6 +296,11 @@ export function OverviewPage({
         </>;
     }
 
+    if (investigation.scope.view) {
+        return <InvestigationPerspective state={investigation} snapshot={snapshot} appScope={appScope} apps={comparisonApps}
+            reviews={reviews} reviewsVerified={reviewsVerified} openExplorer={openComparisonExplorer} />;
+    }
+
     if (appScope) {
         let inventoryEmptyTitle = 'The scan found no objects in this app';
         if (isLoading) { inventoryEmptyTitle = 'Loading inventory…'; }
@@ -321,6 +320,7 @@ export function OverviewPage({
                             Usage by user
                         </StyledButton> : null}
                 </ButtonRow>} />
+            {investigation.chooser}
             <FilterBar aria-label="Search this app’s inventory" onSubmit={(event) => event.preventDefault()}>
                 <ObjectFinder label="Find an object in this app" objects={scopedObjects} query={objectQuery} disabled={isLoading || !snapshot}
                     onQuery={(query) => { setObjectQuery(query); setInventoryPage(0); }} onPick={openObject} />
@@ -355,7 +355,7 @@ export function OverviewPage({
         <>
             <PageHeader
                 title="Environment Overview"
-                subtitle="Find a Splunk object to see its dependencies and assess removal impact. Browse apps or review objects flagged by the last scan."
+                subtitle="Choose an investigation or find an object in the saved inventory."
                 actions={
                     <ButtonRow>
                         {comparisonAction}
@@ -404,17 +404,11 @@ export function OverviewPage({
                         <StyledButton type="button" onClick={() => navigateToView('reviews')}>
                             Review library
                         </StyledButton>
-                        <StyledButton
-                            type="button"
-                            $primary
-                            onClick={() => navigateToView('candidates')}
-                        >
-                            Review candidates
-                        </StyledButton>
                     </ButtonRow>
                 }
             />
 
+            {investigation.chooser}
             <FilterBar aria-label="Find an inventory object" onSubmit={(event) => event.preventDefault()}>
                 <ObjectFinder label="Find an object" objects={objects} query={objectQuery} disabled={isLoading || !snapshot}
                     scopeHelp="Search all objects in the saved inventory, not just cleanup candidates." onQuery={setObjectQuery}
@@ -805,7 +799,7 @@ export function OverviewPage({
                                                 <StatusBadge status={contentObject.healthStatus} />
                                             </td>
                                             <td>
-                                                {findingByObject.get(contentObject.objectId)
+                                                {findingsByObject.get(contentObject.objectId)?.[0]
                                                     ?.abandonmentConfidence ??
                                                     contentObject.abandonmentConfidence ??
                                                     'Unknown'}

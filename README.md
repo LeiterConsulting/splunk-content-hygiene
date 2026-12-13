@@ -10,8 +10,8 @@ this object, what might break if it changes, and what do we still need to check?
 It inventories real Splunk metadata, keeps investigation and review decisions in
 the app, and never deletes, disables, reassigns, or rewrites customer content.
 
-The [2.0 roadmap](docs/ROADMAP.md) starts with **Evidence Integrity**. In
-1.25.0, a gap in the logs or an ambiguous match means “unknown,”
+The [2.0 roadmap](docs/ROADMAP.md) starts with **Evidence Integrity**. A
+gap in the logs or an ambiguous match means “unknown,”
 not “unused.” A saved review decision never substitutes for a usage check.
 An attempted job is not a successful run. A dashboard request is not proof
 someone read it. Check the conclusion, the limits and the suggested next step
@@ -19,6 +19,13 @@ before planning a change.
 See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence).
 
 ## Start an investigation
+
+**New in 1.26.0:** Choose an [investigation perspective](docs/USER_GUIDE.md#investigation-perspectives)
+in **Overview** or inside one app. **Environment Health** flags issues to
+investigate, **Content Optimization** shows cleanup candidates, and
+**Dependency & Impact** lets you check what a change could affect. All three
+use the same saved evidence. Open an object in Explorer and press **Back**
+once to return to your filters and results page.
 
 | What do you want to know? | Where to start |
 | --- | --- |
@@ -48,10 +55,9 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.25.0 build 138** was tested as an upgrade on
-Enterprise **10.2.8 and 10.4.4** in Light and Dark. The [validation notes](docs/COMPATIBILITY.md#1250-evidence-integrity)
-distinguish installed checks from read-only aggregate verification.
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.25.0.
+head with healthy KV Store. **1.26.0 build 140** was tested on Enterprise
+**10.2.8 and 10.4.4** in Light and Dark, including [keyboard navigation and narrow layouts](docs/COMPATIBILITY.md#1260-investigation-perspectives).
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.26.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 

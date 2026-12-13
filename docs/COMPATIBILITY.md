@@ -27,10 +27,27 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.25.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.25.0 build 138](#1250-evidence-integrity): upgrade and evidence checks in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.25.0 build 138](#1250-evidence-integrity): upgrade and evidence checks in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.25.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.26.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.26.0 build 140](#1260-investigation-perspectives): upgrade and perspective checks in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.26.0 build 140](#1260-investigation-perspectives): upgrade and perspective checks in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.26.0. |
+
+### 1.26.0 investigation perspectives
+
+The same build 140 archive was installed over build 139 on Enterprise 10.2.8 and
+10.4.4. The three Overview perspectives were checked in native Light and
+Dark at 390, 540, 768, 964 and 1280 CSS pixels. Selected values wrapped,
+and narrow results showed the evidence beneath each object. Keyboard tests
+covered changing perspectives, filtering, sorting, paging, opening removal
+impact and returning to the same results with one Back. Switching questions
+and resetting a search inside an app preserved the app scope.
+
+The tests used existing saved data. All app collections matched their
+pre-upgrade counts and digests. No named activity was loaded. The original
+themes and navigation settings were restored. At phone widths, Splunk's own
+header can still make the document wider than the viewport. Content Hygiene
+does not override that navigation. These checks do not qualify the entire
+Splunk interface for mobile use or cover 10.2.5 or 10.6.
 
 ### 1.25.0 Evidence Integrity
 

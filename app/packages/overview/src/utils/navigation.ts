@@ -13,7 +13,8 @@ export type ComparisonExplorerParams = { object: string; scan: string; tab: 'rel
 export type SavedQueueExplorerParams = { object: string; scan: string; tab: 'relationships'; direction: 'outbound';
     group: 'all'; related: 'all'; kind: 'unresolved'; reason: string; evidenceScan: '1'; reference?: string };
 export type UsageExplorerParams = { object: string; scan: string; tab: 'object'; evidenceScan: '1' };
-export type OverviewExplorerParams = ComparisonExplorerParams | SavedQueueExplorerParams | UsageExplorerParams;
+export type PerspectiveExplorerParams = { object: string; scan: string; tab: 'relationships' | 'impact' | 'object'; evidenceScan: '1'; activityRun: string };
+export type OverviewExplorerParams = ComparisonExplorerParams | SavedQueueExplorerParams | UsageExplorerParams | PerspectiveExplorerParams;
 
 /** Native dashboard navigation can preserve form-style '+' as a literal plus.
  * Keep spaces and real plus signs distinct across redirects and reloads. */

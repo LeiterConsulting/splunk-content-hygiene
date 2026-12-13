@@ -35,11 +35,23 @@ Validate the exact packaged upgrade in native Splunk Web, in both themes.
 Compare saved decisions, journals, policies and scans before and after.
 Run live aggregate checks without storing account activity.
 
+## 2. Investigation perspectives — 1.26.0
+
+Start from the same inventory and ask one of three questions: what needs
+attention (**Environment Health**), what deserves cleanup review (**Content
+Optimization**), or what a change could affect (**Dependency & Impact**).
+Use [the same Explorer](USER_GUIDE.md#investigation-perspectives), not three
+new navigation tabs. Keep access, candidate membership and usage rules the same.
+
+Release checks: compare the same object, scan and window across views. Test
+one Back from Explorer, including a changed window, restricted access, keyboard
+navigation, narrow screens and both native themes. Confirm saved scans and
+decisions are unchanged and switching views does not request named activity.
+
 ## Subsequent slices, in order
 
 | Milestone | First question and bounded scope | Done when |
 | --- | --- | --- |
-| 2. Perspective framework | “What do I want to investigate?” Start with current content, dependency and usage views. | A perspective changes the starting question, filters and columns, not authorization or classification. Back restores scope. The same object, scan and window have the same evidence across views. |
 | 3. User Activity | “What did this account use across the apps I can see?” Start with a small, explicit selection of apps and one time window. | Direct use, automation and indirect dependency paths stay separate. Counts have a denominator and coverage. Current assignments are distinct from roles recorded on events. Named results stay in the open panel. |
 | 4. Access & Entitlements | “Who could use this, versus who did?” Start with one object and its visible access rules. | Direct and inherited grants have traceable paths. Unknown effective access stays unknown. Groups require verified directory evidence, never guesses from role names. |
 | 5. Application Adoption & Governance | “Is use changing, and what did our reviews resolve?” Compare one app across comparable periods. | Gaps, scope changes and retention differences interrupt trends. Review progress is distinct from removals. Only non-identifying aggregates are candidates for history. |

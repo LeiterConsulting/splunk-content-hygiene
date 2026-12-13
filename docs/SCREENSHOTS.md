@@ -4,7 +4,8 @@
 
 The [Usage by user](USER_GUIDE.md#usage-by-user) and [Who uses this?](USER_GUIDE.md#who-uses-this)
 views are not pictured because they can show named activity. The
-unresolved-reference workflow below is also available in 1.25.0.
+unresolved-reference workflow below is also available in 1.26.0. For the new
+Overview choices, see [Investigation perspectives](USER_GUIDE.md#investigation-perspectives).
 
 **App inventory → Unresolved references → By target**, captured in Splunk
 Enterprise 10.2.8. The example shows a real reference in Content Hygiene’s own

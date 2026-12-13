@@ -1272,6 +1272,7 @@ function isFindingType(value: string): value is FindingType {
 
 function objectRecordToContentObject(record: KvObjectRecord): ContentObject {
     const healthStatus = stringValue(record.health_status, 'unknown');
+    const fingerprint = record.configuration_fingerprint as ContentObject['configurationFingerprint'];
     return {
         objectId: stringValue(record.object_id),
         canonicalName: stringValue(record.name),
@@ -1286,7 +1287,7 @@ function objectRecordToContentObject(record: KvObjectRecord): ContentObject {
         lastUsed: normalizeTimestamp(record.last_used),
         usageEvidence: null,
         inventoryScanId: record.scan_id,
-        configurationFingerprint: record.configuration_fingerprint as ContentObject['configurationFingerprint'],
+        configurationFingerprint: fingerprint && !fingerprint.fields ? { ...fingerprint, fields: [] } : fingerprint,
         reviewEvidence: record.review_evidence as ContentObject['reviewEvidence'],
         fieldLineage: readFieldLineageFacts(record.field_lineage),
         callerContext: readCallerContext(record.caller_context),
@@ -1860,6 +1861,8 @@ async function loadSnapshot(
     const includeOwners = !page || page === 'ownership';
     const includeReviewEvidence = !page || ['cleanup-candidates', 'dependency-explorer', 'review-library', 'in-use-content'].includes(page);
     const includeCallerContext = !page || ['dependency-explorer', 'review-library'].includes(page);
+    // Overview needs the two digests for exact-app retention, not the per-field hashes.
+    const omitConfiguration = page === 'overview' ? 'configuration_fingerprint.fields:0' : 'configuration_fingerprint:0';
     const usageRecord = savedDependency?.includeUsage === false ? null : usageRecordOverride ?? (await getLatestUsageScanRecord());
     const [objectRecords, edgeRecords, findingRecords, ownerRecords, usageRecords] =
         await Promise.all([
@@ -1867,7 +1870,7 @@ async function loadSnapshot(
             // conflicts), but not Explorer's per-object context or review detail.
             getCollectionRecords<KvObjectRecord>('ch_objects', record.scan_id,
                 queueOnly ? 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1' :
-                    `source:0,configuration_fingerprint:0${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
+                    `source:0,${omitConfiguration}${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
                 includeReviewEvidence ? DETAIL_SNAPSHOT_PAGE_SIZE : SNAPSHOT_PAGE_SIZE,
                 savedDependency ? record.object_count : undefined),
             includeEdges

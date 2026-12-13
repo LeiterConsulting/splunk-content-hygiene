@@ -309,7 +309,7 @@ test('detail pages bound evidence-heavy KV reads without changing snapshot ident
     await splunkInventoryClient.getLatestSnapshot('overview');
     const summaryReads = requests.filter(row => row.method === 'GET' && row.path.endsWith('/ch_objects'));
     expect(summaryReads).toHaveLength(1);
-    expect(summaryReads[0]).toMatchObject({ limit: '1000', fields: 'source:0,configuration_fingerprint:0,review_evidence:0,caller_context:0' });
+    expect(summaryReads[0]).toMatchObject({ limit: '1000', fields: 'source:0,configuration_fingerprint.fields:0,review_evidence:0,caller_context:0' });
 });
 
 test('hourly coverage round-trips; reading an old usage check never upgrades zeros or rewrites the scan', async () => {
@@ -678,7 +678,7 @@ test('reads reject a corrupted published snapshot and summary pages skip graph a
     expect(overview?.edges).toHaveLength(0);
     expect(requests.some((request) => /ch_edges|ch_owners/.test(request.path))).toBe(false);
     expect(requests.find((request) => /ch_objects$/.test(request.path))?.fields)
-        .toBe('source:0,configuration_fingerprint:0,review_evidence:0,caller_context:0');
+        .toBe('source:0,configuration_fingerprint.fields:0,review_evidence:0,caller_context:0');
     requests = [];
     const library = await splunkInventoryClient.getLatestSnapshot('review-library');
     expect(library?.edges).toEqual(first.edges);
