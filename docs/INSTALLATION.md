@@ -6,10 +6,9 @@ The support baseline is Splunk Enterprise **10.2.5 or later** on a standalone
 Linux x86-64 search head with healthy KV Store. The minimum is a project support
 boundary, not a claim that earlier patches lack a required feature. See the
 [compatibility policy](COMPATIBILITY.md) for representative testing and how
-maintenance releases are treated. For 1.20.0 build 131, the targeted
-[validation](COMPATIBILITY.md#1200-unresolved-references-grouped-by-target)
-covers Enterprise 10.2.8 and 10.4.4 in Light and Dark. The 10.2.5 minimum is
-based on earlier qualification. Neither 10.2.5 nor 10.6 was tested for 1.20.0.
+maintenance releases are treated. The [runtime matrix](COMPATIBILITY.md#representative-runtime-matrix)
+distinguishes each release's checks from historical minimum-version evidence.
+Do not assume an unlisted release, topology or platform has been qualified.
 
 Review coordination requires a standalone POSIX search head with
 Splunk's Python 3 runtime. Search-head clusters and Windows coordinated writes
@@ -33,7 +32,16 @@ manual browser/text-zoom accessibility acceptance.
 Install on a non-production search head first. KV Store must be
 available.
 
-## Verify the download
+## Before you install
+
+The app ID is `content_hygiene`. The launcher label **Content Hygiene** replaces
+**Splunk Content Hygiene** in 1.25.0; this is the same installation, not a second
+app. There is no setup wizard, external account or scheduled scan. Review the
+[access model](ADMINISTRATION.md#access-model) before granting roles: viewers
+can see and export the shared inventory and review notes. An operator's scan
+can include metadata the viewer could not read directly in another app.
+
+## Verify a GitHub download
 
 Download the archive and `SHA256SUMS` from the
 [latest GitHub release](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
@@ -51,11 +59,13 @@ The check must report `OK` before installation.
 2. Open **Apps > Manage Apps > Install app from file**.
 3. Upload the versioned `content_hygiene-*.tar.gz` package.
 4. Restart Splunk only if the installation workflow requests it.
-5. Open **Splunk Content Hygiene > Settings & Scan Status**.
-6. Confirm that the app reports no cached data rather than sample results.
-7. Run a bounded live scan.
-8. Review collector warnings, then run a complete live scan.
-9. Select a 30/90/180-day window and run **Collect usage evidence**. Access to
+5. Open **Content Hygiene → Overview**. On a fresh install, an administrator
+   or operator can select **Open scan settings**. You can also open
+   **Settings & Scan Status** directly.
+6. Select **Run quick scan**. Check warnings and source visibility.
+7. Select **Run full inventory scan**. Keep the tab open while it runs.
+8. Return to **Overview → Find an object** to investigate the saved results.
+9. Optional: in Settings, select a 30/90/180-day window and run **Collect usage evidence**. Access to
    `_audit` and `_internal` determines which telemetry sources can establish
    coverage; unavailable sources remain visible and do not produce inactivity
    conclusions.
@@ -118,15 +128,16 @@ understand journal-only decisions. See [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Uninstall
 
-Removing a Splunk app can remove its app-owned KV Store data. Export any review
-or scan reports needed for retention and follow the supported uninstall process
-for your Splunk deployment. The app does not modify the customer knowledge
-objects it inventories.
+Removing a Splunk app can remove its app-owned KV Store data. Back up the
+collections first; exported reports cannot restore decision history. Remove
+the hygiene roles from assigned users and follow your deployment's supported
+app-removal and restart procedure. The app does not modify the customer
+knowledge objects it inventories.
 
 ## Initial verification
 
 - All seven navigation pages load without browser-console errors.
-- **Settings & Scan Status** identifies the data source as live Splunk data.
+- **Settings & Scan Status** shows **Saved results from Splunk** after a scan.
 - A bounded scan completes or reports actionable permission warnings.
 - A complete scan persists objects, relationships, findings, owners, and scan
   metadata.

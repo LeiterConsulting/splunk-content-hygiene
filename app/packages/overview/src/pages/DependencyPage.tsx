@@ -62,7 +62,7 @@ import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } fr
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
 import { reviewStageOptions } from '../services/reviews';
 import { compareReviewEvidence, ReviewFreshness } from '../services/reviewEvidence';
-import { usageEvidenceState, usageValidity } from '../services/usage';
+import { assessUsage, usageEvidenceState, usageValidity } from '../services/usage';
 import {
     ContentObject,
     DependencyEdge,
@@ -168,11 +168,13 @@ function matchesGroup(
     if (group === 'usage_observed') {
         return usageEvidenceState(contentObject) === 'observed';
     }
+    if (group === 'usage_attempted') { return usageEvidenceState(contentObject) === 'attempted'; }
+    if (group === 'usage_conflict') { return usageEvidenceState(contentObject) === 'conflict'; }
     if (group === 'usage_no_observations_complete') {
         return usageEvidenceState(contentObject) === 'no_observations_complete';
     }
     if (group === 'usage_incomplete') {
-        return ['partial', 'unavailable', 'not_measured', 'historical', 'unsupported'].includes(
+        return ['conflict', 'unverified', 'partial', 'unavailable', 'not_measured', 'historical', 'unsupported'].includes(
             usageEvidenceState(contentObject),
         );
     }
@@ -206,6 +208,7 @@ function exportRelationships(
             'Related health',
             'Related review stage',
             'Related usage coverage',
+            'Related activity assessment',
             'Related usage validity',
             'Related usage window ended',
             'Related usage observations',
@@ -237,6 +240,7 @@ function exportRelationships(
             row.healthStatus,
             reviewByObject.get(row.objectId)?.stage ?? '',
             row.contentObject?.usageEvidence?.coverage ?? 'not measured',
+            row.contentObject ? assessUsage(row.contentObject).label : 'Not verified',
             row.contentObject ? usageValidity(row.contentObject) : 'not_applicable',
             row.contentObject?.usageEvidence?.windowEnd ?? '',
             row.contentObject?.usageEvidence?.observationCount ?? '',
@@ -284,6 +288,7 @@ function exportRemovalImpact(selected: ContentObject, analysis: RemovalImpactAna
             'Impact score',
             'Readiness',
             'Summary',
+            'Activity assessment', 'Activity evidence', 'Next activity check',
             'Selected usage coverage',
             'Selected usage observations',
             'Selected last observed',
@@ -313,6 +318,7 @@ function exportRemovalImpact(selected: ContentObject, analysis: RemovalImpactAna
             analysis.impactScore,
             analysis.readiness,
             analysis.summary,
+            analysis.usageAssessment.label, analysis.usageAssessment.detail, analysis.usageAssessment.next,
             selected.usageEvidence?.coverage ?? 'not measured',
             selected.usageEvidence?.observationCount ?? '',
             selected.lastUsed ?? '',
@@ -355,9 +361,11 @@ function groupOptions(allLabel: string): React.ReactNode {
             <option value="validity:needs_review">Review evidence: needs re-review</option>
             <option value="validity:cannot_verify">Review evidence: cannot verify</option>
             <option value="validity:current">Review evidence: current</option>
-            <option value="usage_observed">Usage: activity observed</option>
+            <option value="usage_observed">Usage: successful run or dashboard request</option>
+            <option value="usage_attempted">Usage: no verified success</option>
+            <option value="usage_conflict">Usage: conflicting evidence</option>
             <option value="usage_no_observations_complete">
-                Usage: no activity, complete window
+                Usage: no activity observed, checks passed
             </option>
             <option value="usage_incomplete">Usage: incomplete, historical, or not measured</option>
             {reviewStageOptions.map((option) => (

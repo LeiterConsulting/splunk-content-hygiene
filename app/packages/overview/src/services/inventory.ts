@@ -1,6 +1,8 @@
 import { username, splunkdPath } from '@splunk/splunk-utils/config';
 import { createFetchInit } from '@splunk/splunk-utils/fetch';
 import { createRESTURL } from '@splunk/splunk-utils/url';
+import { hourlyDetail, readHours } from './usageCoverage';
+import { aggregateUsageQuery } from './aggregateUsage';
 import { splunkRequest, SplunkRequestError as RestRequestError } from './rest';
 
 import { AnalysisCompleteness, RawAnalysisSource, analyzeInventoryAsync } from './analysis';
@@ -12,7 +14,7 @@ import { decodeFieldLineage, FieldCatalog, fieldLineageFacts, readFieldLineageFa
 import { checkPropsPrecedence, PROPS_READ_BYTES, PropsReadRequest, propsReadPlan } from './propsPrecedence';
 import { compareCrossStanzaProps } from './crossStanzaProps';
 import { readCallerContext } from './callerContextDiagnostics';
-import { readUserUsage } from './userUsageClient';
+import { readUserUsage, readUsageCatalog, requireNamedUsageAccess } from './userUsageClient';
 import {
     CollectedUsageSource,
     DASHBOARD_ACCESS_SOURCE_ID,
@@ -20,6 +22,7 @@ import {
     UsageActivityAggregate,
     applyUsageEvidence,
     buildUsageEvidence,
+    checkedSource,
     sourceCoverageForWindow,
 } from './usage';
 import {
@@ -224,6 +227,9 @@ interface KvUsageEvidenceRecord extends JsonRecord {
     coverage: string;
     coverage_start: string | null;
     coverage_end: string | null;
+    covered_hours?: number | null;
+    attribution?: string;
+    last_successful?: string | null;
     source_event_count: number;
     observation_count: number;
     successful_count: number;
@@ -237,7 +243,6 @@ interface UsageSourceDefinition {
     sourceId: string;
     label: string;
     activityKind: UsageActivityKind;
-    search: (windowDays: UsageWindowDays) => string;
 }
 
 const objectCollectors: ObjectCollectorDefinition[] = [
@@ -343,40 +348,11 @@ const usageSourceDefinitions: UsageSourceDefinition[] = [
         sourceId: SEARCH_AUDIT_SOURCE_ID,
         label: 'Splunk search audit',
         activityKind: 'saved_search_execution',
-        search: (
-            windowDays,
-        ) => `search index=_audit action=search savedsearch_name=* earliest=-${windowDays}d latest=now
-| eval activity_name=savedsearch_name, activity_app=coalesce(app, search_app, "unknown"), activity_user=coalesce(user, "")
-| eval normalized_info=lower(coalesce(info, status, "unknown"))
-| where isnotnull(activity_name) AND len(activity_name)>0
-| eval activity_sid=coalesce(search_id, sid, md5(_raw))
-| stats max(_time) as execution_time values(normalized_info) as execution_info by activity_app activity_name activity_user activity_sid
-| eval successful=if(mvfind(execution_info, "^(completed|success)$")>=0, 1, 0), failed=if(mvfind(execution_info, "^failed$")>=0, 1, 0), skipped=if(mvfind(execution_info, "^skipped$")>=0, 1, 0)
-| stats count as observation_count sum(successful) as successful_count sum(failed) as failed_count sum(skipped) as skipped_count max(execution_time) as last_observed by activity_app activity_name activity_user
-| sort 0 - last_observed
-| head 10000
-| eval record_kind="activity"
-| append [ | metadata type=sources index=_audit | stats sum(totalCount) as source_event_count min(firstTime) as coverage_start max(recentTime) as coverage_end | eval record_kind="coverage" ]
-| fields record_kind activity_app activity_name activity_user observation_count successful_count failed_count skipped_count last_observed source_event_count coverage_start coverage_end`,
     },
     {
         sourceId: DASHBOARD_ACCESS_SOURCE_ID,
         label: 'Splunk Web access log',
         activityKind: 'dashboard_view',
-        search: (
-            windowDays,
-        ) => `search index=_internal sourcetype=splunk_web_access earliest=-${windowDays}d latest=now
-| eval request_path=coalesce(uri_path, uri, path)
-| rex field=request_path "(?i)(?:/[a-z]{2}-[A-Z]{2})?/app/(?<activity_app>[^/?]+)/(?<activity_name>[^/?#]+)"
-| eval activity_name=urldecode(activity_name), activity_user=coalesce(user, "")
-| where isnotnull(activity_app) AND isnotnull(activity_name)
-| stats count as observation_count max(_time) as last_observed by activity_app activity_name activity_user
-| eval successful_count=observation_count, failed_count=0, skipped_count=0
-| sort 0 - last_observed
-| head 10000
-| eval record_kind="activity"
-| append [ | metadata type=sourcetypes index=_internal | search sourcetype=splunk_web_access | stats sum(totalCount) as source_event_count min(firstTime) as coverage_start max(recentTime) as coverage_end | eval record_kind="coverage" ]
-| fields record_kind activity_app activity_name activity_user observation_count successful_count failed_count skipped_count last_observed source_event_count coverage_start coverage_end`,
     },
 ];
 
@@ -437,12 +413,12 @@ function normalizeTimestamp(value: unknown): string | null {
 
 function normalizeSearchTimestamp(value: unknown): string | null {
     if (typeof value === 'number' && Number.isFinite(value)) {
-        return normalizeTimestamp(new Date(value * 1000).toISOString());
+        return Math.abs(value) < 8640000000000 ? new Date(value * 1000).toISOString() : null;
     }
     if (typeof value === 'string' && value.trim().length > 0) {
         const numeric = Number(value);
         if (Number.isFinite(numeric)) {
-            return normalizeTimestamp(new Date(numeric * 1000).toISOString());
+            return Math.abs(numeric) < 8640000000000 ? new Date(numeric * 1000).toISOString() : null;
         }
     }
     return normalizeTimestamp(value);
@@ -878,9 +854,11 @@ async function requestJson<T>(url: string, init: RequestInit = {}, statuses = [2
     );
 }
 
-async function runOneshotSearch(search: string): Promise<SplunkSearchResponse> {
+async function runOneshotSearch(search: string, start: number, end: number): Promise<SplunkSearchResponse> {
     const body = new URLSearchParams();
     body.set('search', search);
+    body.set('earliest_time', String(start));
+    body.set('latest_time', String(end));
     body.set('exec_mode', 'oneshot');
     body.set('output_mode', 'json');
     body.set('count', '0');
@@ -897,6 +875,7 @@ async function runOneshotSearch(search: string): Promise<SplunkSearchResponse> {
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                 },
+                cache: 'no-store',
                 body: body.toString(),
                 signal: activeScanController?.signal,
             },
@@ -915,45 +894,56 @@ async function runOneshotSearch(search: string): Promise<SplunkSearchResponse> {
 
 async function collectUsageSource(
     definition: UsageSourceDefinition,
-    windowDays: UsageWindowDays,
     windowStart: string,
     windowEnd: string,
 ): Promise<CollectedUsageSource> {
-    const response = await runOneshotSearch(definition.search(windowDays));
+    const start = Date.parse(windowStart) / 1000;
+    const end = Date.parse(windowEnd) / 1000;
+    const response = await runOneshotSearch(aggregateUsageQuery(definition.activityKind, start, end), start, end);
     const rows = response.results ?? [];
-    const coverageRow = rows.find((row) => stringValue(row.record_kind) === 'coverage');
-    const activityRows = rows.filter((row) => stringValue(row.record_kind) === 'activity');
-    const sourceEventCount = numberValue(coverageRow?.source_event_count);
-    const coverageStart = normalizeSearchTimestamp(coverageRow?.coverage_start);
-    const coverageEnd = normalizeSearchTimestamp(coverageRow?.coverage_end);
+    const spans = rows.filter(row => row.record_kind === 'coverage');
+    const coverageRow = spans.length === 1 ? spans[0] : null;
+    const activityRows = rows.filter(row => row.record_kind === 'activity');
+    const sourceEventCount = numberValue(coverageRow?.events);
+    const coveredHours = readHours(coverageRow?.hours);
+    const coverageStart = normalizeSearchTimestamp(coverageRow?.first);
+    const coverageEnd = normalizeSearchTimestamp(coverageRow?.last);
     const sourceWindowCoverage = sourceCoverageForWindow(
         sourceEventCount,
         coverageStart,
         coverageEnd,
         windowStart,
         windowEnd,
+        coveredHours,
     );
     const activities: UsageActivityAggregate[] = activityRows
         .map((row) => ({
             app: stringValue(row.activity_app),
             name: stringValue(row.activity_name),
-            user: stringValue(row.activity_user) || null,
+            user: null,
             observationCount: numberValue(row.observation_count),
             successfulCount: numberValue(row.successful_count),
             failedCount: numberValue(row.failed_count),
             skippedCount: numberValue(row.skipped_count),
             lastObserved: normalizeSearchTimestamp(row.last_observed),
+            lastSuccessful: normalizeSearchTimestamp(row.last_success),
+            conflict: numberValue(row.conflict) > 0 || [row.successful_count, row.failed_count, row.skipped_count]
+                .some(value => readHours(value) === null),
         }))
         .filter(
             (activity) =>
                 activity.app.length > 0 &&
                 activity.name.length > 0 &&
-                activity.observationCount > 0,
+                Number.isSafeInteger(activity.observationCount) && activity.observationCount > 0,
         );
-    const truncated = activities.length >= 10000;
-    const responseWarnings = (response.messages ?? [])
-        .filter((message) => message.type === 'WARN' || message.type === 'ERROR')
-        .map((message) => message.text ?? 'Splunk returned a search warning.');
+    const truncated = activityRows.length >= 10000;
+    const responseWarnings: string[] = [];
+    if (rows.length !== activities.length + 1 || !coverageRow) {
+        responseWarnings.push('Some usage results could not be verified.');
+    }
+    if (response.messages?.some(message => ['WARN', 'ERROR', 'FATAL'].includes(message.type ?? ''))) {
+        responseWarnings.push('Splunk reported a warning or error while reading activity.');
+    }
     const coverage: UsageCoverage =
         sourceWindowCoverage === 'complete' && (truncated || responseWarnings.length > 0)
             ? 'partial'
@@ -963,16 +953,21 @@ async function collectUsageSource(
             ? 'No source events were visible, so absence of object activity cannot be interpreted.'
             : null,
         coverage === 'partial'
-            ? `Visible source data spans ${coverageStart ?? 'an unknown start'} through ${
-                  coverageEnd ?? 'an unknown end'
-              }, which does not establish the complete requested window.`
+            ? `${hourlyDetail(windowStart, windowEnd, coveredHours)}. The requested window could not be verified.`
             : null,
         truncated ? 'Activity aggregation reached the 10,000-row safety cap.' : null,
         ...responseWarnings,
     ].filter((value): value is string => Boolean(value));
 
+    const signal = activeScanController?.signal;
+    // Use the same account visibility boundary and bounded paging as named
+    // reads. This projection contains only catalog metadata, never actors.
+    const catalog = signal ? await requireNamedUsageAccess(signal)
+        .then(() => readUsageCatalog(definition.activityKind, '-', signal)).catch(() => null) : null;
+    if (signal?.aborted) { throw new Error('Usage check cancelled.'); }
     return {
         activities,
+        catalog,
         summary: {
             sourceId: definition.sourceId,
             label: definition.label,
@@ -981,6 +976,7 @@ async function collectUsageSource(
             coverageStart,
             coverageEnd,
             sourceEventCount,
+            coveredHours,
             activityRecordCount: activities.length,
             matchedObjectCount: 0,
             truncated,
@@ -1358,6 +1354,9 @@ function usageEvidenceToRecord(objectId: string, usage: UsageEvidence): KvUsageE
         coverage: usage.coverage,
         coverage_start: usage.coverageStart,
         coverage_end: usage.coverageEnd,
+        covered_hours: usage.coveredHours ?? null,
+        attribution: usage.attribution ?? 'unverified',
+        last_successful: usage.lastSuccessful ?? null,
         source_event_count: usage.sourceEventCount,
         observation_count: usage.observationCount,
         successful_count: usage.successfulCount,
@@ -1382,6 +1381,12 @@ function usageRecordToEvidence(record: KvUsageEvidenceRecord): UsageEvidence {
         coverage: usageCoverage(record.coverage),
         coverageStart: normalizeTimestamp(record.coverage_start),
         coverageEnd: normalizeTimestamp(record.coverage_end),
+        coveredHours: readHours(record.covered_hours),
+        attribution: ['verified', 'conflict'].includes(record.attribution ?? '') &&
+            [record.observation_count, record.successful_count, record.failed_count, record.skipped_count]
+                .every(value => readHours(value) !== null)
+            ? record.attribution as UsageEvidence['attribution'] : 'unverified',
+        lastSuccessful: normalizeTimestamp(record.last_successful),
         sourceEventCount: numberValue(record.source_event_count),
         observationCount: numberValue(record.observation_count),
         successfulCount: numberValue(record.successful_count),
@@ -1402,6 +1407,7 @@ function usageSourceSummaryFromRecord(value: unknown): UsageSourceSummary {
         coverage: usageCoverage(record.coverage),
         coverageStart: normalizeTimestamp(record.coverageStart),
         coverageEnd: normalizeTimestamp(record.coverageEnd),
+        coveredHours: readHours(record.coveredHours),
         sourceEventCount: numberValue(record.sourceEventCount),
         activityRecordCount: numberValue(record.activityRecordCount),
         matchedObjectCount: numberValue(record.matchedObjectCount),
@@ -1415,25 +1421,31 @@ function usageSummaryFromScanRecord(
     currentInventoryScanId: string,
 ): UsageSummary {
     const warnings = stringArray(record.warnings);
+    const windowStart = normalizeTimestamp(record.usage_window_start) ?? record.started_at;
+    const windowEnd = normalizeTimestamp(record.usage_window_end) ?? record.completed_at ?? record.started_at;
+    const sources = Array.isArray(record.usage_sources) ? record.usage_sources
+        .map(usageSourceSummaryFromRecord).map(source => checkedSource(source, windowStart, windowEnd)) : [];
+    const legacy = asRecord(record.collector_versions).usage_classification !== '2.0.0' || !sources.length || sources.some(source => source.coveredHours == null && source.coverage !== 'unavailable');
+    const savedCoverage = usageCoverage(record.usage_coverage);
+    const coverage = savedCoverage === 'complete' && (legacy || combinedUsageCoverage(sources) !== 'complete')
+        ? 'partial' : savedCoverage;
+    if (legacy) { warnings.push('This check lacks hourly or object identity verification. Run a new usage check before assessing inactivity.'); }
     return {
         runId: record.scan_id,
         inventoryScanId: stringValue(record.inventory_scan_id),
-        status: record.status,
+        status: record.status === 'succeeded' && coverage === 'partial' ? 'partial' : record.status,
         startedAt: record.started_at,
         completedAt: record.completed_at,
         windowDays: usageWindowDays(numberValue(record.usage_window_days)),
-        windowStart: normalizeTimestamp(record.usage_window_start) ?? record.started_at,
-        windowEnd:
-            normalizeTimestamp(record.usage_window_end) ?? record.completed_at ?? record.started_at,
-        coverage: usageCoverage(record.usage_coverage),
+        windowStart,
+        windowEnd,
+        coverage,
         eligibleObjectCount: numberValue(record.eligible_object_count),
-        fullyCoveredObjectCount: numberValue(record.fully_covered_object_count),
+        fullyCoveredObjectCount: legacy ? 0 : numberValue(record.fully_covered_object_count),
         observedObjectCount: numberValue(record.observed_object_count),
         warningCount: warnings.length,
         warnings,
-        sources: Array.isArray(record.usage_sources)
-            ? record.usage_sources.map(usageSourceSummaryFromRecord)
-            : [],
+        sources,
         matchesCurrentInventory: record.inventory_scan_id === currentInventoryScanId,
     };
 }
@@ -1835,30 +1847,35 @@ function summarizeOwners(ownerRecords: KvOwnerRecord[], objects: ContentObject[]
     );
 }
 
+type SnapshotView = AppPage | 'unresolved-queue';
+
 async function loadSnapshot(
     record: KvScanRecord,
     usageRecordOverride?: KvScanRecord,
-    page?: AppPage,
+    page?: SnapshotView,
     savedDependency?: { includeUsage: boolean },
 ): Promise<InventorySnapshot> {
-    const includeEdges = !page || ['dependency-explorer', 'in-use-content', 'review-library'].includes(page);
+    const queueOnly = page === 'unresolved-queue';
+    const includeEdges = queueOnly || !page || ['dependency-explorer', 'in-use-content', 'review-library'].includes(page);
     const includeOwners = !page || page === 'ownership';
     const includeReviewEvidence = !page || ['cleanup-candidates', 'dependency-explorer', 'review-library', 'in-use-content'].includes(page);
     const includeCallerContext = !page || ['dependency-explorer', 'review-library'].includes(page);
     const usageRecord = savedDependency?.includeUsage === false ? null : usageRecordOverride ?? (await getLatestUsageScanRecord());
     const [objectRecords, edgeRecords, findingRecords, ownerRecords, usageRecords] =
         await Promise.all([
-            // The manifest already contains its configuration fingerprint. Do
-            // not duplicate those hashes, or send review detail to summary pages.
+            // A queue needs every endpoint and the unabridged edges (including
+            // conflicts), but not Explorer's per-object context or review detail.
             getCollectionRecords<KvObjectRecord>('ch_objects', record.scan_id,
-                `source:0,configuration_fingerprint:0${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
+                queueOnly ? 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1' :
+                    `source:0,configuration_fingerprint:0${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
                 includeReviewEvidence ? DETAIL_SNAPSHOT_PAGE_SIZE : SNAPSHOT_PAGE_SIZE,
                 savedDependency ? record.object_count : undefined),
             includeEdges
                 ? getCollectionRecords<KvEdgeRecord>('ch_edges', record.scan_id, undefined, SNAPSHOT_PAGE_SIZE,
                     savedDependency ? record.edge_count : undefined)
                 : Promise.resolve([]),
-            getCollectionRecords<KvFindingRecord>('ch_findings', record.scan_id, undefined, SNAPSHOT_PAGE_SIZE,
+            getCollectionRecords<KvFindingRecord>('ch_findings', record.scan_id,
+                queueOnly ? 'scan_id:1,object_id:1,finding_id:1,finding_type:1' : undefined, SNAPSHOT_PAGE_SIZE,
                 savedDependency ? record.finding_count : undefined),
             includeOwners
                 ? getCollectionRecords<KvOwnerRecord>('ch_owners', record.scan_id, 'source:0')
@@ -1874,6 +1891,7 @@ async function loadSnapshot(
     if (
         record.snapshot_version !== SNAPSHOT_VERSION ||
         objectRecords.length !== record.object_count ||
+        (queueOnly && objectRecords.some(row => !row.object_id || !row.app || !row.object_type || !row.name)) ||
         (savedDependency && (objectRecords.some(row => row.scan_id !== record.scan_id) ||
             edgeRecords.some(row => row.scan_id !== record.scan_id) || findingRecords.some(row => row.scan_id !== record.scan_id))) ||
         objectIds.size !== objectRecords.length ||
@@ -1893,13 +1911,25 @@ async function loadSnapshot(
     }
     const baseObjects = objectRecords.map(objectRecordToContentObject);
     const baseFindings = findingRecords.map(findingRecordToContentFinding);
+    const usage = usageRecord ? usageSummaryFromScanRecord(usageRecord, record.scan_id) : null;
     const applied = applyUsageEvidence(
         baseObjects,
         baseFindings,
-        usageRecords.map((storedUsage) => ({
-            objectId: stringValue(storedUsage.object_id),
-            usage: usageRecordToEvidence(storedUsage),
-        })),
+        usageRecords.map(stored => {
+            const evidence = usageRecordToEvidence(stored);
+            const source = usage?.sources.find(row => row.sourceId === evidence.sourceId);
+            if (asRecord(usageRecord?.collector_versions).usage_classification !== '2.0.0') {
+                evidence.attribution = 'unverified';
+            } else if (!usage || !source || usage.status === 'failed' ||
+                evidence.usageRunId !== usage.runId || evidence.inventoryScanId !== usage.inventoryScanId ||
+                evidence.windowStart !== usage.windowStart || evidence.windowEnd !== usage.windowEnd ||
+                evidence.windowDays !== usage.windowDays || evidence.activityKind !== source.activityKind ||
+                evidence.coveredHours !== source.coveredHours ||
+                (evidence.coverage === 'complete' && source.coverage !== 'complete')) {
+                evidence.attribution = 'conflict';
+            }
+            return { objectId: stringValue(stored.object_id), usage: evidence };
+        }),
         record.scan_id,
     );
     const scan = scanRecordToSummary(record);
@@ -1915,7 +1945,7 @@ async function loadSnapshot(
 
     return {
         scan,
-        usage: usageRecord ? usageSummaryFromScanRecord(usageRecord, record.scan_id) : null,
+        usage,
         objects: applied.objects,
         edges: edgeRecords.map(edgeRecordToDependencyEdge),
         findings: applied.findings,
@@ -1923,7 +1953,7 @@ async function loadSnapshot(
     };
 }
 
-async function getLatestSnapshot(page?: AppPage, exactDependencyScanId?: string): Promise<InventorySnapshot | null> {
+async function getLatestSnapshot(page?: SnapshotView, exactDependencyScanId?: string): Promise<InventorySnapshot | null> {
     const manifest = await getRecord<InventoryManifest>('ch_settings', MANIFEST_KEY);
     if (!manifest && !exactDependencyScanId) {
         return null;
@@ -1935,14 +1965,16 @@ async function getLatestSnapshot(page?: AppPage, exactDependencyScanId?: string)
     if (exactDependencyScanId) {
         // A published quick scan can be the only available baseline. It can be
         // reopened exactly, but it is not an eligible historical comparison.
-        const info = changeSnapshotInfo(record, scanId === baseline);
+        const info = changeSnapshotInfo(record, scanId === baseline && page !== 'unresolved-queue');
         if (!record || info?.scanId !== scanId || !Number.isSafeInteger(record.finding_count) || record.finding_count < 0) {
             throw new Error('This saved scan is no longer available for dependency investigations. Open Explorer without the saved-scan link to view the latest inventory.');
         }
         if (record.object_count > 60000 || record.edge_count > 150000 || record.finding_count > 150000) {
             throw new Error('This saved scan exceeds the dependency investigation limit. The latest inventory has not been substituted.');
         }
-        if (scanId !== baseline) { return loadSnapshot(record, undefined, page, { includeUsage: false }); }
+        if (scanId !== baseline || page === 'unresolved-queue') {
+            return loadSnapshot(record, undefined, page, { includeUsage: false });
+        }
     }
     if (!record) {
         throw new Error(
@@ -1958,9 +1990,9 @@ async function getLatestSnapshot(page?: AppPage, exactDependencyScanId?: string)
     return snapshot;
 }
 
-async function getSavedDependencySnapshot(scanId: string): Promise<InventorySnapshot> {
+async function getSavedDependencySnapshot(scanId: string, purpose: 'explorer' | 'queue' = 'explorer'): Promise<InventorySnapshot> {
     if (!/^scan-[A-Za-z0-9-]+$/.test(scanId)) { throw new Error('The saved scan identity is invalid.'); }
-    const snapshot = await getLatestSnapshot('dependency-explorer', scanId);
+    const snapshot = await getLatestSnapshot(purpose === 'queue' ? 'unresolved-queue' : 'dependency-explorer', scanId);
     if (!snapshot) { throw new Error('The saved scan is unavailable.'); }
     return snapshot;
 }
@@ -2387,6 +2419,7 @@ function unavailableUsageSource(
 ): CollectedUsageSource {
     return {
         activities: [],
+        catalog: null,
         summary: {
             sourceId: definition.sourceId,
             label: definition.label,
@@ -2445,7 +2478,7 @@ async function runUsageScan(
     const inventorySnapshot = await loadSnapshot(inventoryRecord, undefined, 'cleanup-candidates');
     const scanId = createScanId();
     const startedAt = new Date().toISOString();
-    const windowEnd = startedAt;
+    const windowEnd = new Date(Math.floor(Date.parse(startedAt) / 1000) * 1000).toISOString();
     const windowStart = new Date(
         new Date(windowEnd).getTime() - windowDays * 86400000,
     ).toISOString();
@@ -2482,8 +2515,8 @@ async function runUsageScan(
         usage_window_end: windowEnd,
         usage_coverage: 'unavailable',
         collector_versions: {
-            usage_evidence: '0.4.0',
-            usage_classification: '0.4.0',
+            usage_evidence: '1.0.0',
+            usage_classification: '2.0.0',
         },
         initiated_by: username || 'unknown',
     };
@@ -2503,7 +2536,6 @@ async function runUsageScan(
             try {
                 collected = await collectUsageSource(
                     definition,
-                    windowDays,
                     windowStart,
                     windowEnd,
                 );
@@ -2513,7 +2545,7 @@ async function runUsageScan(
                 }
                 collected = unavailableUsageSource(
                     definition,
-                    error instanceof Error ? error.message : 'The telemetry search failed.',
+                    'The telemetry search could not be verified. Check access, search limits and source availability.',
                 );
             }
             collectedSources.push(collected);
@@ -2549,7 +2581,9 @@ async function runUsageScan(
         await batchSave('ch_usage_evidence', usageRecords);
         completedCollectors += 1;
 
-        const coverage = combinedUsageCoverage(built.sources);
+        const sourceCoverage = combinedUsageCoverage(built.sources);
+        const coverage = sourceCoverage === 'complete' && built.records.some(row => row.usage.coverage !== 'complete')
+            ? 'partial' : sourceCoverage;
         const status = usageScanStatus(coverage);
         const completedAt = new Date().toISOString();
         const completedRecord: KvScanRecord = {

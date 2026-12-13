@@ -27,8 +27,9 @@ sets `COPYFILE_DISABLE=1`, removes `.DS_Store`, AppleDouble `._*`, and
 `__MACOSX` entries recursively, and verifies their absence after compression.
 From 1.1.1, both GNU tar and bsdtar produce portable USTAR with normalized root
 ownership, without extended attributes, ACLs or file flags. The verifier walks
-raw tar headers and rejects PAX, GNU/vendor extension records, links, invalid
-checksums and truncated payloads. A clean filename listing alone is insufficient:
+raw tar headers and rejects PAX, GNU/vendor extension records, links, hidden
+or duplicate paths, directory traversal, invalid checksums and truncated
+payloads. A clean filename listing alone is insufficient:
 PAX headers can carry build-machine metadata without appearing as ordinary files.
 Packaging does not strip attributes from the original source tree.
 
@@ -72,6 +73,31 @@ the exact final archive in both workspace themes. Public screenshots must contai
 only approved app-owned content; keep lab chrome, reports, hosts, credentials, and
 customer names out of the repository and release assets. Follow the
 [screenshot publication checklist](SCREENSHOTS.md#publication-checklist).
+
+## Splunkbase submission
+
+Treat submission as a separate approval from publishing a GitHub release.
+
+1. With the publisher account, check the availability of **Content Hygiene**
+   and `content_hygiene`. The listing must match the launcher label. Confirm
+   the public Splunk.com username for `[launcher] author` before the final
+   build. Do not change the app ID on an upgrade.
+2. Check the [file standards](https://dev.splunk.com/enterprise/docs/releaseapps/splunkbase/approvalcriteria/)
+   against the exact package. Check the packaged README, MIT license, notices
+   for the shipped libraries, light/dark launcher icons and support links.
+   Repeat verification if the package changes, even for metadata.
+3. For a first submission, the publisher must review the developer agreement,
+   hosting model, distribution visibility, support commitment and license.
+   Verify the [listing details](https://dev.splunk.com/enterprise/docs/releaseapps/splunkbase/submit-splunkbase-apps/configure-app-metadata)
+   and check public links without a signed-in account. Use approved app-only
+   media; do not upload validation reports, raw exports or lab screenshots.
+4. State the standalone Linux and KV Store requirements and minimum patch in
+   the listing. Select only qualified Enterprise versions. Do not infer
+   Splunk Cloud support from a local AppInspect result.
+5. Submit only the checksum-verified, natively tested archive after approval.
+   Review the online validation results and any manual review requests.
+   [Splunkbase submission](https://dev.splunk.com/enterprise/docs/releaseapps/splunkbase/submit-splunkbase-apps)
+   is not complete until Splunkbase approves it.
 
 ## Stage the GitHub release
 

@@ -210,8 +210,9 @@ const usageSnapshot: InventorySnapshot = {
                 activityKind: 'saved_search_execution',
                 coverage: 'complete',
                 coverageStart: '2026-04-25T17:00:00Z',
-                coverageEnd: '2026-07-24T17:00:00Z',
-                sourceEventCount: 300,
+                coverageEnd: '2026-07-24T16:59:59Z',
+                coveredHours: 2160,
+                sourceEventCount: 3000,
                 activityRecordCount: 1,
                 matchedObjectCount: 1,
                 truncated: false,
@@ -223,8 +224,9 @@ const usageSnapshot: InventorySnapshot = {
                 activityKind: 'dashboard_view',
                 coverage: 'complete',
                 coverageStart: '2026-04-25T17:00:00Z',
-                coverageEnd: '2026-07-24T17:00:00Z',
-                sourceEventCount: 500,
+                coverageEnd: '2026-07-24T16:59:59Z',
+                coveredHours: 2160,
+                sourceEventCount: 3000,
                 activityRecordCount: 0,
                 matchedObjectCount: 0,
                 truncated: false,
@@ -251,8 +253,11 @@ const usageSnapshot: InventorySnapshot = {
                 windowEnd: '2026-07-24T17:00:00Z',
                 coverage: 'complete' as const,
                 coverageStart: '2026-04-25T17:00:00Z',
-                coverageEnd: '2026-07-24T17:00:00Z',
-                sourceEventCount: observed ? 300 : 500,
+                coverageEnd: '2026-07-24T16:59:59Z',
+                coveredHours: 2160,
+                sourceEventCount: 3000,
+                attribution: 'verified' as const,
+                lastSuccessful: observed ? '2026-07-24T15:00:00Z' : null,
                 observationCount: observed ? 12 : 0,
                 successfulCount: observed ? 11 : 0,
                 failedCount: observed ? 1 : 0,
@@ -572,7 +577,7 @@ test('runs a bounded live inventory from Settings and exposes its provenance', a
     expect(screen.getByText('Saved inventory ready')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run full inventory scan' })).toBeEnabled();
     expect(
-        screen.getByText('Splunk Enterprise 10.2.5 or later; see the compatibility policy for exact tested builds.')
+        screen.getByText('Splunk Enterprise 10.2.5 or later on a standalone Linux x86-64 search head with KV Store.')
     ).toBeInTheDocument();
 });
 
@@ -591,7 +596,7 @@ test('collects a selected usage window and displays source provenance', async ()
 
     expect(runUsageScan).toHaveBeenCalledWith(180, expect.any(Function));
     expect(await screen.findByText('scan-usage-live')).toBeInTheDocument();
-    expect(screen.getByText(/Splunk search audit: complete/)).toBeInTheDocument();
+    expect(screen.getByText(/Splunk search audit: Hourly checks passed/)).toBeInTheDocument();
     expect(screen.getByText(/not users’ raw searches or lists of users who ran them/)).toBeInTheDocument();
 });
 
@@ -605,13 +610,14 @@ test('filters candidates by defensible usage-evidence state', async () => {
     );
 
     await screen.findByText('Saved inventory ready');
-    await selectChoice(user, 'Usage evidence', 'No activity, complete window');
+    await selectChoice(user, 'Usage evidence', 'No activity observed, checks passed');
 
     await user.click(screen.getByRole('button', { name: 'Retired Host Report' }));
     expect(screen.getByRole('heading', { name: 'Retired Host Report' })).toBeInTheDocument();
     expect(
-        screen.getByText(/The logs cover the full period but show no activity/),
+        within(screen.getByLabelText('Usage evidence details')).getByText(/Hourly checks passed. No activity was linked/),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText('Investigation brief')).toHaveTextContent('No activity observed. Hourly checks passed.');
     expect(screen.queryByText('Daily Error Review')).not.toBeInTheDocument();
 });
 

@@ -18,6 +18,11 @@
 
 ## Start with a scan
 
+On a fresh install, an operator or administrator can select **Open scan
+settings** on Overview. Viewers and reviewers can check **View scan status**
+and ask an operator to collect inventory. If inventory could not be loaded,
+check access and KV Store health before starting another scan.
+
 Open **Settings & Scan Status**. **Run quick scan** checks access and reads up
 to 100 items per source. **Run full inventory scan** checks objects and their
 dependencies, up to 10,000 items per source. Both show what the scan could
@@ -31,6 +36,11 @@ If a quick or incomplete check follows a full scan, pages keep showing the
 earlier results and say so. Cancel stops collection without replacing those
 results. Shared inventory excludes private objects. Your Content Hygiene role
 determines whether you can run scans or save reviews.
+
+The **Environment summary JSON** export includes a review count, not the
+reviews or their notes. A missing or unverified count is shown as a dash
+and exported as `null`, not zero. For decisions and notes, use the explicit
+Review Library exports and protect those files accordingly.
 
 ## Collect usage evidence
 
@@ -48,20 +58,43 @@ Each telemetry source is capped at 10,000 attributable rows and a 140-second
 interactive request budget. Reaching either guardrail produces incomplete
 coverage rather than a silent conclusion.
 
-Every supported object receives one of these evidence states:
+**How to read the hourly check (1.25.0).** The check looks for at
+least one source event in each full clock hour, plus evidence within an hour
+of each end. For example, a rolling 30-day check starting at 09:20 contains
+719 full hours and two partial hours. A quiet hour can mean an idle system or
+missing logs. This is a check on the source, not a requirement for each object
+to be used hourly. Passing it does not establish uninterrupted logging.
 
-- **Activity observed** — attributable executions or dashboard accesses were
-  found.
-- **No activity, complete window** — source records span the requested window
+Saved results without hourly counts or verified identity keep their original
+observations but cannot establish inactivity. Nothing is rewritten. Collect a fresh
+usage window if needed. A decision based on older evidence stays saved; check
+**Changes since review** before relying on it.
+
+How to interpret the evidence states:
+
+- **Successful execution** — at least one attributable saved search completed
+  successfully. Compare the last success with the latest event: a more recent
+  failure does not move the success date forward.
+- **Dashboard requested** — a request succeeded. This does not establish that
+  someone read the dashboard.
+- **No verified success** — attempts were failed, skipped or had unknown
+  outcomes. Check job history, permissions and scheduling before deciding.
+- **Conflicting evidence** — check for private copies, global reports run
+  from another app, or contradictory job outcomes. **Identity not verified**
+  means the check did not confirm the saved object in the live catalog.
+  Neither result establishes activity or inactivity.
+- **No activity observed** — identity was verified, the source passed the hourly and boundary checks
   and no attributable activity was found. This supports investigation but is
   not proof that the object is unused.
-- **Partial window** — visible telemetry does not span the requested period.
-- **Unavailable** — the source was empty, inaccessible, or the search failed.
+- **Insufficient evidence** — an interval, result or match could not be verified.
+  Ambiguous matches limit the possible objects. A reported count with no
+  valid time remains visible but is not dated activity or evidence of inactivity.
+- **Source unavailable** — the source was empty, inaccessible, or the search failed.
 - **Not measured** — no applicable usage run exists for the object.
-- **Historical** — the inventory differs, the object changed after the window,
+- **Not current** — the inventory differs, the object changed after the window,
   or the window ended more than seven days ago. Counts remain context, not
   current decision evidence.
-- **Unsupported** — this resource type has no directly attributable telemetry
+- **Direct measurement unavailable** — this resource type has no directly attributable telemetry
   source; it is not reported as unused.
 
 Only a complete current window with zero observations can increase abandonment
@@ -211,10 +244,12 @@ These are investigation aids, not deletion instructions.
 ### Unresolved reference queue
 
 In **App inventory**, **Unresolved references** opens a queue for this app.
-Choose a retained full scan and select **Load queue**. Reasons are ranked by
+Choose a retained full scan and select **Load queue**. The queue uses saved
+relationships, not usage or review decisions. Full object details load when
+you open a reference in Explorer. Reasons are ranked by
 the number of distinct source objects in this app, then by reference count.
 An object can appear under multiple reasons; the overall affected-object
-count counts it once. References to targets outside the app still belong to
+count includes it once. References to targets outside the app still belong to
 their source objects. Select a reason and then a source object to open the
 exact outgoing reason filter in Explorer; Back returns to the queue.
 CSV and JSON include all reasons and sources, not just the visible page.
@@ -310,10 +345,10 @@ when that is your intent; a bulk decision never creates one implicitly.
 ## In-use and required content
 
 Open **In-use Content** from navigation or Overview. The default starting set is
-current attributable dashboard/saved-search activity, active **Retain** review
+current attributable dashboard requests and successful saved searches, active **Retain** review
 decisions and verified active app-policy roots. Each has a separate reason.
-Choose activity kinds and whether saved-search activity must include a
-successful execution. Scheduled and manual saved-search runs cannot be separated
+Choose activity kinds. Clear **Require successful saved-search executions**
+to include attempts without verified success. Scheduled and manual saved-search runs cannot be separated
 by the available telemetry. Failed/skipped attempts are disclosed, not called
 successful runs. Historical, modified or expired observations are not silently
 reused as current activity.
@@ -1140,6 +1175,9 @@ targets, traversal limits, known direct dependents, observed recent activity,
 and absent or incomplete current usage windows prevent an eligible result. Even
 an eligible result means only that captured graph and observation prerequisites
 are satisfied; it is not authorization or proof of safety.
+For types without direct activity evidence, such as macros, check callers,
+downstream usage and the owner. A **Confirmed eligible** decision and note
+record human judgment. They cannot satisfy the measured-usage prerequisite.
 
 Use the impact CSV for an affected-object register and the JSON report for the
 complete analysis, consequences, caveats, follow-ups, and recommended sequence.

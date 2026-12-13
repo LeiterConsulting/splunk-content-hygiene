@@ -1,5 +1,38 @@
 # Troubleshooting
 
+## Why did a previously complete usage check become partial?
+
+Version 1.25.0 requires evidence inside the requested interval. In
+**Settings → Logs checked**, look for **Hourly coverage not verified** on an
+older check. Its saved record and any decisions remain unchanged. For a new
+check, start with 30 days. Compare the full hours with source events against
+the expected total and inspect source warnings. A gap can be normal on a quiet
+instance. Check retention and visibility before assuming a collection failure.
+If an object is still partial, inspect its activity identity and timestamps.
+For objects without direct measurement, check dependents and consult the owner;
+adding a note cannot supply missing activity.
+
+**Hourly checks passed** describes the logs, not a particular object. For
+**Identity not verified**, compare the saved inventory with the live object
+and check the operator's existing catalog visibility. For **Conflicting
+evidence**, look for private copies, global names used from another app or
+conflicting job outcomes. For **No verified success**, check the scheduler,
+execution permissions and job history. Do not clear a decision or delete a
+scan to address any of these messages.
+
+## Overview has no inventory or cannot load it
+
+**No inventory scan yet** means the app has no published baseline. An
+operator or administrator can open scan settings and run a quick scan. A
+viewer or reviewer can check status but cannot start collection. Usage checks
+need inventory first.
+
+**Inventory unavailable** means the read failed. Check KV Store health,
+the signed-in user's hygiene role and the scan warning before starting a new
+scan. Do not remove the app, reset the collections or delete saved reviews to
+clear a loading error. A successful scan with no visible objects is a third
+case: check source permissions and scope in **View scan details**.
+
 ## I cannot find an object in Candidates, or the map is not shown
 
 Candidates only lists objects the scan flagged. Use **Overview → Find an

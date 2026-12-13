@@ -1,0 +1,67 @@
+# Content Hygiene 2.0 roadmap
+
+The goal is to answer the administrator's question from several starting points
+without changing what the evidence means. This is a plan, not a list of shipped
+features. Evidence Integrity is the first 1.x milestone on the way to 2.0.
+
+## 1. Evidence Integrity — 1.25.0
+
+A reviewer should be able to explain **what we saw, what we could not check,
+and what to do next**. Apply the same rules in the object detail, investigation
+brief, filters, removal impact, review comparison and exports.
+
+| Finding | Acceptance check |
+| --- | --- |
+| Source boundaries hide gaps | Keep both endpoints but remove an interior hour. The source becomes partial. A complete zero is possible only with every full hour represented, both boundaries observed and no search limits or errors. |
+| An ambiguous row gives several objects a clean zero | Give two objects colliding identities. Neither gains an inactivity finding or higher score. An unrelated object remains independently assessable. |
+| Positive activity with an invalid time can look dormant | Keep the reported count, mark the time unverified, and exclude it from dated activity and inactivity conclusions. |
+| A note substitutes for unsupported telemetry | A confirmed macro with a note stays confirmed. Removal impact still asks for caller and owner checks and cannot say it measured zero activity. |
+
+Upgrade gate: read pre-hourly windows without changing stored evidence, notes,
+stages or journals. Retain positive observations. Test complete, incomplete,
+unavailable and ambiguous cases, and verify both themes against real installations.
+No automatic scanning, reassessment writes or new named-activity store.
+
+## 1b. Evidence Integrity II — 1.25.0
+
+| Question | Acceptance check |
+| --- | --- |
+| Is this the right object? | A possible cross-app invocation of a global object, a private shadow or an incomplete catalog cannot turn a saved confirmation into clearance. |
+| Did it actually run? | Show failures, skips and unknown outcomes separately. An attempt alone cannot mark content active or dormant. A later failure cannot advance the last successful run. |
+| How much can I trust? | Show source hours separately from object attribution. Contradictory counts or identities block conclusions. Do not promote older records without these checks. |
+| What should I do next? | Use the same answer, limitation and recommended check in the investigation workflow and exports. |
+
+Validate the exact packaged upgrade in native Splunk Web, in both themes.
+Compare saved decisions, journals, policies and scans before and after.
+Run live aggregate checks without storing account activity.
+
+## Subsequent slices, in order
+
+| Milestone | First question and bounded scope | Done when |
+| --- | --- | --- |
+| 2. Perspective framework | “What do I want to investigate?” Start with current content, dependency and usage views. | A perspective changes the starting question, filters and columns, not authorization or classification. Back restores scope. The same object, scan and window have the same evidence across views. |
+| 3. User Activity | “What did this account use across the apps I can see?” Start with a small, explicit selection of apps and one time window. | Direct use, automation and indirect dependency paths stay separate. Counts have a denominator and coverage. Current assignments are distinct from roles recorded on events. Named results stay in the open panel. |
+| 4. Access & Entitlements | “Who could use this, versus who did?” Start with one object and its visible access rules. | Direct and inherited grants have traceable paths. Unknown effective access stays unknown. Groups require verified directory evidence, never guesses from role names. |
+| 5. Application Adoption & Governance | “Is use changing, and what did our reviews resolve?” Compare one app across comparable periods. | Gaps, scope changes and retention differences interrupt trends. Review progress is distinct from removals. Only non-identifying aggregates are candidates for history. |
+| 6. Custom perspectives | “Can I reuse this investigation?” Start with approved dimensions, filters and layout only. | Save definitions, never named results or identity-bearing filters. Recheck access on every open. No arbitrary SPL or customer-content writes. |
+
+## Navigation direction
+
+Offer a few question-led entry points at a time. Group **Environment Health**,
+**Content Optimization** and **Governance & Progress** around reviews;
+**Dependency Analysis**, **Change Planning** and **Operational Efficiency**
+around impact; and **User Activity**, **Access & Entitlements**, **Application
+Adoption** and **Ownership & Offboarding** around people and applications.
+These are proposed perspectives, not ten new navigation tabs. Keep one Explorer
+and one Review Library, and link back to the evidence behind each answer.
+
+## Guardrails for every slice
+
+- Customer content is read-only. Preserve saved scans, decisions and historical baselines.
+- Use the caller's existing access. A hidden source is not an empty source.
+- Keep named activity out of app caches, shared exports, URLs and diagnostics.
+  Distinguish account activity from ownership and entitlement.
+- Bound query cost and show omissions. Test light and dark, keyboard use, narrow
+  widths, empty data and restricted access. No demo rows in the application.
+- Promote a slice only after regression checks and live validation. Document
+  supported evidence and limitations without publishing lab details.

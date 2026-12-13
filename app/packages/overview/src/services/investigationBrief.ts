@@ -1,8 +1,9 @@
+import { hasCompleteUsageWindow } from './usageCoverage';
 import { ContentObject, ReviewRecord, ScanSummary } from '../types';
 import { PolicyProtection } from './appPolicies';
 import { compareReviewEvidence, reviewValidityLabels } from './reviewEvidence';
 import { reviewStageOptions } from './reviews';
-import { evidenceWindowFresh, usageValidity } from './usage';
+import { assessUsage, evidenceWindowFresh, usageValidity } from './usage';
 import { SHARED_STATIC_POLICY } from './dependencyCoverage';
 
 export type BriefAction = 'changes' | 'usage' | 'coverage' | 'relationships' | 'decision' | 'scan';
@@ -52,15 +53,9 @@ export function investigationBrief(input: InvestigationBriefInput) {
     else if (!scan || scopeMismatch || supplied && !matched) { presence = 'unavailable'; }
     const validity = object ? usageValidity(object, scan?.scanId, now) : null;
     const usage = object?.usageEvidence;
-    let usageLabel = 'Current activity is unknown because the scan could not verify this object.';
-    if (validity === 'unsupported') { usageLabel = 'Activity cannot be measured directly for this type. Check what uses it.'; }
-    else if (validity === 'not_measured') { usageLabel = 'Activity has not been checked.'; }
-    else if (validity && validity !== 'current') { usageLabel = 'The activity results are too old or do not match this scan.'; }
-    else if (usage) {
-        if (usage.observationCount > 0) { usageLabel = `${usage.observationCount.toLocaleString()} activity records in ${usage.windowDays} days (${usage.coverage} log coverage).`; }
-        else if (usage.coverage === 'complete') { usageLabel = 'No activity found in the period checked. The object may still be in use.'; }
-        else { usageLabel = 'No activity found, but the logs do not cover the full period.'; }
-    }
+    const assessment = object ? assessUsage(object, scan?.scanId, now) : null;
+    const usageLabel = assessment ? `${assessment.label}. ${assessment.detail}` :
+        'Current activity is unknown because the scan could not verify this object.';
     const issues: string[] = [];
     if (!reviewsVerified) { issues.push('Saved review status is unverified while the library is loading or unavailable; no missing decision is inferred.'); }
     if (!object) {
@@ -87,7 +82,7 @@ export function investigationBrief(input: InvestigationBriefInput) {
         });
     }
     if (object?.analysisWarnings?.length) { issues.push(`${object.analysisWarnings.length} captured parser/analysis limitation(s); inspect the source evidence before interpreting missing links.`); }
-    if (object && (validity === 'not_measured' || validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && usage?.coverage !== 'complete')) { issues.push(usageLabel); }
+    if (object && (validity === 'not_measured' || validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && !hasCompleteUsageWindow(usage))) { issues.push(usageLabel); }
     if (object && validity === 'unsupported') { issues.push('Direct activity is not measured for this type. Calling searches or dashboards and external consumers require separate investigation.'); }
     const policyMismatch = Boolean(protection?.policy && protection.policy.app_id !== identity.app);
     let protectionLabel: string | null = null;
@@ -107,7 +102,10 @@ export function investigationBrief(input: InvestigationBriefInput) {
     else if (!reviewsVerified) { nextCheck = { action: 'decision', label: 'View saved review status', reason: 'Check whether the library loaded before assuming there is no saved decision.' }; }
     else if (policyMismatch || protection?.conflict || protection?.status === 'scope_unverified' || protection?.status === 'store_unverified') { nextCheck = { action: 'decision', label: 'View decision and protection', reason: 'Check the review and the rule that may protect this object.' }; }
     else if (!snapshotRecent || scan?.retainedBaseline || scanUnusable) { nextCheck = { action: 'scan', label: 'Check the scan date and warnings', reason: 'Before using these results, check whether the scan is recent and complete.' }; }
-    else if (validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && usage?.coverage !== 'complete') { nextCheck = { action: 'usage', label: 'View usage evidence', reason: 'Check the dates and coverage before drawing a conclusion about activity.' }; }
+    else if (assessment && ['conflict', 'attempted', 'unverified'].includes(assessment.state)) {
+        nextCheck = { action: 'usage', label: 'View usage evidence', reason: assessment.next };
+    }
+    else if (validity && !['current', 'unsupported'].includes(validity) || validity === 'current' && !hasCompleteUsageWindow(usage)) { nextCheck = { action: 'usage', label: 'View usage evidence', reason: assessment?.next ?? 'Check the dates and coverage before drawing a conclusion about activity.' }; }
     else if (!coverage || coverage.policy !== SHARED_STATIC_POLICY || Object.values(coverage).some(area => typeof area === 'object' && area.status !== 'complete') || object.analysisWarnings?.length || object.reviewEvidence?.limitations.length || incoming === null || outgoing === null) { nextCheck = { action: 'coverage', label: 'View dependency evidence', reason: 'Check what the scan could read and what links it might have missed.' }; }
     else { nextCheck = { action: 'relationships', label: 'Show all links for this object', reason: 'See the links this scan found, without filters. The links do not show what actually ran.' }; }
     const allIssues = [...new Set(issues)];

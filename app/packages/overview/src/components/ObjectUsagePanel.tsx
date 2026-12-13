@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useEphemeralUsage } from './useEphemeralUsage';
 import { Card, CardBody, CardHeader, CardTitle, FilterBar, FilterField, InlineNotice, Select, SmallText, StyledButton, Table, TableScroller } from '../AppStyles';
 import { objectUsageLabels, USAGE_WEEK, usageWeeks } from '../services/objectUsage';
 import type { EventRoleEvidence, InventoryClient, ObjectUsageKind, ObjectUsageReport, ObjectUsageScope, UsageWindowDays } from '../types';
@@ -57,17 +58,7 @@ export function ObjectUsagePanel({ scope, read }: { scope: ObjectUsageScope; rea
         request.current?.abort(); request.current = null;
         setResult(null); setBusy(false); setUnavailable(false); setPage(0);
     }, []);
-    useEffect(() => {
-        window.addEventListener('pagehide', clear);
-        // A page restored from the browser back-forward cache must not show old account data.
-        const onRestore = (event: PageTransitionEvent): void => { if (event.persisted) { clear(); } };
-        window.addEventListener('pageshow', onRestore);
-        return () => {
-            request.current?.abort();
-            window.removeEventListener('pagehide', clear);
-            window.removeEventListener('pageshow', onRestore);
-        };
-    }, [clear]);
+    useEphemeralUsage(request, clear);
     const load = (): void => {
         clear();
         const controller = new AbortController(); request.current = controller; setBusy(true);

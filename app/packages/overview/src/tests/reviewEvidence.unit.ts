@@ -370,11 +370,17 @@ test('large neighborhoods keep a full digest, bounded manifests, and never inven
     expect(result.relationships.every((row) => row.kind === 'changed')).toBe(true);
 });
 
-test('stale confirmations cannot satisfy removal planning even with zero dependents', async () => {
+test('neither a current signed-off note nor a stale confirmation supplies usage for a macro', async () => {
     const [a] = await attachReviewEvidence([object()], [], scope);
     const saved = review(a);
     const ready = analyzeRemovalImpact(a, [a], [], [saved], scan);
-    expect(ready.readiness).toBe('eligible_for_change_planning');
+    expect(compareReviewEvidence(saved, a, scan).status).toBe('current');
+    const before = JSON.stringify(saved);
+    expect(ready.readiness).toBe('confirmation_required');
+    expect(ready.removalPlan.find(step => step.phase === 'confirm')).toMatchObject({
+        blocking: true, detail: expect.stringContaining('Check dependent objects'),
+    });
+    expect(JSON.stringify(ready)).not.toMatch(/current complete usage window|establish a complete current usage window/i);
     const [changed] = await attachReviewEvidence(
         [object(a.objectId, 'changed definition')],
         [],
@@ -386,6 +392,7 @@ test('stale confirmations cannot satisfy removal planning even with zero depende
     expect(
         analyzeRemovalImpact(a, [a], [], [{ ...saved, evidenceBaseline: null }], scan).readiness,
     ).toBe('confirmation_required');
+    expect(JSON.stringify(saved)).toBe(before);
 });
 
 test('new attributable usage reopens evidence review and historical usage cannot establish Current', async () => {
@@ -397,12 +404,12 @@ test('new attributable usage reopens evidence review and historical usage cannot
         sourceLabel: 'Search audit', activityKind: 'saved_search_execution' as const,
         windowDays: 90 as const, windowStart: '2026-04-29T11:00:00Z', windowEnd: scope.observedAt,
         coverage: 'complete' as const, coverageStart: '2026-04-29T11:00:00Z', coverageEnd: scope.observedAt,
-        sourceEventCount: 100, observationCount: 0, successfulCount: 0, failedCount: 0, skippedCount: 0,
+        attribution: 'verified' as const, coveredHours: 2160, sourceEventCount: 3000, observationCount: 0, successfulCount: 0, failedCount: 0, skippedCount: 0,
         lastObserved: null, evidence: [],
     };
     const saved = review(a);
     saved.evidenceBaseline!.usageAtCapture = usage;
-    const observed = { ...a, usageEvidence: { ...usage, observationCount: 1, lastObserved: '2026-07-28T11:30:00Z', windowEnd: '2026-07-28T12:00:00Z' } };
+    const observed = { ...a, usageEvidence: { ...usage, observationCount: 1, successfulCount: 1, lastObserved: '2026-07-28T11:30:00Z', windowEnd: '2026-07-28T12:00:00Z' } };
     expect(compareReviewEvidence(saved, observed, scan).reasons.join(' ')).toContain('Attributable usage');
     expect(compareReviewEvidence(saved, observed, scan).status).toBe('needs_review');
     const historical = { ...a, usageEvidence: { ...usage, inventoryScanId: 'older-scan' } };

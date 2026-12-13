@@ -327,17 +327,27 @@ A usage-evidence record is keyed by usage run and object identity. It contains:
 - the source and attributable activity kind;
 - inventory and usage-run provenance;
 - requested window and visible source coverage;
+- the optional count of distinct full hours with events (`covered_hours` in
+  the object record, `coveredHours` in source summaries); the expected count
+  is derived from the exact interval. Absent is unknown, never zero;
 - source-event and object-observation counts;
 - successful, failed, and skipped outcomes when reported;
-- the last observed activity time; and
+- the latest observation, separately from the last successful execution or
+  dashboard request (`last_successful`);
+- object attribution (`attribution`: `verified`, `conflict` or `unverified`);
+  older records with no attribution are unverified, not migrated; and
 - plain-language evidence and caveats.
 
 Coverage is `complete`, `partial`, or `unavailable`. A zero observation count
-has no inactivity meaning unless coverage is complete, the evidence belongs to
+has no inactivity meaning unless attribution is verified, the counts and
+timestamps agree, coverage is complete, the evidence belongs to
 the current inventory, and the object was not modified after the evidence
 window, and the window ended no more than seven days ago. Historical, modified,
 expired, unsupported, and not-measured states remain distinct from source
-coverage. Unsupported telemetry does not mean inactivity.
+coverage. Unsupported telemetry does not mean inactivity. The 1.25.0 reader
+checks completeness in memory, including review baselines. Older records
+without hourly evidence are not rewritten or promoted. Saved counts are
+object-level aggregates, never actor lists.
 
 ## Reviews
 

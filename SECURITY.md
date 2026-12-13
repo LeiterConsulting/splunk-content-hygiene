@@ -18,7 +18,7 @@ Please allow maintainers time to investigate before public disclosure.
 
 Use the [latest stable release](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
 for current fixes, and include your exact installed version in any report.
-Validation covers standalone POSIX Splunk Enterprise search heads, not Splunk
+Validation covers standalone Linux x86-64 Splunk Enterprise search heads, not Splunk
 Cloud, Windows review coordination, or search-head clustering.
 
 ## Security boundaries
@@ -36,16 +36,20 @@ audience; it is not re-filtered by each viewer's source-object permissions.
 Grant these roles only to appropriately authorized users. Legacy derived cache
 is retired after a verified post-upgrade scan; durable reviews are preserved.
 
-The review endpoint requires the named hygiene role and review capability, uses
-the caller's existing session/collection permissions, and receives no system
-token. It accepts only review revisions and has one fixed app-local KV insert
-destination. An interprocess POSIX lock serializes parent/origin checks and
+The coordinator requires an authorized reviewer, operator or administrator
+and the REST capability check. It uses the caller's existing session and
+collection permissions, never a system token. It inserts review revisions
+only into `ch_review_revisions` and operator/admin retention policy revisions
+only into `ch_app_policy_revisions`. Neither destination is caller-supplied.
+An interprocess POSIX lock serializes parent/origin checks and
 inserts on a standalone search head; KV duplicate-key rejection alone is not
 assumed atomic. The app never updates/deletes accepted revisions. Collection
 write permissions can still be used through direct REST outside the coordinator;
 such access is trusted, outside its concurrency contract, and not tamper-proof.
 Legacy origins, sequence gaps, or duplicate revisions fail closed. Keep all app
-editors on the matching release and back up both review collections together.
+editors on the matching release and back up both revision journals and legacy
+`ch_reviews` together. The coordinator also creates a runtime lock directory
+and lock file, not a copy of the data, under Splunk's runtime directory.
 
 On-demand usage collection runs bounded searches against native Splunk
 telemetry visible to the signed-in user. It persists aggregate activity counts,
@@ -53,6 +57,15 @@ timestamps, coverage, and provenance only; raw user SPL and actor lists are not
 written to KV Store. Usage evidence and exports can still reveal sensitive
 object names, applications, activity patterns, and ownership context and should
 be protected accordingly.
+
+**Usage by user** and **Who uses this?** are separate on-demand reads. They
+require a hygiene operator or administrator with existing `admin_all_objects`
+visibility and appropriate source access. Account activity, current assignments
+and event-time roles stay in the open panel, not browser storage, app-local KV,
+history parameters or downloads. The app clears these results on page exit
+and browser history restoration. Splunk's own audit and search retention still
+apply. Ownership, assignees, reviewer names and free-text notes are distinct
+from named activity and may be present in dedicated operational reports.
 
 Release packaging excludes credentials, local configuration, source maps,
 tests, dependency trees, repository metadata, and macOS metadata. Never attach

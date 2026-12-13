@@ -1,7 +1,8 @@
 /* eslint-disable no-underscore-dangle -- Policy provenance retains native revision IDs. */
+import { validObservation } from './usageCoverage';
 import { ContentObject, DependencyEdge, InventorySnapshot, ReviewRecord } from '../types';
 import { compareReviewEvidence } from './reviewEvidence';
-import { usageSourceForObject, usageValidity } from './usage';
+import { assessUsage, usageSourceForObject, usageValidity } from './usage';
 import { isPotentialRelation } from '../utils/dependencySemantics';
 import { AppPolicyStore, appPolicyStore, buildPolicyProtection } from './appPolicies';
 import { PROPS_CONTEXT_LIMITATION } from './propsEvidence';
@@ -198,7 +199,7 @@ export function buildInUseReport(
                 return;
             }
             if (
-                !currentWindow ||
+                !currentWindow || !validObservation(evidence) ||
                 usageValidity(object, snapshot.scan.scanId, now) !== 'current' ||
                 evidence.usageRunId !== usage?.runId ||
                 evidence.windowEnd !== usage?.windowEnd ||
@@ -209,16 +210,21 @@ export function buildInUseReport(
                 invalidObservations += 1;
                 return;
             }
+            const assessment = assessUsage(object, snapshot.scan.scanId, now);
+            if (!['observed', 'attempted'].includes(assessment.state)) {
+                invalidObservations += 1;
+                return;
+            }
             if (
                 options.successfulOnly &&
                 evidence.activityKind === 'saved_search_execution' &&
-                !(evidence.successfulCount > 0)
+                assessment.state !== 'observed'
             ) {
                 return;
             }
             add(object.objectId)?.reasons.push({
                 kind: 'observed',
-                detail: `${evidence.observationCount} observations; latest ${evidence.lastObserved ?? 'unknown'}. ${evidence.successfulCount} successful, ${evidence.failedCount} failed, ${evidence.skippedCount} skipped; ${evidence.coverage} window.`,
+                detail: `${assessment.label}. ${assessment.detail} ${assessment.next}`,
             });
         });
         if (invalidObservations) {

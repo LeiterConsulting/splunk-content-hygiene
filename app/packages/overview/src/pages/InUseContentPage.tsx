@@ -167,7 +167,7 @@ export function InUseContentPage({
         restored.activity ?? (readQueryParam('activity') === 'none' ? 'none' : 'all'),
     );
     const [includeRetained, setIncludeRetained] = useState(restored.includeRetained ?? true);
-    const [successfulOnly, setSuccessfulOnly] = useState(restored.successfulOnly ?? false);
+    const [successfulOnly, setSuccessfulOnly] = useState(restored.successfulOnly ?? true);
     const [findStart, setFindStart] = useState(restored.findStart ?? '');
     const [type, setType] = useState(restored.type ?? 'all');
     const [app, setApp] = useState(restored.app ?? 'all');
@@ -377,7 +377,7 @@ export function InUseContentPage({
                             checked={successfulOnly}
                             onChange={(_event, data) => setSuccessfulOnly(data.checked)}
                         >
-                            Require successful saved-search executions
+                            Require successful saved-search executions (clear to include attempts without verified success)
                         </Checkbox>
                     </>
                 ) : (

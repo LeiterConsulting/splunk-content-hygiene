@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.25.0 — 2026-12-13 (build 138)
+
+- **Evidence Integrity II** checks the current catalog for private copies,
+  global names and cross-app ambiguity. Unverified identity blocks a clean
+  zero, even if the logs pass the hourly checks.
+- Distinguish successful executions, dashboard requests and attempts. A
+  skipped or failed job cannot make an object active or reset its last
+  successful run. The investigation brief, details, removal impact and
+  exports explain the result and next check.
+- **Evidence Integrity** begins the [2.0 roadmap](docs/ROADMAP.md). Usage
+  checks require visible source events throughout the requested period, not
+  just near its endpoints. Older windows without hourly evidence stay readable
+  but cannot support an inactivity conclusion.
+- Ambiguous activity limits each possible match. A missing or invalid timestamp
+  no longer turns a positive count into an inactivity finding.
+- A saved decision and note cannot substitute for unsupported direct activity.
+  Removal impact directs reviewers to dependent objects and the owner instead.
+  No migration or automatic change to decisions, baselines or scans is required.
+- The launcher now says **Content Hygiene**. The app ID, saved scans, roles,
+  review decisions and retention policies remain unchanged.
+- Overview guides first-time users to a quick scan and distinguishes access
+  errors from a missing inventory. Settings defers usage controls until an
+  inventory exists.
+- The unresolved-reference queue loads object identities and saved relationships
+  without fetching Explorer's detailed object evidence or the usage overlay.
+  Opening a reference still loads full evidence for that exact saved scan.
+- **Environment summary JSON** no longer includes the `reviews` array. Use
+  Review Library exports for decisions. An unverified review count is now
+  `null` in summary and scan JSON instead of an apparent zero.
+- Usage panels clear results and cancel pending reads on page exit or
+  back/forward-cache restoration. Packaging includes setup and support
+  instructions, bundled dependency notices and stricter archive checks.
+
 ## 1.24.0 — 2026-12-11 (build 135)
 
 - **Who uses this?** distinguishes roles recorded on exact matching structured

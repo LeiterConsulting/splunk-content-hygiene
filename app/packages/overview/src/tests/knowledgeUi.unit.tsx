@@ -94,7 +94,7 @@ test('scan reporting separates native stanza counts from expanded assignment rec
         runBoundedScan: jest.fn(), runFullScan: jest.fn(), runUsageScan: jest.fn() };
     render(frame(<SettingsPage inventoryClient={client} canCollect={false} snapshot={data} snapshotLoadError={null}
         reviews={[]} onScanCompleted={jest.fn()} />, 'light'));
-    expect(screen.getByText('Splunk Enterprise 10.2.5 or later; see the compatibility policy for exact tested builds.')).toBeVisible();
+    expect(screen.getByText('Splunk Enterprise 10.2.5 or later on a standalone Linux x86-64 search head with KV Store.')).toBeVisible();
     const row = screen.getByText('tag binding stanzas').closest('tr')!;
     expect(within(row).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['tag binding stanzas', '1', '1', '2']);
     await user.click(screen.getByRole('button', { name: 'Export scan report' }));

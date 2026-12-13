@@ -1,14 +1,15 @@
+import { coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
 import type { ContentObject, UsageActivityKind, UsageCoverage, UsageWindowDays, UserUsageReport } from '../types';
 
 export const USER_USAGE_ROW_CAP = 4000;
 export const USER_USAGE_APP = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
 export const userUsageKinds = ['dashboard_view', 'saved_search_execution'] as const;
 export type UsageRow = Record<string, unknown>;
-export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null }[];
+export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null; updated?: string }[];
 export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
 export const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
 
-export function userUsageQuery(kind: UsageActivityKind, app: string): string {
+export function userUsageQuery(kind: UsageActivityKind, app: string, start: number, end: number): string {
     if (!USER_USAGE_APP.test(app)) { throw new Error('Unsupported app identifier.'); }
     const scope = JSON.stringify(app);
     // Constrain by app before aggregating. The only values returned are named
@@ -23,16 +24,16 @@ ${scopeNamed}
 | stats count as hits min(_time) as firstHit max(_time) as seen by activity_app activity_name activity_user` :
         `search index=_audit sourcetype=audittrail action=search savedsearch_name=* (app=${scope} OR search_app=${scope})
 | eval activity_app=coalesce(app, search_app), activity_name=savedsearch_name, activity_user=user, job=coalesce(search_id,sid)
+| where isnull(app) OR isnull(search_app) OR app=search_app
 ${scopeNamed} AND activity_name!="*" AND lower(activity_name)!="unknown" AND len(job)>0
 | stats min(_time) as started max(_time) as observed by activity_app activity_name activity_user job
 | stats count as hits min(started) as firstHit max(observed) as seen by activity_app activity_name activity_user`;
-    const catalog = kind === 'dashboard_view' ? 'index=_internal | search sourcetype=splunk_web_access' : 'index=_audit | search sourcetype=audittrail';
     return `${search}
 | sort 0 - seen activity_user activity_name
 | head ${USER_USAGE_ROW_CAP}
 | eval kind="activity"
-| append [ | metadata type=sourcetypes ${catalog} | stats sum(totalCount) as events min(firstTime) as first max(recentTime) as last | eval kind="coverage" ]
-| fields kind activity_app activity_name activity_user hits firstHit seen events first last`;
+| append [ ${coverageSearch(kind, start, end)} | eval kind="coverage" ]
+| fields kind activity_app activity_name activity_user hits firstHit seen events first last hours`;
 }
 
 function observed(value: unknown): string | null {
@@ -90,7 +91,7 @@ export function buildUserUsage(app: string, scanId: string, windowDays: UsageWin
                 possible.length !== 1 || native.length !== 1 || native[0].name !== name || native[0].app !== app || !['app', 'global'].includes(native[0].sharing) ||
                 native[0].sharing !== possible[0].sharing || inventoryOwner(native[0].owner) !== possible[0].owner ||
                 !Number.isSafeInteger(count) || count <= 0 || !lastObserved || !firstObserved || firstObserved < windowStart ||
-                lastObserved > windowEnd || firstObserved > lastObserved ||
+                lastObserved >= windowEnd || firstObserved > lastObserved ||
                 (possible[0].updated && firstObserved < possible[0].updated) || occurrences.get(JSON.stringify([name, account])) !== 1) {
                 omittedRows += 1; return;
             }
@@ -98,13 +99,13 @@ export function buildUserUsage(app: string, scanId: string, windowDays: UsageWin
             entry.activity.push({ objectId: possible[0].objectId, name: possible[0].name, kind, count, lastObserved });
             users.set(account, entry);
         });
-        const covers = coverageStart && coverageEnd && Date.parse(coverageStart) <= Date.parse(windowStart) + 36 * 3600000 &&
-            Date.parse(coverageEnd) >= Date.parse(windowEnd) - 36 * 3600000;
+        const coveredHours = readHours(span?.hours);
+        const covers = sourceCoverageForWindow(Number(span?.events), coverageStart, coverageEnd, windowStart, windowEnd, coveredHours) === 'complete';
         const issues = telemetry?.messages?.some(message => ['WARN', 'ERROR', 'FATAL'].includes(message.type ?? ''));
         let coverage: UsageCoverage = 'partial';
         if (!catalog || !telemetry || (!sourceIsVisible && activity.length === 0)) { coverage = 'unavailable'; }
-        else if (covers && !issues && activity.length < USER_USAGE_ROW_CAP && !omittedRows) { coverage = 'complete'; }
-        return { kind, coverage, coverageStart, coverageEnd, omittedRows };
+        else if (covers && rows.length === activity.length + 1 && !issues && activity.length < USER_USAGE_ROW_CAP && !omittedRows) { coverage = 'complete'; }
+        return { kind, coverage, coverageStart, coverageEnd, coveredHours, omittedRows };
     });
     return { app, scanId, windowDays, windowStart, windowEnd, rolesReadAt, sources,
         users: [...users.values()].sort((a, b) => b.activity.length - a.activity.length || a.account.localeCompare(b.account)) };

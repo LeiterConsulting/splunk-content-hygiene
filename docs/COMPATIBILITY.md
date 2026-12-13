@@ -27,10 +27,27 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.24.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.24.0 build 135](#1240-roles-recorded-at-event-time): unverified event-time roles in Light and Dark when structured audit evidence was unavailable. |
-| 10.4.4 | Representative modern navigation and theme host | [1.24.0 build 135](#1240-roles-recorded-at-event-time): structured event-time roles in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.24.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.25.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.25.0 build 138](#1250-evidence-integrity): upgrade and evidence checks in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.25.0 build 138](#1250-evidence-integrity): upgrade and evidence checks in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.25.0. |
+
+### 1.25.0 Evidence Integrity
+
+The same build 138 archive upgraded 1.24.0 build 135 on Enterprise 10.2.8
+and 10.4.4 without a restart. Native Splunk Web checks in Light and Dark
+covered Settings, the Candidates usage filters, dashboard and macro removal
+impact, and the default In-use Content selection. Older checks did not produce
+verified zeroes. Historical and unverified records stayed distinguishable.
+Review state, app policies, scan records, saved usage evidence and settings
+matched their pre-upgrade checks. Original theme preferences were restored.
+
+Separately, the aggregate collector and classifier ran against live logs,
+catalogs and saved inventories for 30, 90 and 180 days. Results were checked
+in memory, not published as new scans. Incomplete logs still supported
+verified positive observations but not inactivity. Private-shadow, cross-app,
+skip-only and conflicting-job cases were covered by regression tests.
+This release was not exercised on 10.2.5 or 10.6.
 
 ### 1.24.0 Roles recorded at event time
 

@@ -346,6 +346,7 @@ function ContentHygieneWorkspace({
                     snapshot={snapshot}
                     snapshotLoadError={snapshotLoadError}
                     reviews={activeReviews}
+                    reviewsVerified={!isLoadingReviews && !reviewLoadError}
                     onScanCompleted={handleScanCompleted}
                 />
             );
@@ -354,6 +355,7 @@ function ContentHygieneWorkspace({
         default:
             content = (
                 <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
+                    inventoryUnavailable={Boolean(snapshotLoadError)} reviewsVerified={!isLoadingReviews && !reviewLoadError}
                     inventoryClient={inventoryClient} canCollect={access.canCollect} openComparisonExplorer={openComparisonExplorer} />
             );
     }
@@ -365,6 +367,7 @@ function ContentHygieneWorkspace({
                         scan={snapshot?.scan ?? null}
                         isLoading={isLoadingSnapshot}
                         loadError={snapshotLoadError}
+                        canCollect={access.canCollect}
                     />
                     {reviewLoadError && page !== 'review-library' ? (
                         <InlineNotice role="alert">Saved reviews could not be verified: {reviewLoadError} Review edits are disabled until the library reloads successfully.</InlineNotice>

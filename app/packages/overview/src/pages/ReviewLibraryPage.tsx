@@ -51,7 +51,7 @@ import { buildDependencyIndex } from '../services/dependencyGraph';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { reviewStageOptions } from '../services/reviews';
 import { compareReviewEvidence, ReviewFreshness, reviewValidityLabels } from '../services/reviewEvidence';
-import { usageValidity } from '../services/usage';
+import { assessUsage, usageValidity } from '../services/usage';
 import { ContentObject, InventorySnapshot, ReviewInput, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
@@ -138,6 +138,7 @@ function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObje
             'Usage validity',
             'Usage window ended',
             'Current usage coverage',
+            'Current activity assessment',
             'Current usage observations',
             'Current last observed',
             'Usage coverage at review',
@@ -173,6 +174,7 @@ function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObje
                 : missingUsage,
             objectById.get(review.objectId)?.usageEvidence?.windowEnd ?? '',
             objectById.get(review.objectId)?.usageEvidence?.coverage ?? 'not measured',
+            objectById.has(review.objectId) ? assessUsage(objectById.get(review.objectId)!).label : missingUsage,
             objectById.get(review.objectId)?.usageEvidence?.observationCount ?? '',
             objectById.get(review.objectId)?.lastUsed ?? '',
             review.usageCoverageAtReview ?? 'not measured',

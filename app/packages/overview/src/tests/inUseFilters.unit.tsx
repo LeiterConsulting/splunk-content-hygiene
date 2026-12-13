@@ -26,7 +26,10 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, v
     await user.click(screen.getByRole('combobox', { name: label }));
     await user.click(screen.getByRole('option', { name: value }));
 }
-const observed = { ...object('Observed', 'Dashboard'), app: 'dashboard_app', usageEvidence: usage({ activityKind: 'dashboard_view' }) };
+const observed = { ...object('Observed', 'Dashboard'), app: 'dashboard_app', usageEvidence: usage({
+    activityKind: 'dashboard_view', sourceId: 'dashboard_access', sourceLabel: 'Web access fixture',
+    successfulCount: 5, failedCount: 0, skippedCount: 0, lastSuccessful: '2026-10-25T10:00:00Z',
+}) };
 const data = snapshot(
     [object('Retained'), { ...object('File', 'Lookup file'), app: 'lookup_app' }, observed],
     [edge('Retained', 'File', 'uses_file')],

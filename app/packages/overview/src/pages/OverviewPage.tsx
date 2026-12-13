@@ -74,7 +74,9 @@ type SortDirection = 'asc' | 'desc';
 interface OverviewPageProps {
     snapshot: InventorySnapshot | null;
     isLoading: boolean;
+    inventoryUnavailable?: boolean;
     reviews: ReviewRecord[];
+    reviewsVerified?: boolean;
     inventoryClient?: InventoryClient;
     canCollect?: boolean;
     openComparisonExplorer?: (params: OverviewExplorerParams) => void;
@@ -183,7 +185,9 @@ function sortDirectionLabel(sortKey: AppSortKey, direction: SortDirection): stri
 export function OverviewPage({
     snapshot,
     isLoading,
+    inventoryUnavailable = false,
     reviews,
+    reviewsVerified = true,
     inventoryClient,
     canCollect,
     openComparisonExplorer,
@@ -266,6 +270,37 @@ export function OverviewPage({
     const noCurrentUsageHint = snapshot?.usage
         ? `Earlier evidence ended ${new Date(snapshot.usage.windowEnd).toLocaleDateString()}; collect a fresh window`
         : 'Check recent activity in Settings';
+
+    if (!snapshot) {
+        const title = appScope ? `App inventory: ${appScope}` : 'Environment Overview';
+        if (isLoading) {
+            return <PageHeader title={title} subtitle="Checking for saved inventory…" />;
+        }
+        const canStart = canCollect && inventoryClient?.isAvailable() && !inventoryUnavailable;
+        const firstStep = canStart ? 'Start your first investigation' : 'No inventory results yet';
+        return <>
+            <PageHeader title={title} subtitle="Find out what depends on a Splunk object and what could break if it changes." />
+            <Card>
+                <CardHeader>
+                    <CardTitle>{inventoryUnavailable ? 'Could not open saved inventory' : firstStep}</CardTitle>
+                    <ButtonRow>
+                        <StyledButton to={viewPath('settings')} $primary>{canStart ? 'Open scan settings' : 'View scan status'}</StyledButton>
+                        {appScope ? <StyledButton to={viewPath('overview')}>All apps</StyledButton> : null}
+                        {reviews.length ? <StyledButton to={viewPath('reviews')}>Review library</StyledButton> : null}
+                    </ButtonRow>
+                </CardHeader>
+                <CardBody>
+                    {inventoryUnavailable ? <p>Check the scan status and your access before starting another scan. A loading error does not mean your inventory is empty.</p> : null}
+                    {canStart ? <ol>
+                        <li>In Settings, select <strong>Run quick scan</strong> to check access. Review any warnings.</li>
+                        <li>Select <strong>Run full inventory scan</strong> to map dependencies. Keep the tab open until it finishes.</li>
+                        <li>Return to Overview, find an object and select <strong>Assess removal impact</strong> in Dependency Explorer.</li>
+                    </ol> : null}
+                    {!inventoryUnavailable && !canStart ? <p>When a scan is available, return to Overview to find an object, explore its dependencies and check removal impact.</p> : null}
+                </CardBody>
+            </Card>
+        </>;
+    }
 
     if (appScope) {
         let inventoryEmptyTitle = 'The scan found no objects in this app';
@@ -360,10 +395,9 @@ export function OverviewPage({
                                         ownershipGapCount,
                                         protectedCount,
                                         unknownCount,
-                                        reviewLibraryCount: reviews.length,
+                                        reviewLibraryCount: reviewsVerified ? reviews.length : null,
                                     },
                                     appComposition: fullAppComposition,
-                                    reviews,
                                 })
                             },
                         ]} />
@@ -413,8 +447,8 @@ export function OverviewPage({
                 />
                 <SummaryMetric
                     label="Review library"
-                    value={numberFormatter.format(reviews.length)}
-                    hint="Decisions and notes saved in Content Hygiene"
+                    value={reviewsVerified ? numberFormatter.format(reviews.length) : '—'}
+                    hint={reviewsVerified ? 'Decisions and notes saved in Content Hygiene' : 'Saved reviews not yet verified'}
                     accent="info"
                 />
                 <SummaryMetric
@@ -428,10 +462,10 @@ export function OverviewPage({
                     }
                     hint={
                         currentUsage
-                            ? `Objects with activity / objects checked over ${currentUsage.windowDays} days · ${currentUsage.coverage} coverage`
+                            ? `Objects with reported events / objects checked in ${currentUsage.windowDays} days · includes attempts, not just successes`
                             : noCurrentUsageHint
                     }
-                    accent={currentUsage?.coverage === 'complete' ? 'positive' : 'warning'}
+                    accent={currentUsage?.coverage === 'complete' ? 'neutral' : 'warning'}
                 />
                 <SummaryMetric
                     label="Status unknown"
@@ -459,9 +493,9 @@ export function OverviewPage({
                                 <strong>
                                     {isLoading
                                         ? 'Loading live inventory…'
-                                        : 'No inventory results yet'}
+                                        : 'No objects visible in this scan'}
                                 </strong>
-                                <p>Run an inventory scan from Settings to see your apps here.</p>
+                                <p>Check the scan details and source permissions before assuming an app is missing.</p>
                             </div>
                         </EmptyState>
                     ) : (

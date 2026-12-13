@@ -44,7 +44,7 @@ import { ReviewStageBadge } from '../components/ReviewStageBadge';
 import { StatusBadge, statusLabels } from '../components/StatusBadge';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { reviewStageOptions } from '../services/reviews';
-import { usageEvidenceState, usageValidity } from '../services/usage';
+import { assessUsage, usageEvidenceState, usageValidity } from '../services/usage';
 import {
     ContentFinding,
     ContentObject,
@@ -147,11 +147,12 @@ function exportCandidates(
         'Finding types',
         'Abandonment confidence',
         'Removal impact',
-        'Last used',
+        'Last successful run or request',
         'Usage validity',
         'Inventory scan ID',
         'Usage run ID',
         'Usage window ended',
+        'Usage assessment', 'Activity evidence', 'Next activity check',
         'Usage coverage',
         'Usage source',
         'Usage window days',
@@ -174,6 +175,7 @@ function exportCandidates(
             const primaryFinding = findings[0];
             const reasons = findings.length > 0 ? findingReasons(findings) : contentObject.evidence;
             const review = reviewByObject.get(contentObject.objectId);
+            const assessment = assessUsage(contentObject);
             return [
                 contentObject.objectId,
                 contentObject.name,
@@ -192,6 +194,7 @@ function exportCandidates(
                 contentObject.inventoryScanId ?? '',
                 contentObject.usageEvidence?.usageRunId ?? '',
                 contentObject.usageEvidence?.windowEnd ?? '',
+                assessment.label, assessment.detail, assessment.next,
                 contentObject.usageEvidence?.coverage ?? 'not measured',
                 contentObject.usageEvidence?.sourceLabel ?? '',
                 contentObject.usageEvidence?.windowDays ?? '',
@@ -517,9 +520,12 @@ export function CandidatesPage({
                         }}
                     >
                         <option value="all">All usage states</option>
-                        <option value="observed">Activity observed</option>
+                        <option value="observed">Successful run or dashboard request</option>
+                        <option value="attempted">No verified success</option>
+                        <option value="conflict">Conflicting evidence</option>
+                        <option value="unverified">Identity not verified</option>
                         <option value="no_observations_complete">
-                            No activity, complete window
+                            No activity observed, checks passed
                         </option>
                         <option value="partial">Partial window</option>
                         <option value="unavailable">Source unavailable</option>
@@ -539,7 +545,7 @@ export function CandidatesPage({
                     >
                         <option value="confidence">Confidence, high first</option>
                         <option value="impact">Impact, high first</option>
-                        <option value="last_used">Last observed, newest first</option>
+                        <option value="last_used">Last success or request, newest first</option>
                         <option value="name">Name</option>
                     </Select>
                 </FilterField>
@@ -605,7 +611,7 @@ export function CandidatesPage({
                                         <th scope="col">Object</th>
                                         <th scope="col">Type</th>
                                         <th scope="col">Owner</th>
-                                        <th scope="col">Last activity found</th>
+                                        <th scope="col">Last success or request</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">Review</th>
                                         <th scope="col">Confidence it may be unused</th>
@@ -727,7 +733,7 @@ export function CandidatesPage({
                                 <dd>{formatBoolean(selected.scheduled, 'Not applicable')}</dd>
                                 <dt>Last modified</dt>
                                 <dd>{formatDate(selected.updated)}</dd>
-                                <dt>Last used</dt>
+                                <dt>Last successful run or request</dt>
                                 <dd>{formatDate(selected.lastUsed)}</dd>
                                 <dt>Inbound refs</dt>
                                 <dd>{selected.inboundReferences}</dd>

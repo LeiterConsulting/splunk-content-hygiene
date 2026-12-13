@@ -1,3 +1,4 @@
+import { hasCompleteUsageWindow } from './usageCoverage';
 import { evidenceDigest } from './evidenceDigest';
 import {
     ConfigurationFingerprint,
@@ -11,7 +12,7 @@ import {
     ScanSummary,
 } from '../types';
 import { buildDependencyIndex, DependencyIndex } from './dependencyGraph';
-import { evidenceWindowFresh, usageValidity } from './usage';
+import { assessUsage, evidenceWindowFresh, usageValidity } from './usage';
 import { buildCoverageResolver, CoverageContext, SHARED_STATIC_POLICY } from './dependencyCoverage';
 
 export { evidenceDigest } from './evidenceDigest';
@@ -408,11 +409,15 @@ export function compareReviewEvidence(
         result.reasons.push('Dependency coverage policy expanded. Inspect newly assessed catalogs and relationships before explicitly reaffirming this review.');
     }
     const currentUsageValidity = usageValidity(object, scan.scanId, now);
+    const activity = assessUsage(object, scan.scanId, now);
+    if (activity.state === 'conflict' || activity.state === 'unverified') {
+        result.limitations.push(`${activity.label}. ${activity.next} The saved decision is unchanged.`);
+    }
     if (baseline.usageAtCapture) {
         if (
-            baseline.usageAtCapture.coverage !== 'complete' ||
+            !hasCompleteUsageWindow(baseline.usageAtCapture) ||
             currentUsageValidity !== 'current' ||
-            object.usageEvidence?.coverage !== 'complete'
+            !hasCompleteUsageWindow(object.usageEvidence)
         ) {
             result.limitations.push(
                 'Usage supporting the captured review is incomplete, historical, or no longer current.',
@@ -440,7 +445,8 @@ export function compareReviewEvidence(
             Date.parse(object.usageEvidence.lastObserved ?? '') > Date.parse(baseline.capturedAt))
     ) {
         result.reasons.push(
-            'Attributable usage is now observed or occurred after the evidence baseline was captured.',
+            activity.state === 'observed' ? 'Attributable usage is now observed or occurred after the evidence baseline was captured.'
+                : `New or changed activity records require review. ${activity.label}. ${activity.next}`,
         );
     }
     const comparableConfiguration = before.configuration.version === current.configuration.version;

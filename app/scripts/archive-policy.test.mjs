@@ -7,10 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { assertCleanArchiveHeaders, cleanTarOptions } from './archive-policy.mjs';
 
-function header(type = '0', size = 0, owner = 'root') {
+function header(type = '0', size = 0, owner = 'root', name = 'content_hygiene/default/app.conf', prefix = '') {
     const bytes = Buffer.alloc(512);
     const field = (value, offset, length) => bytes.write(value, offset, length, 'utf8');
-    field('content_hygiene/default/app.conf', 0, 100);
+    field(name, 0, 100);
+    field(prefix, 345, 155);
     field('0000644\0', 100, 8);
     field('0000000\0', 108, 8);
     field('0000000\0', 116, 8);
@@ -29,7 +30,17 @@ function header(type = '0', size = 0, owner = 'root') {
 const archive = (...parts) => gzipSync(Buffer.concat([...parts, Buffer.alloc(1024)]));
 
 test('portable files and directories with normalized ownership pass raw-header policy', () => {
-    assert.equal(assertCleanArchiveHeaders(archive(header('5'), header('0', 3), Buffer.alloc(512))).entries, 2);
+    assert.equal(assertCleanArchiveHeaders(archive(header('5', 0, 'root', 'content_hygiene/'),
+        header('0', 3, 'root', 'app.conf', 'content_hygiene/default'), Buffer.alloc(512))).entries, 2);
+});
+test('USTAR names, including prefixes, cannot hide private files or leave the app', () => {
+    for (const name of ['.env', '.env.local', '.cache/x', 'default/../other', 'default//x', 'bin/hidden\nname', 'local\\file']) {
+        assert.throws(() => assertCleanArchiveHeaders(archive(header('0', 0, 'root', name, 'content_hygiene'))), /Unsafe/);
+    }
+    for (const prefix of ['../content_hygiene', '/absolute', 'other', 'content_hygiene/.private']) {
+        assert.throws(() => assertCleanArchiveHeaders(archive(header('0', 0, 'root', 'file', prefix))), /Unsafe/);
+    }
+    assert.throws(() => assertCleanArchiveHeaders(archive(header(), header('0', 0, 'root', 'app.conf', 'content_hygiene/default'))), /Duplicate/);
 });
 for (const type of ['x', 'g', 'L', 'K', '2']) {
     test(`extension/link header ${type} cannot hide metadata behind a clean tar listing`, () => {

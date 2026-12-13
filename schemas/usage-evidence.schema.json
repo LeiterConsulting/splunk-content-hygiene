@@ -86,6 +86,17 @@
       ],
       "format": "date-time"
     },
+    "attribution": {
+      "enum": ["verified", "conflict", "unverified"]
+    },
+    "last_successful": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "covered_hours": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
     "source_event_count": {
       "type": "integer",
       "minimum": 0

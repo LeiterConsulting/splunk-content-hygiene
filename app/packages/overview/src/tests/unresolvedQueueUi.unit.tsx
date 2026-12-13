@@ -73,7 +73,9 @@ test.each(['light', 'dark'] as const)('exports all rows and opens then returns f
     });
     await waitFor(() => expect(queue().getByRole('button', { name: 'Ambiguous match or visibility' })).toHaveAttribute('aria-pressed', 'true'));
     expect(client.getSavedDependencySnapshot).toHaveBeenCalledTimes(3);
-    expect(client.getSavedDependencySnapshot).toHaveBeenNthCalledWith(3, historicalId);
+    expect(client.getSavedDependencySnapshot).toHaveBeenNthCalledWith(1, historicalId, 'queue');
+    expect(client.getSavedDependencySnapshot).toHaveBeenNthCalledWith(2, historicalId);
+    expect(client.getSavedDependencySnapshot).toHaveBeenNthCalledWith(3, historicalId, 'queue');
     expect(reviewClient.upsertReview).not.toHaveBeenCalled(); expect(reviewClient.deleteReview).not.toHaveBeenCalled();
     expect(client.runFullScan).not.toHaveBeenCalled();
     expect(JSON.stringify([historical, decision])).toBe(original);

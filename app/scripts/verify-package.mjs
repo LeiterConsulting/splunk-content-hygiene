@@ -63,8 +63,13 @@ if (entries.some((entry) => !entry.startsWith('content_hygiene/'))) {
 
 const requiredEntries = [
     'content_hygiene/LICENSE',
+    'content_hygiene/README.md',
     'content_hygiene/THIRD_PARTY_NOTICES.txt',
     'content_hygiene/default/app.conf',
+    'content_hygiene/default/authorize.conf',
+    'content_hygiene/default/collections.conf',
+    'content_hygiene/default/data/ui/nav/default.xml',
+    'content_hygiene/metadata/default.meta',
     'content_hygiene/default/restmap.conf',
     'content_hygiene/default/web.conf',
     'content_hygiene/bin/content_hygiene_reviews.py',
@@ -132,6 +137,42 @@ try {
         );
     }
 
+    const packaged = (file) => readFile(path.join(inspectionDirectory, 'content_hygiene', file), 'utf8');
+    const appConf = await packaged('default/app.conf');
+    const sourceConf = await readFile(path.join(workspaceDirectory, 'packages/content-hygiene/src/main/resources/splunk/default/app.conf'), 'utf8');
+    if (appConf !== sourceConf) throw new Error('Archive does not match the current app.conf.');
+    const stanzas = new Map();
+    let stanza;
+    for (const line of appConf.split(/\r?\n/).map(s => s.trim())) {
+        if (!line || line.startsWith('#')) continue;
+        const section = line.match(/^\[([^\]]+)\]$/)?.[1];
+        if (section) {
+            if (stanzas.has(section)) throw new Error('Duplicate app.conf stanza.');
+            stanza = new Map();
+            stanzas.set(section, stanza);
+        } else {
+            const pair = line.match(/^([^=\s]+)\s*=\s*(.+)$/);
+            if (!stanza || !pair || stanza.has(pair[1])) throw new Error('Invalid or duplicate app.conf entry.');
+            stanza.set(pair[1], pair[2]);
+        }
+    }
+    const field = (section, key) => stanzas.get(section)?.get(key);
+    const label = field('ui', 'label');
+    if (field('package', 'id') !== 'content_hygiene' || field('id', 'name') !== 'content_hygiene' ||
+        field('launcher', 'version') !== version || field('id', 'version') !== version ||
+        !field('launcher', 'author') || !field('launcher', 'description') || field('launcher', 'description').length > 200 ||
+        label !== 'Content Hygiene' || field('install', 'build') !== appBuild) {
+        throw new Error('Submission identity, launcher metadata or version mismatch.');
+    }
+    const readme = await packaged('README.md');
+    if (!readme.startsWith('# ' + label + '\n') || !['Installation', 'configuration', 'Troubleshooting', 'GitHub Issues']
+        .every(topic => readme.includes(topic))) throw new Error('Missing packaged setup or support instructions.');
+    const notices = await packaged('THIRD_PARTY_NOTICES.txt');
+    for (const dependency of ['react', 'styled-components', '@noble/hashes', '@splunk/react-ui', '@splunk/themes']) {
+        if (!notices.split('\n').some(line => line.startsWith(dependency + ' '))) {
+            throw new Error('Bundled library notice missing: ' + dependency);
+        }
+    }
     for (const [file, [width, height]] of Object.entries(iconSizes)) {
         const launcher = await readFile(path.join(inspectionDirectory, 'content_hygiene/static', file));
         const web = await readFile(path.join(inspectionDirectory, 'content_hygiene/appserver/static', file));

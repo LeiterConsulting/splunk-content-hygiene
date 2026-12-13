@@ -16,6 +16,7 @@ export function assertCleanArchiveHeaders(archive) {
     const tar = gunzipSync(archive, { maxOutputLength: 256 * 1024 * 1024 });
     if (tar.length % 512 !== 0) throw new Error('Truncated tar block.');
     let entries = 0;
+    const names = new Set();
     for (let offset = 0; offset < tar.length;) {
         const header = tar.subarray(offset, offset + 512);
         if (header.every((byte) => byte === 0)) {
@@ -38,6 +39,17 @@ export function assertCleanArchiveHeaders(archive) {
         };
         const sum = header.reduce((total, byte, index) => total + (index >= 148 && index < 156 ? 32 : byte), 0);
         if (sum !== octal(148, 156)) throw new Error('Invalid tar header checksum.');
+        const prefix = text(345, 500);
+        const name = (prefix ? prefix + '/' : '') + text(0, 100);
+        const normalized = type === '5' ? name.replace(/\/$/, '') : name;
+        const parts = normalized.split('/');
+        if (parts[0] !== 'content_hygiene' || (parts.length === 1 && type !== '5') ||
+            parts.some(part => !part || part.startsWith('.') || part === '__MACOSX' ||
+                /[\\\x00-\x1f\x7f]/.test(part) || part !== part.trim())) {
+            throw new Error('Unsafe or hidden release path.');
+        }
+        if (names.has(normalized)) throw new Error('Duplicate release path.');
+        names.add(normalized);
         if (octal(108, 116) !== 0 || octal(116, 124) !== 0 ||
             !['', 'root'].includes(text(265, 297)) || !['', 'root'].includes(text(297, 329))) {
             throw new Error('Archive ownership must not expose the build-machine user.');

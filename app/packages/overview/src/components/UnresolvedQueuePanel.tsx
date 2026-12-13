@@ -62,7 +62,7 @@ export function UnresolvedQueuePanel({ app, client, currentScanId, openExplorer 
     useEffect(() => {
         if (!requestId) { return undefined; }
         let active = true;
-        const read = client.getSavedDependencySnapshot?.(requestId);
+        const read = client.getSavedDependencySnapshot?.(requestId, 'queue');
         if (read) {
             read.then(snapshot => {
                 if (!active) { return; }

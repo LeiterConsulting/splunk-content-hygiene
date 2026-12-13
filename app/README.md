@@ -1,4 +1,4 @@
-# Splunk Content Hygiene application
+# Content Hygiene
 
 This directory contains the production Splunk UI Toolkit workspace and package
 resources for the `content_hygiene` Splunk app.

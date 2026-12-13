@@ -1,6 +1,6 @@
 # Architecture
 
-Splunk Content Hygiene is a client-driven Splunk UI Toolkit application. It
+Content Hygiene is a client-driven Splunk UI Toolkit application. It
 uses the current Splunk Web session to call supported Splunk REST endpoints,
 normalizes visible content, analyzes explicit and bounded potential dependencies, and persists the
 result in app-local KV Store collections.
@@ -220,18 +220,31 @@ and [10.2 props.conf specification](https://help.splunk.com/en/splunk-enterprise
 
 Usage runs are separate from inventory snapshots and reference the inventory
 scan used for attribution. The saved-search source aggregates distinct search
-IDs from `_audit`; the dashboard source aggregates attributable application
-view paths from `splunk_web_access`. Same-name private saved searches are
-matched only when the observed user namespace identifies one object uniquely.
-Ambiguous activity is disclosed and not assigned.
+IDs from `_audit` / `audittrail`; the dashboard source aggregates successful
+GET requests to application views from `splunk_web_access`. The aggregate scan
+pipeline groups by app and object, never by account. Case folding finds
+possible collisions, not proof of identity. A row without a unique match
+cannot justify a clean zero for any implicated object.
 
-Each source records the requested window, first and last visible source event,
-event count, activity-row cap, and warning state. A source is complete only when
-visible records span both ends of the requested window within a conservative
-tolerance. Empty, inaccessible, truncated, or retention-limited sources remain
-unavailable or partial.
+Version 1.25.0 uses one fixed, half-open interval per run. An appended
+[tstats](https://help.splunk.com/en/splunk-enterprise/spl-search-reference/10.2/search-commands/tstats)
+search on the same index and sourcetype counts distinct full clock hours with
+events. Both the aggregate scan and Usage by user require all full hours and
+an event within one hour of each boundary. Only counts and endpoints are
+returned for this check. The gate does not prove visibility of all events.
+Empty, inaccessible, capped, warning-bearing or incomplete results cannot
+establish non-use. An unreliable activity timestamp preserves the count but
+cannot establish dated use or dormancy.
 
-The overlay can lower abandonment confidence when current activity is observed.
+The saved check separately verifies the object's name, app, sharing, owner
+and modification time against an in-memory, bounded catalog. Private copies,
+ambiguous global names and cross-app matches can block attribution even
+when source hours pass. Catalog rows and activity accounts are not saved.
+The aggregate search groups by job ID when available, checks for conflicting
+outcomes and keeps the last successful time separate from the last observation.
+
+The overlay can lower abandonment confidence for a current attributed
+successful execution or dashboard request, not a failed or skipped attempt.
 It can increase confidence or produce a dormant review finding only for a
 complete window associated with the current inventory and an object that was
 not modified after the observation window. Evidence is current for at most

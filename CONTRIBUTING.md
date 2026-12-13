@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping improve Splunk Content Hygiene.
+Thank you for helping improve Content Hygiene.
 
 ## Before opening a change
 

@@ -108,15 +108,18 @@ test('page selection stays page scoped, all-filtered selection covers later page
     const user = userEvent.setup();
     const many = snapshot(Array.from({ length: 61 }, (_, index) => object(`Item ${index}`)));
     render(frame(<CandidatesPage {...props} snapshot={many} />));
-    await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
-    expect(screen.getByRole('button', { name: 'Review 50 selected' })).toBeEnabled();
-    await user.click(screen.getByRole('button', { name: 'Select all 61 filtered results' }));
-    expect(screen.getByRole('button', { name: 'Review 61 selected' })).toBeEnabled();
-    await user.click(screen.getByRole('textbox', { name: 'Search' }));
+    const bulk = within(screen.getByRole('region', { name: 'Bulk candidate selection' }));
+    const filters = within(screen.getByRole('form', { name: 'Candidate filters' }));
+    const header = within(screen.getAllByRole('columnheader')[0]);
+    await user.click(header.getByRole('checkbox', { name: 'Select all on this page' }));
+    expect(bulk.getByRole('button', { name: 'Review 50 selected' })).toBeEnabled();
+    await user.click(bulk.getByRole('button', { name: 'Select all 61 filtered results' }));
+    expect(bulk.getByRole('button', { name: 'Review 61 selected' })).toBeEnabled();
+    await user.click(filters.getByRole('textbox', { name: 'Search' }));
     await user.paste('Item 0');
-    expect(screen.getByRole('button', { name: 'Review 0 selected' })).toBeDisabled();
-    await user.clear(screen.getByRole('textbox', { name: 'Search' }));
-    expect(screen.getByRole('button', { name: 'Review 0 selected' })).toBeDisabled();
+    expect(bulk.getByRole('button', { name: 'Review 0 selected' })).toBeDisabled();
+    await user.clear(filters.getByRole('textbox', { name: 'Search' }));
+    expect(bulk.getByRole('button', { name: 'Review 0 selected' })).toBeDisabled();
 }, 10000);
 test('viewers cannot select or initiate bulk writes', () => {
     render(frame(<CandidatesPage {...props} canWriteReviews={false} />));

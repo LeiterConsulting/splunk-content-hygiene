@@ -82,7 +82,7 @@ test.each(['expired', 'inventory', 'modified', 'run', 'window', 'unavailable'] a
 );
 test('partial positive observations remain distinct from complete coverage and successful executions', () => {
     const used = object('used', 'Report');
-    used.usageEvidence = usage({ coverage: 'partial', successfulCount: 0 });
+    used.usageEvidence = usage({ coverage: 'partial', successfulCount: 0, lastSuccessful: null });
     const input = snapshot([used]);
     input.usage!.coverage = 'partial';
     expect(buildInUseReport(input, [], options, now).rootCount).toBe(1);
@@ -95,7 +95,7 @@ test('activity kinds are explicit and Retain stays independent of observations',
     const search = object('search', 'Saved Search');
     search.usageEvidence = usage();
     const dashboard = object('dashboard', 'Dashboard');
-    dashboard.usageEvidence = usage({ activityKind: 'dashboard_view' });
+    dashboard.usageEvidence = usage({ activityKind: 'dashboard_view', sourceId: 'dashboard_access', successfulCount: 5, failedCount: 0, skippedCount: 0 });
     const result = buildInUseReport(
         snapshot([search, dashboard]),
         [review('search')],

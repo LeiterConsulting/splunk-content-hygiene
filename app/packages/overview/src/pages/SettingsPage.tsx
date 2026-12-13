@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
+import { hourlyDetail } from '../services/usageCoverage';
 import {
     ButtonRow,
     Card,
@@ -23,7 +24,7 @@ import {
 } from '../AppStyles';
 import { PageHeader } from '../components/PageHeader';
 import { ExportMenu } from '../components/ExportMenu';
-import { evidenceWindowFresh } from '../services/usage';
+import { evidenceWindowFresh, usageCoverageLabel } from '../services/usage';
 import {
     InventoryClient,
     InventorySnapshot,
@@ -43,7 +44,7 @@ const collections = [
     ['ch_findings', 'Scan-specific review findings', 'Defined'],
     ['ch_owners', 'Ownership summaries', 'Defined'],
     ['ch_usage_evidence', 'Activity counts and dates covered by the logs', 'Defined'],
-    ['ch_exemptions', 'Protected-content and review exemptions', 'Defined'],
+    ['ch_exemptions', 'Reserved for future exemptions', 'Unused'],
     ['ch_scan_runs', 'Scan status and warnings', 'Defined'],
     ['ch_settings', 'Application settings', 'Defined'],
     ['ch_reviews', 'Preserved legacy review decisions (read-only in the app)', 'Defined'],
@@ -57,6 +58,7 @@ interface SettingsPageProps {
     snapshot: InventorySnapshot | null;
     snapshotLoadError: string | null;
     reviews: ReviewRecord[];
+    reviewsVerified?: boolean;
     onScanCompleted: (snapshot: InventorySnapshot) => void;
 }
 
@@ -93,6 +95,7 @@ export function SettingsPage({
     snapshot,
     snapshotLoadError,
     reviews,
+    reviewsVerified = true,
     onScanCompleted,
 }: SettingsPageProps): React.ReactElement {
     const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
@@ -103,6 +106,8 @@ export function SettingsPage({
     const [requestedScanDetails, setRequestedScanDetails] = useState(() => readQueryParam('scanDetails'));
     const displayedScan = requestedScanDetails && snapshot?.scan.scanId === requestedScanDetails
         ? snapshot.scan : snapshot?.latestCheck ?? snapshot?.scan ?? null;
+    const scanTitle = requestedScanDetails && displayedScan?.scanId === requestedScanDetails
+        ? 'Scan used for this inventory' : 'Latest scan';
     let runFreshness = 'Not measured';
     if (snapshot?.usage) {
         runFreshness =
@@ -111,6 +116,7 @@ export function SettingsPage({
                 : 'Historical — cannot establish current readiness';
     }
     const canRunScan = inventoryClient.isAvailable() && canCollect;
+    const reviewCount = reviewsVerified ? reviews.length : null;
     const progressPercent = scanProgress
         ? Math.round((scanProgress.completedCollectors / scanProgress.totalCollectors) * 100)
         : 0;
@@ -150,7 +156,7 @@ export function SettingsPage({
         <>
             <PageHeader
                 title="Settings & Scan Status"
-                subtitle="See when the app last checked your Splunk data. Start an inventory or activity check here when you need one."
+                subtitle={canCollect ? 'Check inventory, dependencies and activity without changing Splunk objects.' : 'See when the inventory was collected and which sources were checked.'}
                 actions={
                     <ExportMenu label="Export scan report" disabled={!displayedScan} items={[
                         { label: 'Scan report CSV', onClick: () =>
@@ -190,7 +196,7 @@ export function SettingsPage({
                                                   displayedScan.edgeCount,
                                                   displayedScan.findingCount,
                                                   displayedScan.warningCount,
-                                                  reviews.length,
+                                                  reviewCount,
                                                   snapshot?.usage?.runId ?? '',
                                                   snapshot?.usage?.coverage ?? '',
                                                   snapshot?.usage?.windowDays ?? '',
@@ -210,18 +216,13 @@ export function SettingsPage({
                                     scan: displayedScan,
                                     operationalBaseline: snapshot?.scan ?? null,
                                     usage: snapshot?.usage ?? null,
-                                    reviewRecordCount: reviews.length,
+                                    reviewRecordCount: reviewCount,
                                 })
                             },
                     ]} />
                 }
             />
 
-            <InlineNotice>
-                {snapshot
-                    ? 'Pages show saved scan results. Inventory checks what exists and how it connects. Usage checks recent activity in Splunk logs. Neither changes your Splunk objects.'
-                    : 'Start with a quick scan to check access, or run a full scan to build the inventory. Neither changes your Splunk objects.'}
-            </InlineNotice>
             {!canCollect ? (
                 <InlineNotice>
                     You can view scan results. To run a scan, ask a Content Hygiene operator.
@@ -266,7 +267,7 @@ export function SettingsPage({
                 <TwoColumnGrid>
                     <Card>
                         <CardHeader>
-                            <CardTitle>{requestedScanDetails && displayedScan?.scanId === requestedScanDetails ? 'Scan used for this inventory' : 'Latest scan'}</CardTitle>
+                            <CardTitle>{displayedScan ? scanTitle : 'Inventory scan'}</CardTitle>
                             <ButtonRow>
                                 <StyledButton
                                     type="button"
@@ -297,7 +298,8 @@ export function SettingsPage({
                                 <EvidenceList>{[...new Set(displayedScan.warnings)].map(warning => <li key={warning}>{warning}</li>)}</EvidenceList>
                             </CollapsiblePanel> : null}
                             <SmallText>A quick scan checks access and reads up to 100 items per source. A full scan reads up to 10,000 per source and reports any gaps. Keep this tab open while scanning.</SmallText>
-                            <DefinitionList>
+                            {!displayedScan && canRunScan && !snapshotLoadError ? <p>Start with a quick scan. Review any warnings before running a full inventory scan.</p> : null}
+                            {displayedScan ? <DefinitionList>
                                 <dt>Scan ID</dt>
                                 <dd>{displayedScan?.scanId ?? '—'}</dd>
                                 <dt>Status</dt>
@@ -317,8 +319,8 @@ export function SettingsPage({
                                 <dt>Data source</dt>
                                 <dd>{snapshot ? 'Saved results from Splunk' : 'None'}</dd>
                                 <dt>Review library</dt>
-                                <dd>{reviews.length.toLocaleString()}</dd>
-                            </DefinitionList>
+                                <dd>{reviewCount?.toLocaleString() ?? 'Not verified'}</dd>
+                            </DefinitionList> : null}
                             {displayedScan?.collectorVersions?.props_precedence === '1.0.0' ? <section aria-label="Shared props scan diagnostics">
                                 <CollapsiblePanel appearance="subtle" title="Shared props context diagnostics">
                                     <SmallText>These checks show shared props rules the scan could read. They do not prove which rules ran or rule out links the scan did not find.</SmallText>
@@ -362,7 +364,7 @@ export function SettingsPage({
                     <Card>
                         <CardHeader>
                             <CardTitle>Usage evidence</CardTitle>
-                            <ButtonRow>
+                            {snapshot && canCollect ? <ButtonRow>
                                 <FilterField>
                                     Days to check
                                     <Select
@@ -392,19 +394,21 @@ export function SettingsPage({
                                         ? 'Collecting usage…'
                                         : 'Collect usage evidence'}
                                 </StyledButton>
-                            </ButtonRow>
+                            </ButtonRow> : null}
                         </CardHeader>
                         <CardBody>
+                            {!snapshot ? <SmallText>Usage checks become available after an inventory scan. They are optional.</SmallText> : null}
+                            {snapshot && !snapshot.usage ? <SmallText>No saved usage evidence. This does not mean the content is unused.</SmallText> : null}
                             <InlineNotice>
                                 This checks Splunk logs for activity. It does not run your saved searches or change your objects. Only summary results are saved, not users’ raw searches or lists of users who ran them.
                             </InlineNotice>
-                            <DefinitionList>
+                            {snapshot?.usage ? <DefinitionList>
                                 <dt>Usage check ID</dt>
                                 <dd>{snapshot?.usage?.runId ?? 'Not run'}</dd>
                                 <dt>Status</dt>
                                 <dd>{snapshot?.usage?.status ?? 'Not run'}</dd>
                                 <dt>Coverage</dt>
-                                <dd>{snapshot?.usage?.coverage ?? 'Not measured'}</dd>
+                                <dd>{usageCoverageLabel(snapshot.usage.coverage)}</dd>
                                 <dt>Days checked</dt>
                                 <dd>
                                     {snapshot?.usage
@@ -415,12 +419,12 @@ export function SettingsPage({
                                 <dd>
                                     {snapshot?.usage?.eligibleObjectCount.toLocaleString() ?? '—'}
                                 </dd>
-                                <dt>Objects with logs for the full period</dt>
+                                <dt>Objects passing hourly and identity checks</dt>
                                 <dd>
                                     {snapshot?.usage?.fullyCoveredObjectCount.toLocaleString() ??
                                         '—'}
                                 </dd>
-                                <dt>Objects with activity</dt>
+                                <dt>Objects with reported events (including attempts)</dt>
                                 <dd>
                                     {snapshot?.usage?.observedObjectCount.toLocaleString() ?? '—'}
                                 </dd>
@@ -430,14 +434,16 @@ export function SettingsPage({
                                 <dd>{runFreshness}</dd>
                                 <dt>Window ended</dt>
                                 <dd>{snapshot?.usage?.windowEnd ?? 'Not measured'}</dd>
-                            </DefinitionList>
+                            </DefinitionList> : null}
                             {snapshot?.usage?.sources.length ? (
                                 <SpacedBlock>
                                     <strong>Logs checked</strong>
+                                    <p>Each full hour needs a source event, and both ends of the window must be visible. A quiet hour may mean no activity or missing logs. Even a complete check cannot prove non-use.</p>
                                     <EvidenceList>
                                         {snapshot.usage.sources.map((source) => (
                                             <li key={source.sourceId}>
-                                                {source.label}: {source.coverage};{' '}
+                                                {source.label}: {usageCoverageLabel(source.coverage)};{' '}
+                                                {hourlyDetail(snapshot.usage!.windowStart, snapshot.usage!.windowEnd, source.coveredHours)};{' '}
                                                 {source.sourceEventCount.toLocaleString()} source
                                                 events and{' '}
                                                 {source.matchedObjectCount.toLocaleString()} matched
@@ -468,7 +474,7 @@ export function SettingsPage({
                         <CardBody>
                             <DefinitionList>
                                 <dt>Minimum version</dt>
-                                <dd>Splunk Enterprise 10.2.5 or later; see the compatibility policy for exact tested builds.</dd>
+                                <dd>Splunk Enterprise 10.2.5 or later on a standalone Linux x86-64 search head with KV Store.</dd>
                                 <dt>Frontend</dt>
                                 <dd>Splunk UI Toolkit / React</dd>
                                 <dt>App ID</dt>

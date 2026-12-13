@@ -1,6 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
+const BundledNotices = require('./bin/BundledNotices');
 const { merge: webpackMerge } = require('webpack-merge');
 const baseConfig = require('@splunk/webpack-configs/base.config').default;
 
@@ -21,6 +22,7 @@ module.exports = webpackMerge(baseConfig, {
         publicPath: '',
     },
     plugins: [
+        new BundledNotices(),
         new CopyWebpackPlugin({
             patterns: [
                 {

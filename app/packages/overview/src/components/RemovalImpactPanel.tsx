@@ -21,7 +21,6 @@ import {
 } from '../AppStyles';
 import { SummaryMetric } from './SummaryMetric';
 import { ResultPagination } from './ResultPagination';
-import { usageValidity } from '../services/usage';
 import { RemovalImpactAnalysis, RemovalImpactLevel } from '../services/removalImpact';
 import { ContentObject, InventoryClient, ObjectUsageScope } from '../types';
 import { PathContextDetails } from './PathContextDetails';
@@ -86,28 +85,6 @@ function plural(value: number, singular: string, pluralValue = `${singular}s`): 
 
 function impactLabel(level: RemovalImpactLevel): string {
     return level === 'unknown' ? 'Unknown' : `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
-}
-
-function usageMetricValue(selected: ContentObject): string {
-    if (usageValidity(selected) !== 'current' && selected.usageEvidence) {
-        return 'Not current';
-    }
-    if (!selected.usageEvidence) {
-        return 'Not measured';
-    }
-    return selected.usageEvidence.observationCount > 0
-        ? `${selected.usageEvidence.observationCount.toLocaleString()} observed`
-        : 'None found';
-}
-
-function usageMetricAccent(selected: ContentObject): 'warning' | 'positive' | 'neutral' {
-    if (usageValidity(selected) !== 'current') {
-        return 'neutral';
-    }
-    if ((selected.usageEvidence?.observationCount ?? 0) > 0) {
-        return 'warning';
-    }
-    return selected.usageEvidence?.coverage === 'complete' ? 'positive' : 'neutral';
 }
 
 export function RemovalImpactPanel({
@@ -204,15 +181,12 @@ export function RemovalImpactPanel({
                         />
                         <SummaryMetric
                             label="Usage evidence"
-                            value={usageMetricValue(selected)}
-                            hint={
-                                selected.usageEvidence
-                                    ? `${selected.usageEvidence.coverage} ${selected.usageEvidence.windowDays}-day window`
-                                    : 'Check activity before planning removal'
-                            }
-                            accent={usageMetricAccent(selected)}
+                            value={analysis.usageAssessment.label}
+                            hint={analysis.usageAssessment.detail}
+                            accent={analysis.usageAssessment.state === 'no_observations_complete' ? 'neutral' : 'warning'}
                         />
                     </MetricGrid>
+                    <p><strong>Activity check:</strong> {analysis.usageAssessment.next}</p>
                     <DefinitionList>
                         <dt>Protected objects that could be affected</dt>
                         <dd>{analysis.protectedAffectedCount}</dd>

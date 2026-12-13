@@ -27,16 +27,34 @@ For initial evaluation, run scans with a suitably authorized operator. If a rest
 used, validate access to every supported REST resource and treat collector
 warnings as a partial inventory—not as proof of absence.
 
-Usage evidence additionally depends on search access to `_audit` for
+Usage evidence additionally depends on search access to `_audit` (`audittrail`) for
 saved-search activity and `_internal` `splunk_web_access` events for dashboard
 access. Each source is evaluated independently. Missing permissions, retention
 gaps, empty sources, and truncated results remain explicit and never become
 evidence of inactivity.
 
+In 1.25.0 each fixed search includes a bounded hourly source
+check using `tstats`. It uses the caller's access to the same index and
+sourcetype, not an app-owned service account. A missing or restricted check
+cannot support an inactivity finding. A quiet source may legitimately fail
+the hourly test. Do not widen permissions just to obtain a complete result.
+An upgrade does not trigger a scan or rewrite review baselines.
+
+For the saved aggregate check to **verify object identity**, the collecting
+operator also needs existing `admin_all_objects` visibility. The app reads
+names and access metadata across app namespaces from `saved/searches` and
+`data/ui/views` (200 per page, at most 10,000 entries per catalog). Private
+copies can affect matching but are not added to the shared inventory.
+Without this access or a consistent catalog, source hours can still be
+reported, but the app cannot verify use or inactivity for that source's
+objects. No capabilities are added.
+
 **Usage by user** is separate from the saved aggregate overlay. It requires an
 operator with existing `admin_all_objects` visibility to check for private
 and exported name collisions, plus the existing native source permissions.
-The app grants no new capabilities and passes no elevated credentials. Named
+The app-local `content_hygiene_review` capability controls the save coordinator;
+it does not grant native search, directory or catalog access. The app passes no
+elevated credentials for activity checks. Named
 results stay in the open browser panel; no account activity or role assignment
 is added to the shared store. Directory failure limits role filtering rather
 than being interpreted as no roles. Named search jobs currently use the legacy

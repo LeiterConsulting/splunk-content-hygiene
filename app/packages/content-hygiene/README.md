@@ -1,6 +1,6 @@
-# Splunk Content Hygiene
+# Content Hygiene
 
-Production package host for the seven Splunk Content Hygiene views and
+Production package host for the seven Content Hygiene views and
 Splunk application resources. The compiled app is written to `stage/`.
 
 Customer content remains read-only. Current review and policy writes use

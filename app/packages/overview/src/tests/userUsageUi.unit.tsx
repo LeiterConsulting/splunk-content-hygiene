@@ -36,7 +36,32 @@ test.each(['light', 'dark'] as const)('opens an exact object with no account in 
     expect(open).toHaveBeenCalledWith({ object: 'dash-id', scan: 'scan-current', tab: 'object', evidenceScan: '1' });
     expect(window.history.state).toEqual(state);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('test-operator');
+    act(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false })));
+    expect(screen.getByRole('region', { name: 'Observed accounts' })).toBeVisible();
+    act(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+    expect(screen.queryByRole('region', { name: 'Observed accounts' })).not.toBeInTheDocument();
+    expect(screen.queryByText('admin')).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Load usage' }));
+    expect(await screen.findByRole('button', { name: 'test-unmapped' })).toBeVisible();
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(screen.queryByRole('region', { name: 'Observed accounts' })).not.toBeInTheDocument();
 }, 20000);
+
+test('leaving aborts an outstanding read and ignores its late response', async () => {
+    const user = userEvent.setup();
+    let settle: (value: UserUsageReport) => void = () => undefined;
+    const read = jest.fn().mockReturnValue(new Promise<UserUsageReport>(resolve => { settle = resolve; }));
+    render(<SplunkThemeProvider family="enterprise" colorScheme="dark">
+        <UserUsagePanel app="example" scanId="scan-current" read={read} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load usage' }));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(read.mock.calls[0][3].aborted).toBe(true);
+    await act(async () => settle({ ...report, windowDays: 30 }));
+    expect(screen.queryByRole('region', { name: 'Observed accounts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load usage' })).toBeEnabled();
+});
 
 test('discards a pending result when the window changes', async () => {
     const user = userEvent.setup();

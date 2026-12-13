@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useEphemeralUsage } from './useEphemeralUsage';
 import { CardBody, FilterBar, FilterField, InlineNotice, RowButton, Select, SmallText, StyledButton, Table, TableScroller } from '../AppStyles';
 import { downstreamKinds, planDownstream } from '../services/downstreamUsage';
 import type { DownstreamReport, DownstreamResult } from '../services/downstreamUsage';
@@ -31,10 +32,7 @@ export function DownstreamUsagePanel({ scope, analysis, index, read, onDrillTo }
         request.current?.abort(); request.current = null;
         setReport(null); setSelectedId(''); setBusy(false); setUnavailable(false);
     }, []);
-    useEffect(() => {
-        window.addEventListener('pagehide', clear);
-        return () => { window.removeEventListener('pagehide', clear); request.current?.abort(); };
-    }, [clear]);
+    useEphemeralUsage(request, clear);
     const load = (): void => {
         clear();
         const controller = new AbortController(); request.current = controller; setBusy(true);

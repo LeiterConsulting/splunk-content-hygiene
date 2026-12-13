@@ -94,7 +94,7 @@ export async function readUserUsage(readInventory: InventoryClient['getLatestSna
     const sourcesPromise = Promise.all(userUsageKinds.map(async kind => {
         try {
             const currentCatalog = await readUsageCatalog(kind, app, signal);
-            return { kind, catalog: currentCatalog, telemetry: await readUsageTelemetry(userUsageQuery(kind, app), earliest, latest, signal) };
+            return { kind, catalog: currentCatalog, telemetry: await readUsageTelemetry(userUsageQuery(kind, app, earliest, latest), earliest, latest, signal) };
         } catch { return { kind, catalog: null, telemetry: null }; }
     }));
     const [directory, inputs] = await Promise.all([rolesPromise, sourcesPromise]);

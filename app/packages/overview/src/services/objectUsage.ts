@@ -50,6 +50,7 @@ export function objectUsageQuery(object: ContentObject, notBefore: number): stri
 | eval account=user, event_time=_time, kind="dashboard_requests"` :
         `search (index=_internal sourcetype=scheduler app=${app} savedsearch_name=${name} status=success) OR (index=_audit sourcetype=audittrail action=search (info=granted OR info=completed) savedsearch_name=${name} (app=${app} OR search_app=${app}))
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), job=if(scheduler=1,sid,coalesce(search_id,sid))
+| where isnull(app) OR isnull(search_app) OR app=search_app
 | where seen_app=${app} AND savedsearch_name=${name} AND _time>=${notBefore} AND len(job)>0
 | eval observed_user=if(len(trim(user))>0 AND user!="-" AND lower(user)!="unknown",user,null())
 | stats max(scheduler) as scheduled values(eval(if(scheduler=1,observed_user,null()))) as scheduler_accounts values(eval(if(scheduler=0,observed_user,null()))) as audit_accounts min(eval(if(scheduler=1,_time,null()))) as scheduler_time min(eval(if(scheduler=0,_time,null()))) as audit_time by job

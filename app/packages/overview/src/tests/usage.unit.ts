@@ -3,6 +3,7 @@ import {
     applyUsageEvidence,
     buildUsageEvidence,
     sourceCoverageForWindow,
+    usageEvidenceState,
 } from '../services/usage';
 import { ContentFinding, ContentObject, UsageEvidence, UsageSourceSummary } from '../types';
 
@@ -49,8 +50,9 @@ function sourceSummary(overrides: Partial<UsageSourceSummary> = {}): UsageSource
         activityKind: 'saved_search_execution',
         coverage: 'complete',
         coverageStart: windowStart,
-        coverageEnd: windowEnd,
-        sourceEventCount: 1200,
+        coverageEnd: '2026-07-28T11:59:59.000Z',
+        coveredHours: 2160,
+        sourceEventCount: 3100,
         activityRecordCount: 1,
         matchedObjectCount: 0,
         truncated: false,
@@ -62,6 +64,7 @@ function sourceSummary(overrides: Partial<UsageSourceSummary> = {}): UsageSource
 function evidence(overrides: Partial<UsageEvidence> = {}): UsageEvidence {
     return {
         usageRunId,
+        attribution: 'verified',
         inventoryScanId,
         sourceId: 'search_audit',
         sourceLabel: 'Splunk search audit',
@@ -71,8 +74,9 @@ function evidence(overrides: Partial<UsageEvidence> = {}): UsageEvidence {
         windowEnd,
         coverage: 'complete',
         coverageStart: windowStart,
-        coverageEnd: windowEnd,
-        sourceEventCount: 1200,
+        coverageEnd: '2026-07-28T11:59:59.000Z',
+        coveredHours: 2160,
+        sourceEventCount: 3100,
         observationCount: 0,
         successfulCount: 0,
         failedCount: 0,
@@ -119,17 +123,58 @@ test.each([0, 8])(
 test('requires source records to span both ends of the requested window', () => {
     expect(
         sourceCoverageForWindow(
-            100,
-            '2026-04-29T13:00:00.000Z',
+            3100,
+            windowStart,
             '2026-07-28T11:30:00.000Z',
             windowStart,
             windowEnd,
+            2160,
         ),
     ).toBe('complete');
     expect(
         sourceCoverageForWindow(100, '2026-06-01T00:00:00.000Z', windowEnd, windowStart, windowEnd),
     ).toBe('partial');
     expect(sourceCoverageForWindow(0, null, null, windowStart, windowEnd)).toBe('unavailable');
+});
+
+test.each([undefined, 0, 2, 2159, 2161])('missing or inconsistent hourly proof (%s) cannot turn zeros into inactivity', hours => {
+    const item = contentObject('id', 'test', 'Report');
+    const usage = evidence({ coveredHours: hours, evidence: ['Old complete-window claim'] });
+    const before = JSON.stringify(usage);
+    const result = applyUsageEvidence([item], [], [{ objectId: item.objectId, usage }], inventoryScanId);
+    expect(usageEvidenceState(result.objects[0])).toBe('partial');
+    expect(result.objects[0]).toMatchObject({ healthStatus: 'unknown', abandonmentConfidence: 30 });
+    expect(result.findings).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain('Old complete-window claim');
+    expect(JSON.stringify(usage)).toBe(before);
+});
+
+test.each([null, 'not a date', '2025-05-01T00:00:00Z', windowEnd])('a count without a usable timestamp (%s) is never dormant', lastObserved => {
+    const item = contentObject('id', 'test', 'Report', { healthStatus: 'dormant' });
+    const usage = evidence({ lastObserved, observationCount: 3 });
+    const result = applyUsageEvidence([item], [], [{ objectId: item.objectId, usage }], inventoryScanId);
+    expect(result.objects[0]).toMatchObject({ healthStatus: 'unknown', abandonmentConfidence: 30,
+        usageEvidence: { coverage: 'partial', observationCount: 3, lastObserved: null } });
+    expect(usageEvidenceState(result.objects[0])).toBe('partial');
+    expect(result.findings).toEqual([]);
+});
+
+const catalog = (...items: ContentObject[]) => items.map(item => ({ app: item.app, name: item.canonicalName,
+    owner: item.owner, sharing: item.sharing!, updated: item.updated ?? undefined }));
+
+test.each(['search', 'unknown'])('a conflicting activity row in %s limits each plausible object, not the whole source', app => {
+    const objects = ['Daily', 'daily', 'other'].map(name => contentObject(name, name, 'Report'));
+    const built = buildUsageEvidence(objects, usageRunId, inventoryScanId, 90, windowStart, windowEnd, [{
+        catalog: catalog(...objects), summary: sourceSummary(), activities: [{
+            app, name: 'Daily', user: null, observationCount: 3, successfulCount: 3,
+            failedCount: 0, skippedCount: 0, lastObserved: '2026-07-27T10:00:00Z',
+        }],
+    }]);
+    const result = applyUsageEvidence(objects, [], built.records, inventoryScanId);
+    expect(result.objects.map(usageEvidenceState)).toEqual(['conflict', 'conflict', 'no_observations_complete']);
+    expect(result.objects.map(item => item.abandonmentConfidence)).toEqual([30, 30, 65]);
+    expect(result.findings.map(item => item.objectId)).toEqual(['other']);
+    expect(built.records[0].usage.evidence[0]).toContain('could not be matched');
 });
 
 test('matches attributable activity without persisting actor lists', () => {
@@ -141,6 +186,7 @@ test('matches attributable activity without persisting actor lists', () => {
     const dashboard = contentObject('dashboard::search::operations', 'operations', 'Dashboard');
     const sources: CollectedUsageSource[] = [
         {
+            catalog: catalog(savedSearch),
             summary: sourceSummary(),
             activities: [
                 {
@@ -156,6 +202,7 @@ test('matches attributable activity without persisting actor lists', () => {
             ],
         },
         {
+            catalog: catalog(dashboard),
             summary: sourceSummary({
                 sourceId: 'dashboard_access',
                 label: 'Splunk Web access log',
@@ -195,7 +242,7 @@ test('matches attributable activity without persisting actor lists', () => {
     expect(built.sources[0].matchedObjectCount).toBe(1);
 });
 
-test('maps same-name private activity only to its matching owner namespace', () => {
+test('does not use an actor name to disambiguate private copies in the shared aggregate', () => {
     const analyst = contentObject(
         'saved_search::search::user:analyst::daily_review',
         'daily_review',
@@ -217,6 +264,7 @@ test('maps same-name private activity only to its matching owner namespace', () 
         windowEnd,
         [
             {
+                catalog: catalog(analyst, reviewer),
                 summary: sourceSummary(),
                 activities: [
                     {
@@ -240,7 +288,8 @@ test('maps same-name private activity only to its matching owner namespace', () 
     expect(
         built.records.find(({ objectId }) => objectId === reviewer.objectId)?.usage
             .observationCount,
-    ).toBe(3);
+    ).toBe(0);
+    expect(built.records.every(row => row.usage.attribution === 'conflict')).toBe(true);
 });
 
 test('observed activity removes a conservative dormant finding', () => {
@@ -329,6 +378,14 @@ test('zero observations change classification only for a complete current window
     );
     expect(partial.objects[0].healthStatus).toBe('unknown');
     expect(partial.findings).toHaveLength(0);
+});
+
+test.each(['active', 'dormant'] as const)('partial logs cannot confirm a configuration-only %s label', healthStatus => {
+    const object = contentObject('search', 'operations', 'Report', { healthStatus });
+    const result = applyUsageEvidence([object], [], [{ objectId: object.objectId,
+        usage: evidence({ coverage: 'partial' }) }], inventoryScanId);
+    expect(result.objects[0].healthStatus).toBe('unknown');
+    expect(object.healthStatus).toBe(healthStatus);
 });
 
 test('evidence from an earlier inventory remains visible but does not rescore', () => {

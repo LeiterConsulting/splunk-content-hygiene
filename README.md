@@ -1,14 +1,22 @@
-# Splunk Content Hygiene
+# Content Hygiene
 
 ![Content Hygiene](docs/images/content-hygiene.svg)
 
 [![Latest release](https://img.shields.io/github/v/release/LeiterConsulting/splunk-content-hygiene)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
 [![CI](https://github.com/LeiterConsulting/splunk-content-hygiene/actions/workflows/ci.yml/badge.svg)](https://github.com/LeiterConsulting/splunk-content-hygiene/actions/workflows/ci.yml)
 
-Splunk Content Hygiene helps Splunk Enterprise admins answer: **What depends on
+Content Hygiene helps Splunk Enterprise admins answer: **What depends on
 this object, what might break if it changes, and what do we still need to check?**
 It inventories real Splunk metadata, keeps investigation and review decisions in
 the app, and never deletes, disables, reassigns, or rewrites customer content.
+
+The [2.0 roadmap](docs/ROADMAP.md) starts with **Evidence Integrity**. In
+1.25.0, a gap in the logs or an ambiguous match means “unknown,”
+not “unused.” A saved review decision never substitutes for a usage check.
+An attempted job is not a successful run. A dashboard request is not proof
+someone read it. Check the conclusion, the limits and the suggested next step
+before planning a change.
+See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence).
 
 ## Start an investigation
 
@@ -34,14 +42,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
 2. Verify them together with `shasum -a 256 -c SHA256SUMS`.
 3. In Splunk Web, go to **Apps → Manage Apps → Install app from file**. For an
    upgrade, keep the existing app and its KV Store data.
-4. Open **Settings & Scan Status**. On a fresh install, run a bounded scan
-   first; check the warnings before running a complete scan.
+4. As an administrator or operator, go to **Settings & Scan Status → Run quick
+   scan**. Check warnings before selecting **Run full inventory scan**. Assign
+   [app roles](docs/ADMINISTRATION.md#access-model) only to trusted users:
+   shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.24.0 build 135** was checked against real saved
-inventory and activity on Enterprise **10.2.8 and 10.4.4**, in Light and Dark.
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested
-for 1.24.0.
+head with healthy KV Store. **1.25.0 build 138** was tested as an upgrade on
+Enterprise **10.2.8 and 10.4.4** in Light and Dark. The [validation notes](docs/COMPATIBILITY.md#1250-evidence-integrity)
+distinguish installed checks from read-only aggregate verification.
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.25.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 

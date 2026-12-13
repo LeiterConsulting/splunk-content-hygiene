@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hourlyDetail } from '../services/usageCoverage';
+import { useEphemeralUsage } from './useEphemeralUsage';
 import { Card, CardBody, CardHeader, CardTitle, FilterBar, FilterField, InlineNotice, RowButton, Select,
     SmallText, StyledButton, Table, TableScroller } from '../AppStyles';
 import type { InventoryClient, UsageWindowDays, UserUsageReport } from '../types';
@@ -8,7 +10,7 @@ import { ResultPagination } from './ResultPagination';
 
 const size = 15;
 const kinds = { dashboard_view: 'Dashboard requests', saved_search_execution: 'Named search jobs' } as const;
-const coverageLabels = { complete: 'Visible source spans window', partial: 'Limited evidence', unavailable: 'Unavailable' } as const;
+const coverageLabels = { complete: 'Hourly checks passed', partial: 'Limited evidence', unavailable: 'Unavailable' } as const;
 const date = (value: string): string => new Date(value).toLocaleString();
 
 export function UserUsagePanel({ app, scanId, read, openExplorer }: {
@@ -27,15 +29,15 @@ export function UserUsagePanel({ app, scanId, read, openExplorer }: {
     const heading = useRef<HTMLHeadingElement | null>(null);
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
-        return () => request.current?.abort();
     }, []);
     const roles = useMemo(() => [...new Set(result?.users.flatMap(row => row.roles ?? []))].sort(), [result]);
     const users = useMemo(() => result?.users.filter(row => !role || row.roles?.includes(role)) ?? [], [result, role]);
     const selected = users.find(row => row.account === account);
-    const reset = (): void => {
+    const reset = useCallback((): void => {
         request.current?.abort(); request.current = null;
         setBusy(false); setResult(null); setMessage(''); setRole(''); setAccount(''); setPage(0); setActivityPage(0);
-    };
+    }, []);
+    useEphemeralUsage(request, reset);
     const load = (): void => {
         reset();
         const controller = new AbortController(); request.current = controller; setBusy(true);
@@ -53,7 +55,7 @@ export function UserUsagePanel({ app, scanId, read, openExplorer }: {
     return <Card aria-label="Usage by user">
         <CardHeader><CardTitle ref={heading} tabIndex={-1}>Usage by user</CardTitle></CardHeader>
         <CardBody>
-            <SmallText>See which accounts were recorded using shared content in this app. A dashboard request does not prove it was read. Named jobs may include scheduled or automated activity. This view does not measure logins.</SmallText>
+            <SmallText>See which accounts were recorded using shared content in this app. A dashboard request does not prove it was read. Named jobs include attempts, not just successes, and may be automated. This view does not measure logins.</SmallText>
             <SmallText>Names are held only while this panel is open. Returning from Explorer requires loading usage again. Nothing is saved in scan or review history.</SmallText>
             <FilterBar aria-label="User usage controls" onSubmit={event => { event.preventDefault(); if (!busy && scanId) { load(); } }}>
                 <FilterField>Activity window<Select value={String(days)} onChange={event => { reset(); setDays(Number(event.currentTarget.value) as UsageWindowDays); }}>
@@ -69,7 +71,8 @@ export function UserUsagePanel({ app, scanId, read, openExplorer }: {
                 <SmallText>{date(result.windowStart)} – {date(result.windowEnd)}. Unobserved activity is not evidence of non-use.</SmallText>
                 <ul aria-label="Usage coverage">{result.sources.map(source => <li key={source.kind}>
                     <strong>{kinds[source.kind]}:</strong> {coverageLabels[source.coverage]}
-                    {source.coverageStart && source.coverageEnd ? ` · source coverage ${date(source.coverageStart)} – ${date(source.coverageEnd)}` : ''}
+                    {' · '}{hourlyDetail(result.windowStart, result.windowEnd, source.coveredHours)}
+                    {source.coverageStart && source.coverageEnd ? ` · first and last events ${date(source.coverageStart)} – ${date(source.coverageEnd)}` : ''}
                     {source.omittedRows ? ` · ${source.omittedRows} returned rows not linked to a verified shared object` : ''}
                 </li>)}</ul>
                 <FilterBar aria-label="Filter usage accounts" onSubmit={event => event.preventDefault()}>

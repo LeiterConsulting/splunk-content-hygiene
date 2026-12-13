@@ -1,12 +1,14 @@
 import React from 'react';
+import { hourlyDetail, successfulObservation, validObservation } from '../services/usageCoverage';
 import { DefinitionList, EvidenceList, InlineNotice, SpacedBlock } from '../AppStyles';
 import {
+    assessUsage,
     usageCoverageLabel,
     usageSourceForObject,
     usageValidity,
     EVIDENCE_MAX_AGE_DAYS,
 } from '../services/usage';
-import { ContentObject, UsageEvidence } from '../types';
+import { ContentObject } from '../types';
 
 interface UsageEvidencePanelProps {
     contentObject: ContentObject;
@@ -32,20 +34,11 @@ function formatCoverageBoundary(value: string | null): string {
     return value ? formatDateTime(value) : 'Unknown';
 }
 
-function usageNotice(usage: UsageEvidence): string {
-    if (usage.observationCount > 0) {
-        return `The logs show activity for this object (${usage.observationCount.toLocaleString()} recorded).`;
-    }
-    if (usage.coverage === 'complete') {
-        return 'The logs cover the full period but show no activity for this object. Check with its owner; it may still be in use.';
-    }
-    return 'No activity was found, but the logs do not cover the full period. Usage is still unknown.';
-}
-
 export function UsageEvidencePanel({ contentObject }: UsageEvidencePanelProps): React.ReactElement {
     const supportedSource = usageSourceForObject(contentObject);
     const usage = contentObject.usageEvidence;
     const validity = usageValidity(contentObject);
+    const assessment = assessUsage(contentObject);
 
     if (!supportedSource) {
         return (
@@ -75,7 +68,7 @@ export function UsageEvidencePanel({ contentObject }: UsageEvidencePanelProps): 
             <SpacedBlock>
                 <InlineNotice>
                     {validity === 'current'
-                        ? usageNotice(usage)
+                        ? <><strong>{assessment.label}.</strong> {assessment.detail} {assessment.next}</>
                         : `These results are no longer current. Collect usage evidence again after the object changes or when the check is more than ${EVIDENCE_MAX_AGE_DAYS} days old.`}
                 </InlineNotice>
             </SpacedBlock>
@@ -89,8 +82,12 @@ export function UsageEvidencePanel({ contentObject }: UsageEvidencePanelProps): 
                     {usageCoverageLabel(usage.coverage)} ·{' '}
                     {validity === 'current' ? 'Current' : 'Historical'}
                 </dd>
-                <dt>Last activity found</dt>
-                <dd>{formatDateTime(usage.lastObserved)}</dd>
+                <dt>Hourly check</dt>
+                <dd>{hourlyDetail(usage.windowStart, usage.windowEnd, usage.coveredHours)}</dd>
+                <dt>Last successful run or request</dt>
+                <dd>{successfulObservation(usage) ? formatDateTime(successfulObservation(usage)) : 'Not verified'}</dd>
+                <dt>Latest reported event</dt>
+                <dd>{usage.observationCount > 0 && !validObservation(usage) ? 'Time not verified' : formatDateTime(usage.lastObserved)}</dd>
                 <dt>Activity records</dt>
                 <dd>{usage.observationCount.toLocaleString()}</dd>
                 {usage.activityKind === 'saved_search_execution' ? (
@@ -99,11 +96,13 @@ export function UsageEvidencePanel({ contentObject }: UsageEvidencePanelProps): 
                         <dd>{usage.successfulCount.toLocaleString()}</dd>
                         <dt>Failed</dt>
                         <dd>{usage.failedCount.toLocaleString()}</dd>
+                        <dt>Unknown outcome</dt>
+                        <dd>{assessment.state === 'conflict' ? 'Not verified' : (usage.observationCount - usage.successfulCount - usage.failedCount - usage.skippedCount).toLocaleString()}</dd>
                         <dt>Skipped</dt>
                         <dd>{usage.skippedCount.toLocaleString()}</dd>
                     </>
                 ) : null}
-                <dt>Dates covered by the logs</dt>
+                <dt>First and last source events</dt>
                 <dd>
                     {formatCoverageBoundary(usage.coverageStart)} through{' '}
                     {formatCoverageBoundary(usage.coverageEnd)}

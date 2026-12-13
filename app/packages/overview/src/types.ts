@@ -21,6 +21,9 @@ export type UsageWindowDays = 30 | 90 | 180;
 export type UsageActivityKind = 'saved_search_execution' | 'dashboard_view';
 
 export interface UsageEvidence {
+    /** Absence on legacy checks is not a verified identity. */
+    attribution?: 'verified' | 'conflict' | 'unverified';
+    lastSuccessful?: string | null;
     usageRunId: string;
     inventoryScanId: string;
     sourceId: string;
@@ -30,6 +33,7 @@ export interface UsageEvidence {
     windowStart: string;
     windowEnd: string;
     coverage: UsageCoverage;
+    coveredHours?: number | null;
     coverageStart: string | null;
     coverageEnd: string | null;
     sourceEventCount: number;
@@ -46,6 +50,7 @@ export interface UsageSourceSummary {
     label: string;
     activityKind: UsageActivityKind;
     coverage: UsageCoverage;
+    coveredHours?: number | null;
     coverageStart: string | null;
     coverageEnd: string | null;
     sourceEventCount: number;
@@ -523,6 +528,7 @@ export interface UserUsageReport {
     sources: Array<{
         kind: UsageActivityKind;
         coverage: UsageCoverage;
+        coveredHours?: number | null;
         coverageStart: string | null;
         coverageEnd: string | null;
         omittedRows: number;
@@ -568,7 +574,7 @@ export interface InventoryClient {
     isAvailable: () => boolean;
     cancelScan?: () => void;
     getLatestSnapshot: (page?: AppPage) => Promise<InventorySnapshot | null>;
-    getSavedDependencySnapshot?: (scanId: string) => Promise<InventorySnapshot>;
+    getSavedDependencySnapshot?: (scanId: string, purpose?: 'explorer' | 'queue') => Promise<InventorySnapshot>;
     listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;

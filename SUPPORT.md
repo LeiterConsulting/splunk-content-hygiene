@@ -14,5 +14,6 @@ content, exported inventories, or `.env` files.
 Use the private process in [SECURITY.md](SECURITY.md) for suspected
 vulnerabilities.
 
-Splunk Content Hygiene is not affiliated with or endorsed by Splunk Inc. Splunk
-is a trademark of Splunk Inc.
+Content Hygiene is an independent community project.
+It is not an official Splunk product. Support through GitHub Issues is best
+effort, without a service-level agreement.

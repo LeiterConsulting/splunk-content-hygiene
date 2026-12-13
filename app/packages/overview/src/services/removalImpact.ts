@@ -7,7 +7,7 @@ import {
     ReviewStage,
     ScanSummary,
 } from '../types';
-import { evidenceWindowFresh, usageSourceForObject, usageValidity } from './usage';
+import { assessUsage, evidenceWindowFresh, UsageAssessment, usageValidity } from './usage';
 import { compareReviewEvidence } from './reviewEvidence';
 import { isPotentialRelation, weakestDependencyConfidence } from '../utils/dependencySemantics';
 import { PolicyProtection } from './appPolicies';
@@ -77,6 +77,7 @@ export interface RemovalImpactAnalysis {
     impactScore: number | null;
     readiness: RemovalReadiness;
     readinessLabel: string;
+    usageAssessment: UsageAssessment;
     summary: string;
     maxDepth: number;
     truncated: boolean;
@@ -500,14 +501,10 @@ export function analyzeRemovalImpact(
         selectedReview?.stage === 'retain' || selectedReview?.stage === 'blocked' || selectedPolicy?.blocksCleanup;
     const selectedUsage = selected.usageEvidence;
     const usageMatchesInventory = usageValidity(selected, scan.scanId, now) === 'current';
-    const completeUsageWindow = usageMatchesInventory && selectedUsage?.coverage === 'complete';
+    const usageAssessment = assessUsage(selected, scan.scanId, now);
     const observedUsage = usageMatchesInventory && (selectedUsage?.observationCount ?? 0) > 0;
-    const usageSupportsPlanning =
-        (completeUsageWindow && !observedUsage) ||
-        (!usageSourceForObject(selected) &&
-            selectedReview?.stage === 'confirmed_eligible' &&
-            reviewEvidenceCurrent &&
-            Boolean(selectedReview.note?.trim()));
+    const usageSupportsPlanning = usageAssessment.state === 'no_observations_complete';
+    const usageAdvice = `${usageAssessment.label}. ${usageAssessment.detail} ${usageAssessment.next}`;
     const unresolvedDependencyCount = dependencyFollowUps.filter(({ objectId }) =>
         objectId.startsWith('missing::'),
     ).length;
@@ -568,13 +565,8 @@ export function analyzeRemovalImpact(
         readinessLabel = 'More checks needed';
         if (selectedReview?.stage === 'confirmed_eligible' && !reviewEvidenceCurrent) {
             summary = 'The evidence behind the saved decision changed or could not be checked. Open Changes since review before reaffirming it.';
-        } else if (observedUsage) {
-            summary = `${selectedUsage?.observationCount.toLocaleString()} attributable usage observation${
-                selectedUsage?.observationCount === 1 ? '' : 's'
-            } occurred in the current evidence window; confirm intent and replacement plans before considering removal.`;
-        } else if (!completeUsageWindow) {
-            summary =
-                'The scan found no direct dependents, but the activity logs do not cover the full period needed for this review.';
+        } else if (!usageSupportsPlanning) {
+            summary = usageAdvice;
         } else {
             summary =
                 'The scan found no direct dependents. Still check with the owner, confirm the review, and plan how to undo the change.';
@@ -622,12 +614,8 @@ export function analyzeRemovalImpact(
             'The selected object is protected and is not eligible for routine removal planning.',
         );
     }
-    if (observedUsage) {
-        potentialConsequences.push(
-            `The selected object has ${selectedUsage?.observationCount.toLocaleString()} attributable usage observation${
-                selectedUsage?.observationCount === 1 ? '' : 's'
-            } in the current ${selectedUsage?.windowDays}-day window.`,
-        );
+    if (observedUsage || usageAssessment.state === 'conflict') {
+        potentialConsequences.push(usageAdvice);
     }
     const potentiallyOrphanedCount = dependencyFollowUps.filter(
         ({ potentiallyOrphaned }) => potentiallyOrphaned,
@@ -682,21 +670,7 @@ export function analyzeRemovalImpact(
             `The blast-radius traversal reached its ${maxDepth}-hop or ${MAX_AFFECTED_OBJECTS}-object limit.`,
         );
     }
-    if (!selectedUsage) {
-        caveats.push('No usage-evidence window has been measured for the selected object.');
-    } else if (!usageMatchesInventory) {
-        caveats.push(
-            'The available usage evidence was collected against an earlier inventory snapshot and cannot satisfy current removal-readiness prerequisites.',
-        );
-    } else if (selectedUsage.coverage !== 'complete') {
-        caveats.push(
-            `Usage telemetry coverage is ${selectedUsage.coverage}; zero observations cannot be interpreted as inactivity.`,
-        );
-    } else if (observedUsage) {
-        caveats.push(
-            `Usage was observed as recently as ${selectedUsage.lastObserved ?? 'an unknown time'} and must be reconciled with the intended disposition.`,
-        );
-    }
+    if (!usageSupportsPlanning) { caveats.push(usageAdvice); }
 
     let directCheckDetail = 'No direct dependents are captured; independently search for references outside the supported graph before proceeding.';
     if (directMemberCount) {
@@ -704,6 +678,9 @@ export function analyzeRemovalImpact(
     } else if (directDependents.length) {
         directCheckDetail = `${potentialDirectCount > 0 ? `First verify the ${potentialDirectCount} potential caller(s); they are not confirmed consumers. ` : ''}Address the ${directDependents.length - potentialDirectCount} supported direct configuration dependencies through separate approved change control, and validate any confirmed affected object before proceeding.`;
     }
+    const ownerCheck = usageSupportsPlanning
+        ? 'The hourly checks passed and no attributable activity was found. This does not prove non-use. Confirm intent with the owner and record the decision in Review Library.'
+        : usageAdvice;
     const removalPlan: RemovalPlanStep[] = [
         {
             sequence: 1,
@@ -717,11 +694,9 @@ export function analyzeRemovalImpact(
             sequence: 2,
             phase: 'confirm',
             title: 'Confirm with the owner',
-            detail: usageSupportsPlanning
-                ? 'The current complete usage window contains no attributable activity. Record the accountable owner, intended disposition, business context, and confirmed-eligible review stage in the app-local Review Library.'
-                : 'Establish a complete current usage window, reconcile any observed activity, and record the accountable owner, intended disposition, business context, and review stage in the app-local Review Library.',
+            detail: ownerCheck,
             objectIds: [selected.objectId],
-            blocking: selectedReview?.stage !== 'confirmed_eligible' || !usageSupportsPlanning,
+            blocking: selectedReview?.stage !== 'confirmed_eligible' || !reviewEvidenceCurrent || !usageSupportsPlanning,
         },
         {
             sequence: 3,
@@ -793,6 +768,7 @@ export function analyzeRemovalImpact(
         impactScore,
         readiness,
         readinessLabel,
+        usageAssessment,
         summary,
         maxDepth,
         truncated,

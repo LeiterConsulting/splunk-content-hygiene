@@ -19,6 +19,7 @@ interface ScanStatusBannerProps {
     scan: ScanSummary | null;
     isLoading: boolean;
     loadError: string | null;
+    canCollect?: boolean;
 }
 
 function scanTitle(scan: ScanSummary): string {
@@ -35,13 +36,14 @@ function emptyScanTitle(isLoading: boolean, loadError: string | null): string {
     return loadError ? 'Inventory unavailable' : 'No inventory scan yet';
 }
 
-function emptyScanMessage(isLoading: boolean, loadError: string | null): string {
+function emptyScanMessage(isLoading: boolean, loadError: string | null, canCollect: boolean): string {
     if (loadError) {
         return loadError;
     }
-    return isLoading
-        ? 'Opening the saved scan results.'
-        : 'Go to Settings to run a scan. Scans do not change Splunk objects.';
+    if (isLoading) { return 'Opening the saved scan results.'; }
+    return canCollect
+        ? 'Start in Settings. Scans save results in this app without changing your Splunk objects.'
+        : 'Ask a Content Hygiene operator to run the first inventory scan.';
 }
 
 function missingChecks(scan: ScanSummary): string[] {
@@ -65,6 +67,7 @@ export function ScanStatusBanner({
     scan,
     isLoading,
     loadError,
+    canCollect = false,
 }: ScanStatusBannerProps): React.ReactElement {
     const { navigate } = useReviewNavigation();
     if (scan) {
@@ -110,7 +113,7 @@ export function ScanStatusBanner({
                 {isLoading ? <WaitSpinner screenReaderText="Loading verified inventory" /> : null}
                 <strong>{emptyScanTitle(isLoading, loadError)}</strong>
                 <ScanMeta>
-                    <span>{emptyScanMessage(isLoading, loadError)}</span>
+                    <span>{emptyScanMessage(isLoading, loadError, canCollect)}</span>
                 </ScanMeta>
             </div>
             <SourceBadge>Live data only</SourceBadge>

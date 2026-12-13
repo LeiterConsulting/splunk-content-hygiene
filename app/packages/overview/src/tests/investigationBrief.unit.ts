@@ -116,10 +116,10 @@ test.each(['not_measured', 'historical', 'modified', 'expired', 'partial', 'zero
     if (state === 'historical') { item.usageEvidence!.inventoryScanId = 'old'; }
     if (state === 'modified') { item.updated = new Date(now).toISOString(); }
     if (state === 'expired') { item.usageEvidence!.windowEnd = '2020-01-01T00:00:00Z'; }
-    if (state === 'partial') { item.usageEvidence!.coverage = 'partial'; item.usageEvidence!.observationCount = 0; }
-    if (state === 'zero') { item.usageEvidence!.observationCount = 0; }
+    if (state === 'partial') { Object.assign(item.usageEvidence!, { coverage: 'partial', observationCount: 0, lastObserved: null, lastSuccessful: null, successfulCount: 0, failedCount: 0, skippedCount: 0 }); }
+    if (state === 'zero') { Object.assign(item.usageEvidence!, { observationCount: 0, lastObserved: null, lastSuccessful: null, successfulCount: 0, failedCount: 0, skippedCount: 0 }); }
     const report = investigationBrief({ identity, object: item, scan: data.scan, now });
-    expect(report.known.usageLabel).toMatch(state === 'zero' ? /may still be in use/ : /not been checked|too old|do not cover/);
+    expect(report.known.usageLabel).toMatch(state === 'zero' ? /may still be in use/ : /not been checked|too old|could not verify/);
     expect(report.nextCheck.action).toBe(state === 'zero' ? 'relationships' : 'usage');
 });
 

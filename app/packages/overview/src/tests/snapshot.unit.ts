@@ -2,6 +2,7 @@
 import { splunkInventoryClient } from '../services/inventory';
 import { field as declaredField } from './fieldFixtures';
 import { parseSpl } from '../services/dependencyParser';
+import { buildQueueEvidence } from '../services/unresolvedQueue';
 
 jest.mock('@splunk/splunk-utils/config', () => ({ username: 'operator', splunkdPath: '/splunkd' }));
 jest.mock('@splunk/splunk-utils/fetch', () => ({ createFetchInit: (init: RequestInit) => init }));
@@ -122,11 +123,28 @@ beforeEach(() => {
                         : String(a._key).localeCompare(b._key),
                 );
             const skip = Number(url.searchParams.get('skip') ?? 0);
-            return reply(sorted.slice(skip, skip + Number(url.searchParams.get('limit') ?? 1000)));
+            const slice = sorted.slice(skip, skip + Number(url.searchParams.get('limit') ?? 1000));
+            const fields = url.searchParams.get('fields')?.split(',').filter(field => field.endsWith(':1')).map(field => field.slice(0, -2));
+            return reply(fields?.length ? slice.map(row => Object.fromEntries(fields.map(field => [field, row[field]]))) : slice);
         }
         if (method === 'POST' && url.pathname.endsWith('/search/jobs')) {
             expect(String(init.body)).toContain('exec_mode=oneshot');
-            return reply({ results: [] }, 201);
+            const params = new URLSearchParams(String(init.body));
+            const start = Number(params.get('earliest_time'));
+            const end = Number(params.get('latest_time'));
+            const search = params.get('search')!;
+            expect(init.cache).toBe('no-store');
+            expect(search).not.toMatch(/activity_user|metadata type/);
+            expect(search).toContain(`earliest=${start} latest=${end} BY _time span=1h`);
+            const hours = Math.floor(end / 3600) - Math.ceil(start / 3600);
+            return reply({ results: [
+                { record_kind: 'coverage', events: 3000, first: start + 10, last: end - 5, hours },
+                ...(search.includes('index=_audit') ? [{
+                    record_kind: 'activity', observation_count: 2, last_observed: end - 60, last_success: end - 120,
+                    successful_count: 1, failed_count: 1, skipped_count: 0,
+                    activity_app: 'example', activity_name: 'Daily', activity_user: 'should-never-persist',
+                }] : []),
+            ] }, 201);
         }
         if (method !== 'GET') {
             throw new Error(`Customer resource mutation: ${url.pathname}`);
@@ -211,6 +229,9 @@ beforeEach(() => {
                 },
             ];
         }
+        if (url.pathname.endsWith('/authentication/current-context')) {
+            entries = [{ content: { capabilities: ['admin_all_objects'], roles: ['admin'] } }];
+        }
         if (url.pathname.endsWith('/authentication/users')) {
             entries = [{ name: 'operator', content: {} }];
         }
@@ -291,6 +312,51 @@ test('detail pages bound evidence-heavy KV reads without changing snapshot ident
     expect(summaryReads[0]).toMatchObject({ limit: '1000', fields: 'source:0,configuration_fingerprint:0,review_evidence:0,caller_context:0' });
 });
 
+test('hourly coverage round-trips; reading an old usage check never upgrades zeros or rewrites the scan', async () => {
+    await splunkInventoryClient.runFullScan();
+    const checked = await splunkInventoryClient.runUsageScan(30);
+    expect(checked.usage?.coverage).toBe('complete');
+    expect(checked.usage?.observedObjectCount).toBe(1);
+    const run = collections.get('ch_scan_runs')!.get(checked.usage!.runId)!;
+    const records = [...collections.get('ch_usage_evidence')!.values()];
+    expect(JSON.stringify([run, records])).not.toContain('should-never-persist');
+    records.forEach(row => { expect(row.covered_hours).toBeGreaterThanOrEqual(719); expect(row.attribution).toBe('verified');
+        Reflect.deleteProperty(row, 'attribution'); Reflect.deleteProperty(row, 'covered_hours'); });
+    run.usage_sources.forEach((row: Row) => { Reflect.deleteProperty(row, 'coveredHours'); });
+    const before = JSON.stringify([run, records]);
+    requests.length = 0;
+    const legacy = await splunkInventoryClient.getLatestSnapshot('dependency-explorer');
+    expect(legacy?.usage).toMatchObject({ coverage: 'partial', fullyCoveredObjectCount: 0, observedObjectCount: 1 });
+    expect(legacy?.objects.find(row => row.canonicalName === 'Daily')?.usageEvidence).toMatchObject({ observationCount: 2, coverage: 'partial' });
+    expect(legacy?.findings.some(row => row.findingId.startsWith('usage-no-observation::'))).toBe(false);
+    expect(requests.every(row => row.method === 'GET')).toBe(true);
+    expect(JSON.stringify([run, records])).toBe(before);
+});
+
+test('queue reads preserve exact current and historical evidence without fetching usage or review detail', async () => {
+    sourceSearch = '`initial-macro`';
+    const first = await splunkInventoryClient.runFullScan();
+    sourceSearch = '`changed-macro`';
+    const second = await splunkInventoryClient.runFullScan();
+    const load = (id: string) => splunkInventoryClient.getSavedDependencySnapshot!(id, 'queue');
+    requests = [];
+    const queues = await Promise.all([load(first.scan.scanId), load(second.scan.scanId)]);
+    [first, second].forEach((full, index) => {
+        const actual = buildQueueEvidence('example', queues[index]);
+        expect(actual.report.referenceCount).toBeGreaterThan(0);
+        expect(actual).toEqual(buildQueueEvidence('example', full));
+    });
+    expect(requests.every(row => row.method === 'GET' && !/ch_(usage|review|owner)/.test(row.path))).toBe(true);
+    const reads = requests.filter(row => row.path.endsWith('/ch_objects'));
+    expect(reads).toHaveLength(2);
+    expect(reads[0]).toMatchObject({ limit: '1000', fields: 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1' });
+    collections.get('ch_scan_runs')!.get(first.scan.scanId)!.finding_count += 1;
+    await expect(load(first.scan.scanId)).rejects.toThrow('integrity verification');
+    const corrupt = [...collections.get('ch_objects')!.values()].find(row => row.scan_id === second.scan.scanId)!;
+    corrupt.app = '';
+    await expect(load(second.scan.scanId)).rejects.toThrow('integrity verification');
+});
+
 test('a pinned dependency link reads only its retained graph or reports it unavailable', async () => {
     sourceSearch = '`initial-macro`';
     const original = await splunkInventoryClient.runFullScan();
@@ -315,6 +381,7 @@ test('a quick scan can be reopened exactly only while it is the published baseli
     const result = await splunkInventoryClient.getSavedDependencySnapshot!(quick.scan.scanId);
     expect(result.scan.scanType).toBe('bounded');
     expect(result.edges).toEqual(quick.edges);
+    await expect(splunkInventoryClient.getSavedDependencySnapshot!(quick.scan.scanId, 'queue')).rejects.toThrow('no longer available');
     await splunkInventoryClient.runFullScan();
     await expect(splunkInventoryClient.getSavedDependencySnapshot!(quick.scan.scanId)).rejects.toThrow('no longer available');
 });

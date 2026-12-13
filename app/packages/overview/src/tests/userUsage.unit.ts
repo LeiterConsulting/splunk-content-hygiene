@@ -10,7 +10,7 @@ const dashboard = { ...object('dash','Dashboard'), canonicalName: 'dash', sharin
 const catalog: UsageCatalog = [{ name: 'dash', app, sharing: 'app', owner: 'owner' }];
 const row = (account: string) => ({ kind: 'activity', activity_app: app, activity_name: 'dash', activity_user: account,
     hits: '3', firstHit: epoch(start), seen: epoch(end) - 10, raw: 'not exposed' });
-const span = { kind: 'coverage', events: 20, first: epoch(start), last: epoch(end) };
+const span = { kind: 'coverage', events: 800, hours: 720, first: epoch(start), last: epoch(end) - 1 };
 
 test('joins exact shared identities, keeps role assignments current, and returns only minimal evidence', () => {
     const report = buildUserUsage(app, 'scan-current', 30, start, end, [dashboard], new Map([['known', ['power', 'user']]]), end,
@@ -39,6 +39,13 @@ test('withholds private shadows, exported conflicts, mixed object versions, dupl
     });
 });
 
+test('an internal gap limits the source, not the positive activity returned in memory', () => {
+    const report = buildUserUsage(app, 'scan-current', 30, start, end, [dashboard], null, null,
+        [{ kind: 'dashboard_view', catalog, telemetry: { results: [row('known'), { ...span, hours: 719 }] } }]);
+    expect(report.sources[0]).toMatchObject({ coveredHours: 719, coverage: 'partial' });
+    expect(report.users[0].activity[0].count).toBe(3);
+});
+
 test('matches the inventory owner normalization used for app-owned objects', () => {
     const match = buildUserUsage(app, 'scan-current', 30, start, end, [{ ...dashboard, owner: null }], null, null,
         [{ kind: 'dashboard_view', catalog: [{ ...catalog[0], owner: 'nobody' }], telemetry: { results: [row('known'), span] } }]);
@@ -51,8 +58,8 @@ test('reports blocked or capped sources separately; scopes the fixed read and re
         { kind: 'saved_search_execution', catalog: null, telemetry: null },
     ]);
     expect(report.sources.map(source => source.coverage)).toEqual(['partial', 'unavailable']);
-    expect(userUsageQuery('dashboard_view', app)).toContain('method=GET status=200');
-    expect(userUsageQuery('saved_search_execution', app)).toContain('by activity_app activity_name activity_user job');
-    expect(userUsageQuery('saved_search_execution', app)).toContain('activity_app="example"');
-    expect(() => userUsageQuery('dashboard_view', 'app" | rest')).toThrow('Unsupported app');
+    expect(userUsageQuery('dashboard_view', app, epoch(start), epoch(end))).toContain('method=GET status=200');
+    expect(userUsageQuery('saved_search_execution', app, epoch(start), epoch(end))).toContain('by activity_app activity_name activity_user job');
+    expect(userUsageQuery('saved_search_execution', app, epoch(start), epoch(end))).toContain('activity_app="example"');
+    expect(() => userUsageQuery('dashboard_view', 'app" | rest', epoch(start), epoch(end))).toThrow('Unsupported app');
 });

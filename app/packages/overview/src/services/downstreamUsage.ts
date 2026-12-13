@@ -64,6 +64,7 @@ ${scope}
 | eval event_time=_time, kind="dashboard_requests"` :
         `search (index=_internal sourcetype=scheduler status=success (app IN (${appMatch}))) OR (index=_audit sourcetype=audittrail action=search (info=granted OR info=completed) (app IN (${appMatch}) OR search_app IN (${appMatch})))
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), seen_name=savedsearch_name, job=if(scheduler=1,sid,coalesce(search_id,sid))
+| where isnull(app) OR isnull(search_app) OR app=search_app
 ${scope}
 | where len(job)>0
 | stats max(scheduler) as scheduled min(eval(if(scheduler=1,_time,null()))) as scheduler_time min(eval(if(scheduler=0,_time,null()))) as audit_time by slot job
