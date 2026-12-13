@@ -1,6 +1,7 @@
 import { buildUserUsage, userUsageQuery, USER_USAGE_ROW_CAP } from '../services/userUsage';
 import type { UsageCatalog } from '../services/userUsage';
 import { object } from './milestoneFixtures';
+import { objectUsageStart } from '../services/objectUsage';
 
 const app = 'example';
 const start = '2026-11-11T00:00:00.000Z';
@@ -11,6 +12,26 @@ const catalog: UsageCatalog = [{ name: 'dash', app, sharing: 'app', owner: 'owne
 const row = (account: string) => ({ kind: 'activity', activity_app: app, activity_name: 'dash', activity_user: account,
     hits: '3', firstHit: epoch(start), seen: epoch(end) - 10, raw: 'not exposed' });
 const span = { kind: 'coverage', events: 800, hours: 720, first: epoch(start), last: epoch(end) - 1 };
+
+test.each([
+    [null, '1970-01-01T00:00:00Z', true],
+    [null, '2026-11-01T00:00:00Z', true],
+    [null, '2026-11-10T00:00:01Z', false],
+    [null, 'invalid', false],
+    ['2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z', false],
+    ['2026-11-01T00:00:00Z', undefined, false],
+    ['2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', true],
+] as const)('app and Explorer agree on saved %s and live %s timestamps', (updated, live, valid) => {
+    const saved = { ...dashboard, updated };
+    const scanCompletedAt = '2026-11-10T00:00:00Z';
+    const current = [{ ...catalog[0], updated: live }];
+    const report = buildUserUsage(app, 'scan-current', 30, start, end, [saved], null, null,
+        [{ kind: 'dashboard_view', catalog: current, telemetry: { results: [row('known'), span] } }], scanCompletedAt);
+    expect(report.users).toHaveLength(valid ? 1 : 0);
+    expect(report.sources[0].coverage).toBe(valid ? 'complete' : 'partial');
+    const check = () => objectUsageStart({ object: saved, scanId: 'scan-current', scanCompletedAt }, current, epoch(start));
+    if (valid) { expect(check()).toBe(epoch(start)); } else { expect(check).toThrow('definition timestamp'); }
+});
 
 test('joins exact shared identities, keeps role assignments current, and returns only minimal evidence', () => {
     const report = buildUserUsage(app, 'scan-current', 30, start, end, [dashboard], new Map([['known', ['power', 'user']]]), end,

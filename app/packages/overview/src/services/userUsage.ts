@@ -9,6 +9,34 @@ export type UsageCatalog = { name: string; app: string; sharing: string; owner: 
 export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
 export const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
 
+// The catalog includes private shadows and exports. Index once per app/type,
+// not once per account or week. Never attach an observation to a newer definition.
+export function usageIdentities(app: string, catalog: UsageCatalog, start: number, completedAt: string | null) {
+    const names = new Map<string, UsageCatalog>();
+    catalog.forEach(entry => {
+        if (entry.app !== app && !['global', 'system'].includes(entry.sharing)) { return; }
+        const folded = entry.name.toLowerCase();
+        const list = names.get(folded) ?? [];
+        list.push(entry); names.set(folded, list);
+    });
+    return (object: ContentObject): number => {
+        const matching = names.get(object.canonicalName.toLowerCase()) ?? [];
+        const [native] = matching;
+        if (object.app !== app || matching.length !== 1 || native.name !== object.canonicalName || native.app !== app ||
+            !['app', 'global'].includes(native.sharing) || native.sharing !== object.sharing || inventoryOwner(native.owner) !== object.owner) {
+            throw new Error('Current catalog could not verify this exact shared object.');
+        }
+        const live = native.updated ? Date.parse(native.updated) / 1000 : 0;
+        const saved = object.updated ? Date.parse(object.updated) / 1000 : 0;
+        const completed = Date.parse(completedAt ?? '') / 1000;
+        if (!Number.isFinite(live) || !Number.isFinite(saved) || (saved > 0 && live !== saved) ||
+            (live > 0 && !(saved > 0) && !(live <= completed))) {
+            throw new Error('The live object no longer matches the saved definition timestamp.');
+        }
+        return Math.max(start, live, saved);
+    };
+}
+
 export function userUsageQuery(kind: UsageActivityKind, app: string, start: number, end: number): string {
     if (!USER_USAGE_APP.test(app)) { throw new Error('Unsupported app identifier.'); }
     const scope = JSON.stringify(app);
@@ -49,7 +77,8 @@ function contentKind(object: ContentObject): UsageActivityKind | null {
 
 export function buildUserUsage(app: string, scanId: string, windowDays: UsageWindowDays, windowStart: string, windowEnd: string,
     objects: ContentObject[], roles: Map<string, string[]> | null, rolesReadAt: string | null,
-    inputs: { kind: UsageActivityKind; catalog: UsageCatalog | null; telemetry: UsageTelemetry | null }[]): UserUsageReport {
+    inputs: { kind: UsageActivityKind; catalog: UsageCatalog | null; telemetry: UsageTelemetry | null }[],
+    completedAt: string | null = null): UserUsageReport {
     const users = new Map<string, UserUsageReport['users'][number]>();
     const sources = inputs.map(({ kind, catalog, telemetry }) => {
         const candidates = new Map<string, ContentObject[]>();
@@ -58,15 +87,7 @@ export function buildUserUsage(app: string, scanId: string, windowDays: UsageWin
             const list = candidates.get(object.canonicalName) ?? [];
             list.push(object); candidates.set(object.canonicalName, list);
         });
-        const names = new Map<string, UsageCatalog>();
-        (catalog ?? []).forEach(entry => {
-            // Other app-local names do not shadow this context. A global export
-            // can; include it as ambiguity rather than assuming which one ran.
-            if (entry.app !== app && !['global', 'system'].includes(entry.sharing)) { return; }
-            const folded = entry.name.toLowerCase();
-            const list = names.get(folded) ?? [];
-            list.push(entry); names.set(folded, list);
-        });
+        const verify = usageIdentities(app, catalog ?? [], Date.parse(windowStart) / 1000, completedAt);
         const rows = Array.isArray(telemetry?.results) ? telemetry.results : [];
         const spans = rows.filter(row => row.kind === 'coverage');
         const span = spans.length === 1 ? spans[0] : null;
@@ -83,18 +104,19 @@ export function buildUserUsage(app: string, scanId: string, windowDays: UsageWin
             const name = typeof row.activity_name === 'string' ? row.activity_name : '';
             const account = typeof row.activity_user === 'string' ? row.activity_user : '';
             const possible = candidates.get(name) ?? [];
-            const native = names.get(name.toLowerCase()) ?? [];
             const count = Number(row.hits);
             const lastObserved = observed(row.seen);
             const firstObserved = observed(row.firstHit);
             if (!catalog || row.activity_app !== app || !account.trim() || account.length > 256 || ['-', 'unknown'].includes(account.toLowerCase()) ||
-                possible.length !== 1 || native.length !== 1 || native[0].name !== name || native[0].app !== app || !['app', 'global'].includes(native[0].sharing) ||
-                native[0].sharing !== possible[0].sharing || inventoryOwner(native[0].owner) !== possible[0].owner ||
+                possible.length !== 1 ||
                 !Number.isSafeInteger(count) || count <= 0 || !lastObserved || !firstObserved || firstObserved < windowStart ||
                 lastObserved >= windowEnd || firstObserved > lastObserved ||
-                (possible[0].updated && firstObserved < possible[0].updated) || occurrences.get(JSON.stringify([name, account])) !== 1) {
+                occurrences.get(JSON.stringify([name, account])) !== 1) {
                 omittedRows += 1; return;
             }
+            try {
+                if (Date.parse(firstObserved) / 1000 < verify(possible[0])) { omittedRows += 1; return; }
+            } catch { omittedRows += 1; return; }
             const entry = users.get(account) ?? { account, roles: roles?.get(account) ?? null, activity: [] };
             entry.activity.push({ objectId: possible[0].objectId, name: possible[0].name, kind, count, lastObserved });
             users.set(account, entry);

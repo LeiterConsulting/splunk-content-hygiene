@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.27.0 — 2026-12-13 (build 142)
+
+- **User Activity** compares shared objects across up to three selected apps
+  by observed account or current direct role. Inspect UTC weeks, active days,
+  source gaps and withheld rows. Dashboard requests, successful scheduled
+  jobs and jobs of unverified origin stay separate.
+- Open the exact object and saved scan in Explorer. Back restores the app
+  scope and window, not named results. Nothing is loaded until requested.
+- Usage by user and Explorer now share live definition checks. A changed
+  timestamp cannot silently attach activity to the wrong saved version.
+
 ## 1.26.0 — 2026-12-13 (build 140)
 
 - Start an investigation in Overview or an app inventory with **Environment

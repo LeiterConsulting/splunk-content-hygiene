@@ -78,6 +78,24 @@ identifiers. Explorer opens the specified scan and warns on a changed usage
 run. Returning to an updated snapshot requires explicit confirmation before
 showing replacement results. No new collection, migration or write is needed.
 
+### User Activity (1.27.0)
+
+The operator-only fourth perspective requests no named evidence until Load.
+It rechecks the caller, saved scan, app scope and current catalogs, then
+issues at most two fixed, one-shot telemetry searches for up to three apps.
+Both use the same time boundaries. Each returns at most 4,000 daily
+account/object/kind observations plus a truncation sentinel and source-hour
+checks. Job identifiers are used inside Splunk for deduplication, not returned.
+The shared attribution check also applies to one-app account reports,
+Explorer and downstream usage. A changed definition or an observation before
+the verified version cannot be credited to the current shared object.
+
+The panel derives UTC weeks and distinct account counts in memory. Current
+role counts include only visible direct assignments; only observed accounts
+and denominators for their roles are retained while the panel is open.
+App selection, scan and duration can survive Back, but not the pivot identity,
+results or named filters. No new storage, review actions, exports or permissions.
+
 ## Dependency analysis
 
 The parser recognizes explicit saved-search references in dashboards and

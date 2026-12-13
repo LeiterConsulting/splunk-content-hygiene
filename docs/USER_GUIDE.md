@@ -44,8 +44,10 @@ Review Library exports and protect those files accordingly.
 
 ## Investigation perspectives
 
-Once you have a saved inventory, start in **Overview**
-for all visible apps or open an app inventory to stay in that app.
+Once you have a saved inventory, start in **Overview** for all visible apps
+or open one app inventory. Operators can also choose [User Activity](#user-activity)
+to load live observations by account or current role across selected apps.
+The three perspectives below use saved evidence only.
 
 | Choose | Start here | Select an object to see |
 | --- | --- | --- |
@@ -130,6 +132,38 @@ Only a complete current window with zero observations can increase abandonment
 confidence. Observed activity can lower abandonment confidence. Partial,
 unavailable, stale, or post-modification evidence never produces an inactivity
 classification.
+
+## User Activity
+
+In **Overview → User Activity**, select up to three apps, choose 30, 90 or
+180 days and select **Load activity**. From an app inventory, that app is
+selected first. The panel reads live activity against one saved scan. Just
+opening it does not load names.
+
+1. Choose **Account** or change **Group by** to **Current role**. Choose a
+   name. The role view counts distinct observed accounts, including scheduler
+   accounts, against visible direct assignments today. Membership can overlap.
+   It does not show permissions, directory groups or which role enabled a job.
+   Unverified accounts are not assigned to a role. An incomplete directory
+   cannot establish a membership total.
+2. Check **coverage** for source hours, missing catalogs, row limits and
+   withheld observations. An exact shared dashboard, saved search, report or
+   alert must match the live catalog. A changed definition, private shadow or
+   ambiguous name cannot establish activity on the saved object.
+3. Review active days and first and last observations in UTC. Requests are
+   not proof of readership. Successful scheduled jobs are counted once, apart
+   from other named jobs whose origin or completion is not confirmed.
+   **Weekly trend** narrows the weekly table to one object. In the role view
+   it also lists up to 50 observed accounts for that object. Weeks start
+   Monday UTC. Missing observations are not evidence of inactivity.
+4. Open the object name in Explorer to investigate dependencies, including
+   possible indirect impact. Activity does not prove that a dependency ran.
+   Use **Who uses this?** for separate structured event-time role evidence.
+
+**Clear results**, changing apps or days, or leaving the panel clears names
+and activity. Back restores the non-identifying scope for the same scan;
+load again to see results. No export, saved review or score includes the
+named results. The existing operator and all-object access checks apply.
 
 ## Usage by user
 

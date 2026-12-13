@@ -53,6 +53,8 @@ const UnresolvedQueuePanel = lazy(() => import('../components/UnresolvedQueuePan
     .then((module) => ({ default: module.UnresolvedQueuePanel })));
 const UserUsagePanel = lazy(() => import('../components/UserUsagePanel')
     .then((module) => ({ default: module.UserUsagePanel })));
+const ActivityPanel = lazy(() => import('../components/ActivityPanel')
+    .then((module) => ({ default: module.ActivityPanel })));
 const EMPTY_OBJECTS: ContentObject[] = [];
 const EMPTY_FINDINGS: InventorySnapshot['findings'] = [];
 
@@ -200,7 +202,7 @@ export function OverviewPage({
     const [objectQuery, setObjectQuery] = useState(restored.objectQuery ?? '');
     const [inventoryPage, setInventoryPage] = useState(restored.inventoryPage ?? 0);
     const [appScope] = useState(() => readQueryParam('app'));
-    const investigation = usePerspective(snapshot, appScope);
+    const investigation = usePerspective(snapshot, appScope, Boolean(canCollect && inventoryClient?.readActivity));
     useInvestigationHistory('overview', { appQuery, appSortKey, appSortDirection, appPageSize, appPage,
         selectedAppName, showChanges, objectQuery, inventoryPage, showQueue, showUserUsage });
     const changesButton = useRef<HTMLSpanElement | null>(null);
@@ -296,6 +298,17 @@ export function OverviewPage({
         </>;
     }
 
+    if (investigation.activity && inventoryClient?.readActivity) {
+        return <>
+            <PageHeader title="User Activity" subtitle="Find shared objects with observed activity across apps."
+                actions={<StyledButton onClick={() => investigation.choose(null)}>{appScope ? 'Back to app inventory' : 'Back to overview'}</StyledButton>} />
+            {investigation.chooser}
+            <Suspense fallback={<SmallText role="status">Opening User Activity…</SmallText>}>
+                <ActivityPanel key={snapshot.scan.scanId} apps={comparisonApps} initialApp={appScope} scanId={snapshot.scan.scanId}
+                    read={inventoryClient.readActivity} openExplorer={openComparisonExplorer} />
+            </Suspense>
+        </>;
+    }
     if (investigation.scope.view) {
         return <InvestigationPerspective state={investigation} snapshot={snapshot} appScope={appScope} apps={comparisonApps}
             reviews={reviews} reviewsVerified={reviewsVerified} openExplorer={openComparisonExplorer} />;

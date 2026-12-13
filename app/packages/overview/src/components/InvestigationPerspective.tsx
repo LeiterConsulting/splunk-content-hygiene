@@ -31,7 +31,7 @@ const Choices = styled.div`
 
 // Let the filters wrap into another row before a long selection squeezes out
 // the search field. The SUI menu and the closed toggle have separate labels.
-const Filters = styled(FilterBar)`
+export const Filters = styled(FilterBar)`
     > ${FilterField} {
         flex-basis: 215px;
     }
@@ -46,13 +46,13 @@ const Filters = styled(FilterBar)`
     }
 `;
 
-const CellLabel = styled.div`
+export const CellLabel = styled.div`
     display: none;
     font-weight: 600;
     color: ${variables.contentColorDefault};
 `;
 
-const Results = styled(TableScroller)`
+export const Results = styled(TableScroller)`
     [data-overview-width='stacked'] &,
     [data-overview-width='compact'] & {
         table,
@@ -115,7 +115,12 @@ interface Props {
     openExplorer?: (params: OverviewExplorerParams) => void;
 }
 
-export function usePerspective(snapshot: InventorySnapshot | null, appScope: string) {
+export function usePerspective(snapshot: InventorySnapshot | null, appScope: string, allowActivity = false) {
+    // Native permissions arrive after Overview mounts on Back. Remember only
+    // intent while pending; still gate the chooser and panel on current access.
+    const [requested, setActivity] = useState(() => readInvestigationHistory<{ open: boolean }>('activity').open === true);
+    const activity = requested && allowActivity;
+    useInvestigationHistory('activity', { open: requested });
     const [scope, setScope] = useState<Scope>(() => {
         const saved = readInvestigationHistory<Scope>('perspective');
         if (!saved.view || !perspectiveIds.includes(saved.view)) { return initialScope; }
@@ -123,19 +128,21 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
     });
     useInvestigationHistory('perspective', scope.view ? scope : initialScope);
     const choices = useRef<HTMLDivElement>(null);
-    const previous = useRef<Perspective | null>(null);
+    const previous = useRef<Perspective | 'activity' | null>(null);
     const visible = Boolean(snapshot && scope.scan === snapshot.scan.scanId && scope.run === (snapshot.usage?.runId ?? ''));
     useEffect(() => {
         // Switching the page body remounts the controls. Keep the keyboard on the same question.
-        const target = scope.view || previous.current;
+        const current = activity ? 'activity' : scope.view;
+        const target = current || previous.current;
         if (target && choices.current) {
             choices.current.querySelector<HTMLButtonElement>(`[data-choice="${target}"] button`)?.focus();
         }
-        previous.current = scope.view;
-    }, [scope.view, visible]);
+        previous.current = current;
+    }, [scope.view, visible, activity]);
     const change = (patch: Partial<Scope>) => setScope(current => ({ ...current, page: 0, ...patch }));
     const choose = (view: Perspective | null) => {
         if (!snapshot) { return; }
+        setActivity(false);
         if (!view) { setScope(initialScope); return; }
         change({ view, app: appScope || scope.app, filter: perspectives[view].filters[0][0],
             order: 'priority', scan: snapshot.scan.scanId, run: snapshot.usage?.runId ?? '' });
@@ -144,10 +151,15 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
         {perspectiveIds.map(id => <div key={id} data-choice={id}>
             <StyledButton type="button" aria-pressed={scope.view === id} $primary={scope.view === id}
                 onClick={() => choose(id)}>{perspectives[id].label}</StyledButton>
-            {!scope.view ? <SmallText>{perspectives[id].question}</SmallText> : null}
+            {!scope.view && !activity ? <SmallText>{perspectives[id].question}</SmallText> : null}
         </div>)}
+        {allowActivity ? <div data-choice="activity">
+            <StyledButton type="button" aria-pressed={activity} $primary={activity}
+                onClick={() => { setScope(initialScope); setActivity(true); }}>User Activity</StyledButton>
+            {!scope.view && !activity ? <SmallText>Which objects do accounts and roles use?</SmallText> : null}
+        </div> : null}
     </Choices>;
-    return { scope, change, choose, chooser, visible };
+    return { scope, change, choose, chooser, visible, activity };
 }
 
 export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer,

@@ -48,11 +48,20 @@ one Back from Explorer, including a changed window, restricted access, keyboard
 navigation, narrow screens and both native themes. Confirm saved scans and
 decisions are unchanged and switching views does not request named activity.
 
+## 3. User Activity — 1.27.0
+
+Start from an observed account or currently assigned role in one to three
+apps. Compare active days and weekly counts against a single inventory
+and a common window. Keep requests, successful automation and other named
+jobs separate. Open the exact object in Explorer for possible indirect
+dependencies and separate evidence about roles at event time. Never
+attribute an entire dependency path to an account based on its starting point.
+See [User Activity](USER_GUIDE.md#user-activity) for scope and privacy.
+
 ## Subsequent slices, in order
 
 | Milestone | First question and bounded scope | Done when |
 | --- | --- | --- |
-| 3. User Activity | “What did this account use across the apps I can see?” Start with a small, explicit selection of apps and one time window. | Direct use, automation and indirect dependency paths stay separate. Counts have a denominator and coverage. Current assignments are distinct from roles recorded on events. Named results stay in the open panel. |
 | 4. Access & Entitlements | “Who could use this, versus who did?” Start with one object and its visible access rules. | Direct and inherited grants have traceable paths. Unknown effective access stays unknown. Groups require verified directory evidence, never guesses from role names. |
 | 5. Application Adoption & Governance | “Is use changing, and what did our reviews resolve?” Compare one app across comparable periods. | Gaps, scope changes and retention differences interrupt trends. Review progress is distinct from removals. Only non-identifying aggregates are candidates for history. |
 | 6. Custom perspectives | “Can I reuse this investigation?” Start with approved dimensions, filters and layout only. | Save definitions, never named results or identity-bearing filters. Recheck access on every open. No arbitrary SPL or customer-content writes. |

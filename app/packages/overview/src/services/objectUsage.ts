@@ -1,10 +1,10 @@
 import type { ContentObject, ObjectUsageKind, ObjectUsageReport, ObjectUsageRow, ObjectUsageScope, UsageWindowDays } from '../types';
-import { inventoryOwner, USER_USAGE_APP } from './userUsage';
+import { usageIdentities, USER_USAGE_APP } from './userUsage';
 import type { UsageCatalog, UsageTelemetry } from './userUsage';
 
 const day = 86400;
 export const USAGE_WEEK = 7 * day;
-const monday = 4 * day; // Jan 5, 1970 UTC.
+export const monday = 4 * day; // Jan 5, 1970 UTC.
 export const OBJECT_USAGE_CAP = 4000;
 export const objectUsageLabels: Record<ObjectUsageKind, string> = {
     dashboard_requests: 'Dashboard requests', scheduled_jobs: 'Successful scheduled jobs', unverified_jobs: 'Named jobs (origin unverified)',
@@ -21,21 +21,16 @@ function time(value: unknown): number | null {
     const epoch = Number(value);
     return Number.isFinite(epoch) && epoch > 0 && epoch < 8640000000000 ? epoch : null;
 }
-export function objectUsageStart(scope: ObjectUsageScope, catalog: Array<UsageCatalog[number] & { updated?: string }>, start: number): number {
-    const { object } = scope;
-    const matching = catalog.filter(entry => entry.name.toLowerCase() === object.canonicalName.toLowerCase() &&
-        (entry.app === object.app || ['global', 'system'].includes(entry.sharing)));
-    const [native] = matching;
-    if (matching.length !== 1 || native.name !== object.canonicalName || native.app !== object.app || native.sharing !== object.sharing ||
-        inventoryOwner(native.owner) !== object.owner) { throw new Error('Current catalog could not verify this exact shared object.'); }
-    const updated = Date.parse(native.updated ?? '') / 1000;
-    const savedUpdated = Date.parse(object.updated ?? '') / 1000;
-    const completed = Date.parse(scope.scanCompletedAt ?? '') / 1000;
-    if ((updated > 0 && updated > (savedUpdated || completed || 0)) || (savedUpdated > 0 && updated > 0 && updated !== savedUpdated)) {
-        throw new Error('The live object no longer matches the saved definition timestamp.');
-    }
-    return Math.max(start, savedUpdated || 0, updated || 0);
+export function objectUsageStart(scope: ObjectUsageScope, catalog: UsageCatalog, start: number): number {
+    return usageIdentities(scope.object.app, catalog, start, scope.scanCompletedAt)(scope.object);
 }
+
+// Both single-object and cross-app investigations count the same job once.
+export const jobAccounts = (group: string): string => `| eval observed_user=if(len(trim(user))>0 AND user!="-" AND lower(user)!="unknown",user,null())
+| stats max(scheduler) as scheduled values(eval(if(scheduler=1,observed_user,null()))) as scheduler_accounts values(eval(if(scheduler=0,observed_user,null()))) as audit_accounts min(eval(if(scheduler=1,_time,null()))) as scheduler_time min(eval(if(scheduler=0,_time,null()))) as audit_time by job${group}
+| eval accounts=if(scheduled=1,scheduler_accounts,audit_accounts), event_time=if(scheduled=1,scheduler_time,audit_time), kind=if(scheduled=1,"scheduled_jobs","unverified_jobs")
+| where mvcount(accounts)=1
+| eval account=mvindex(accounts,0)`;
 
 export function objectUsageQuery(object: ContentObject, notBefore: number): string {
     const type = objectUsageType(object);
@@ -52,11 +47,7 @@ export function objectUsageQuery(object: ContentObject, notBefore: number): stri
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), job=if(scheduler=1,sid,coalesce(search_id,sid))
 | where isnull(app) OR isnull(search_app) OR app=search_app
 | where seen_app=${app} AND savedsearch_name=${name} AND _time>=${notBefore} AND len(job)>0
-| eval observed_user=if(len(trim(user))>0 AND user!="-" AND lower(user)!="unknown",user,null())
-| stats max(scheduler) as scheduled values(eval(if(scheduler=1,observed_user,null()))) as scheduler_accounts values(eval(if(scheduler=0,observed_user,null()))) as audit_accounts min(eval(if(scheduler=1,_time,null()))) as scheduler_time min(eval(if(scheduler=0,_time,null()))) as audit_time by job
-| eval accounts=if(scheduled=1,scheduler_accounts,audit_accounts), event_time=if(scheduled=1,scheduler_time,audit_time), kind=if(scheduled=1,"scheduled_jobs","unverified_jobs")
-| where mvcount(accounts)=1
-| eval account=mvindex(accounts,0)`;
+${jobAccounts('')}`;
     const metadata = (index: string, filter: string, source: string): string =>
         `| append [ | metadata type=sourcetypes index=${index} | search sourcetype=${filter} | stats min(firstTime) as first max(lastTime) as last | eval kind="source", stream="${source}" ]`;
     return `${pipeline}

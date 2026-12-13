@@ -60,6 +60,14 @@ is added to the shared store. Directory failure limits role filtering rather
 than being interpreted as no roles. Named search jobs currently use the legacy
 `audittrail` stream; other audit formats are not interpreted by this panel.
 
+**User Activity** applies the same operator and all-object boundary to
+one to three apps from a single inventory. It reads the visible user
+directory for current direct roles and checks Web requests, legacy audit
+and successful scheduler jobs. A directory failure disables role grouping
+without removing verified account observations. A missing app catalog
+withholds affected objects. Account and role selections never enter
+investigation history, exports, app diagnostics or the shared usage overlay.
+
 Explorer’s **Who uses this?** uses the same permission boundary for one exact
 shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen

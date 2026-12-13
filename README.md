@@ -20,7 +20,12 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in 1.26.0:** Choose an [investigation perspective](docs/USER_GUIDE.md#investigation-perspectives)
+**New in 1.27.0:** In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**,
+authorized operators can investigate an account or current role across up to
+three apps, compare weekly observations and open the exact object in Explorer.
+Activity loads only on request. Back restores the apps and time window, not names.
+
+Choose a [saved-evidence perspective](docs/USER_GUIDE.md#investigation-perspectives)
 in **Overview** or inside one app. **Environment Health** flags issues to
 investigate, **Content Optimization** shows cleanup candidates, and
 **Dependency & Impact** lets you check what a change could affect. All three
@@ -31,6 +36,7 @@ once to return to your filters and results page.
 | --- | --- |
 | What might removal affect? | **Overview → Find an object**. Open it in **Dependency Explorer**, then select **Assess removal impact**. Authorized operators can check direct activity in **Who uses this?** and activity on dependents in **Observed downstream usage**. |
 | Which unresolved references affect the most objects? | Open an app in **Overview → App inventory → Unresolved references**. Choose a retained full scan. Start **By reason**, or switch to **By target** to see repeated targets, affected sources, and exact references. |
+| Which objects have activity for an account or current role? | In [User Activity](docs/USER_GUIDE.md#user-activity), choose up to three apps and a time window. Compare weekly observations and open the exact object in Explorer. |
 | Which accounts were observed using this app’s content? | Open **App inventory → Usage by user**. Select a 30-, 90-, or 180-day window and filter by current assigned role. Named evidence stays in the open panel. |
 | What roles were recorded on a saved-search event? | Open **Removal impact → Who uses this?** and load activity. **Roles recorded at event time** uses matching structured audit records only. If those records can’t be verified, the panel says so. |
 | What changed in an app? | Open **Review changes** and compare two retained full scans. Changes in scope or visibility can make evidence incomparable. |
@@ -55,9 +61,9 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.26.0 build 140** was tested on Enterprise
-**10.2.8 and 10.4.4** in Light and Dark, including [keyboard navigation and narrow layouts](docs/COMPATIBILITY.md#1260-investigation-perspectives).
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.26.0.
+head with healthy KV Store. **1.27.0 build 142** was tested on Enterprise
+**10.2.8 and 10.4.4** in Light and Dark, including [account and role investigations](docs/COMPATIBILITY.md#1270-user-activity).
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.27.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
@@ -77,8 +83,8 @@ workflow, and required-content reports. No named activity is pictured.
   runtime, and external consumers are not fully captured. An empty queue or
   missing activity is not proof of removal eligibility.
 - Scans are explicit. Inventory, aggregate usage evidence, review decisions,
-  and retention policies are stored in app-local KV Store. **Usage by user**
-  and **Who uses this?** do not save or export named activity. No production
+  and retention policies are stored in app-local KV Store. **User Activity**,
+  **Usage by user** and **Who uses this?** do not save or export named activity. No production
   demo-data fallback is used. Plan KV capacity and backups for retained scans
   and review history.
 - Review coordination requires a standalone POSIX search head. Splunk Cloud,

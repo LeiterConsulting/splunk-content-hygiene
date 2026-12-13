@@ -125,7 +125,10 @@ test('one Back restores the exact filter, search and page without saving evidenc
     await user.click(await screen.findByRole('button', { name: 'Dependency & Impact' }));
     await user.click(screen.getByRole('combobox', { name: 'Show' }));
     await user.click(screen.getByRole('option', { name: /Objects with incoming links/ }));
-    await user.type(screen.getByRole('textbox', { name: 'Object name or type' }), 'Exam');
+    // This test exercises history restoration. Apply the search once instead
+    // of rerendering the entire first page for each intermediate prefix.
+    await user.click(screen.getByRole('textbox', { name: 'Object name or type' }));
+    await user.paste('Exam');
     await user.click(screen.getByRole('button', { name: /next/i }));
     expect(JSON.stringify(window.history.state)).not.toMatch(/Original rationale|Example 21|original-team|usageEvidence/);
     await user.click(screen.getByRole('link', { name: 'Example 21' }));

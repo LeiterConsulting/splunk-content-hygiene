@@ -15,6 +15,7 @@ import { checkPropsPrecedence, PROPS_READ_BYTES, PropsReadRequest, propsReadPlan
 import { compareCrossStanzaProps } from './crossStanzaProps';
 import { readCallerContext } from './callerContextDiagnostics';
 import { readUserUsage, readUsageCatalog, requireNamedUsageAccess } from './userUsageClient';
+import { readActivity } from './activityClient';
 import {
     CollectedUsageSource,
     DASHBOARD_ACCESS_SOURCE_ID,
@@ -2668,6 +2669,7 @@ export const splunkInventoryClient: InventoryClient = {
     listChangeSnapshots,
     getChangeSnapshot,
     readUserUsage: (app, scanId, days, signal) => readUserUsage(getLatestSnapshot, app, scanId, days, signal),
+    readActivity: (apps, scanId, days, signal) => readActivity(getLatestSnapshot, apps, scanId, days, signal),
     readObjectUsage: (scope, days, signal) => import('./objectUsageClient').then(module => module.readObjectUsage(scope, days, signal)),
     readDownstreamUsage: (scope, days, signal) => import('./downstreamUsageClient').then(module => module.readDownstreamUsage(scope, days, signal)),
     runBoundedScan,

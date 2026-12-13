@@ -46,7 +46,7 @@ const identity = (entry: Entry): UsageCatalog[number] & { updated?: string } => 
 };
 export const readUsageCatalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal): Promise<ReturnType<typeof identity>[]> => {
     const entries = await readEntries(kind === 'dashboard_view' ? 'data/ui/views' : 'saved/searches', { owner: '-', app },
-        entry => { const { name, app: scope, owner, sharing } = identity(entry); return JSON.stringify([name, scope, owner, sharing]); }, ['name', 'eai:acl'], signal);
+        entry => { const { name, app: scope, owner, sharing } = identity(entry); return JSON.stringify([name, scope, owner, sharing]); }, ['name', 'eai:acl', 'updated'], signal);
     return entries.map(identity);
 };
 
@@ -72,10 +72,18 @@ export async function requireNamedUsageAccess(signal: AbortSignal): Promise<void
     }
 }
 
-export const readUsageRoles = (signal: AbortSignal): Promise<{ readAt: string; roles: Map<string, string[]> } | null> =>
+export const readUsageRoles = (signal: AbortSignal): Promise<{ readAt: string; roles: Map<string, string[]>; incomplete: boolean } | null> =>
     readEntries('authentication/users', {}, entry => entry.name ?? '', ['name', 'roles'], signal)
-        .then(entries => ({ readAt: new Date().toISOString(), roles: new Map(entries.flatMap(entry => Array.isArray(entry.content?.roles)
-            ? [[entry.name!, entry.content.roles.filter((role): role is string => typeof role === 'string')] as const] : [])) }))
+        .then(entries => {
+            const roles = new Map<string, string[]>();
+            entries.forEach(entry => {
+                const assigned = entry.content?.roles;
+                if (Array.isArray(assigned) && assigned.every(role => typeof role === 'string' && role.trim())) {
+                    roles.set(entry.name!, [...new Set<string>(assigned)]);
+                }
+            });
+            return { readAt: new Date().toISOString(), roles, incomplete: roles.size !== entries.length };
+        })
         .catch(() => null);
 
 export async function readUserUsage(readInventory: InventoryClient['getLatestSnapshot'], app: string, scanId: string,
@@ -100,5 +108,5 @@ export async function readUserUsage(readInventory: InventoryClient['getLatestSna
     const [directory, inputs] = await Promise.all([rolesPromise, sourcesPromise]);
     if (signal.aborted) { throw new Error('Usage read cancelled.'); }
     return buildUserUsage(app, scanId, windowDays, new Date(earliest * 1000).toISOString(), new Date(latest * 1000).toISOString(),
-        snapshot.objects, directory?.roles ?? null, directory?.readAt ?? null, inputs);
+        snapshot.objects, directory?.roles ?? null, directory?.readAt ?? null, inputs, snapshot.scan.completedAt);
 }

@@ -69,10 +69,14 @@ export function hasCompleteUsageWindow(usage?: UsageEvidence | null): usage is U
             !usage.successfulCount && !usage.failedCount && !usage.skippedCount)));
 }
 
-export function coverageSearch(kind: UsageActivityKind, start: number, end: number): string {
+export function coverageSearch(kind: UsageActivityKind | 'scheduler', start: number, end: number): string {
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= 0 ||
         ![30, 90, 180].includes((end - start) / 86400)) { throw new Error('Invalid usage interval.'); }
-    const source = kind === 'dashboard_view' ? 'index=_internal sourcetype=splunk_web_access' : 'index=_audit sourcetype=audittrail';
+    const source = {
+        dashboard_view: 'index=_internal sourcetype=splunk_web_access',
+        saved_search_execution: 'index=_audit sourcetype=audittrail',
+        scheduler: 'index=_internal sourcetype=scheduler',
+    }[kind];
     return `| tstats count min(_time) AS first max(_time) AS last WHERE ${source} earliest=${start} latest=${end} BY _time span=1h
 | stats sum(count) as events min(first) as first max(last) as last dc(eval(if(_time>=${start} AND _time+3600<=${end} AND count>0,_time,null()))) as hours`;
 }

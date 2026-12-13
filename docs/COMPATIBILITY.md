@@ -27,10 +27,26 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.26.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.26.0 build 140](#1260-investigation-perspectives): upgrade and perspective checks in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.26.0 build 140](#1260-investigation-perspectives): upgrade and perspective checks in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.26.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.27.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.27.0 build 142](#1270-user-activity): User Activity in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.27.0 build 142](#1270-user-activity): User Activity in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.27.0. |
+
+### 1.27.0 User Activity
+
+Build 142 was tested in native Light and Dark on both representative
+runtimes. A two-app, 30-day investigation exercised account and current-role
+grouping, source coverage, keyboard trend selection and exact saved-object
+navigation. One Back restored the selected apps without restoring identities
+or loading new activity. The original themes were restored. Counts and
+digests of all 11 app-local collections matched the pre-upgrade baseline
+on each installation.
+
+Separate read-only service checks compared weekly counts to object totals
+over 30, 90 and 180 days. Both installations showed partial telemetry.
+These checks do not establish a complete history, human readership,
+historical role membership or effective permissions. This release was
+not tested on 10.2.5 or 10.6.
 
 ### 1.26.0 investigation perspectives
 
