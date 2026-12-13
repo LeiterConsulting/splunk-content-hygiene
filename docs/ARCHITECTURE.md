@@ -9,7 +9,7 @@ result in app-local KV Store collections.
 Splunk REST resources                     Native Splunk telemetry
         |                                          |
         v                                          v
-bounded/paginated inventory collectors    bounded usage searches
+bounded/paginated inventory collectors    aggregate usage scans
         |                                          |
         v                                          v
 normalization + dependency analysis       coverage + attribution
@@ -21,13 +21,15 @@ normalization + dependency analysis       coverage + attribution
                              |
                              v
   Overview / Candidates / Explorer / In-use / Review Library / Ownership / Settings
+
+Live account, role and activity reads → open panel only (no KV Store write)
 ```
 
 ## Runtime boundaries
 
 - Scans are explicit and run in the initiating browser session.
 - Inventory and usage remain browser-driven. One authenticated app-local Python
-  endpoint coordinates review inserts; there is no external service.
+  endpoint coordinates review and app-policy revision inserts; there is no external service.
 - Default views read the latest verified inventory baseline. The unresolved
   queue, comparison, and pinned Explorer investigations can read exact retained
   snapshots without substituting newer evidence for an unavailable scan.
@@ -47,14 +49,18 @@ normalization + dependency analysis       coverage + attribution
 - The packaged Simple XML hosts reference a build-qualified entry script;
   deferred chunks are content-hashed. This keeps app upgrades independent of
   server-wide static-cache refreshes and avoids mixing old shells with new chunks.
-- Usage collection creates only bounded, on-demand search jobs and persists
-  derived evidence in app-local KV Store; it never dispatches the inventoried
-  saved search or dashboard itself.
+- **Collect usage evidence** persists derived object-level evidence.
+  [Live activity panels](USER_GUIDE.md#choose-an-activity-view) do not.
+  Both use bounded, on-demand telemetry searches; neither dispatches the
+  inventoried saved search or dashboard itself.
 
 ## Inventory
 
-Collectors query apps, saved searches, dashboards, macros, lookup definitions,
-lookup files, automatic lookup rules, data models, indexes, sourcetypes, and users. Bounded mode limits
+Collectors query apps, saved searches, dashboards, macros, lookups, data
+models, indexes, sourcetypes and users. They also cover shared event types,
+tag bindings, field definitions, transforms, workflow actions and navigation
+menus. See [collected resources](ADMINISTRATION.md#collected-resources).
+Bounded mode limits
 each content collector to 100 records. Complete mode requests 200 records per
 page and stops at 10,000 records per collector, marking the result incomplete
 when the visible total exceeds that cap.
@@ -288,7 +294,7 @@ pipeline groups by app and object, never by account. Case folding finds
 possible collisions, not proof of identity. A row without a unique match
 cannot justify a clean zero for any implicated object.
 
-Version 1.25.0 uses one fixed, half-open interval per run. An appended
+The aggregate check uses one fixed, half-open interval per run. An appended
 [tstats](https://help.splunk.com/en/splunk-enterprise/spl-search-reference/10.2/search-commands/tstats)
 search on the same index and sourcetype counts distinct full clock hours with
 events. Both the aggregate scan and Usage by user require all full hours and

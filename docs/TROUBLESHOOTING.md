@@ -2,7 +2,7 @@
 
 ## Why did a previously complete usage check become partial?
 
-Version 1.25.0 requires evidence inside the requested interval. In
+Since 1.25.0, coverage requires evidence inside the requested interval. In
 **Settings → Logs checked**, look for **Hourly coverage not verified** on an
 older check. Its saved record and any decisions remain unchanged. For a new
 check, start with 30 days. Compare the full hours with source events against
@@ -85,6 +85,24 @@ target. **Export selected target** includes every captured reference for it;
 can have several references. Use **Show other references** in Explorer to
 remove the exact-reference filter while staying on the saved scan.
 
+## User Activity has no roles or shows different counts from Usage by user
+
+In **Overview → User Activity**, select one to three apps and choose
+**Load activity**. For a comparison with **Usage by user**, start with
+the same app, saved inventory and window length. Expand **Check coverage**
+to see missing catalogs, withheld rows or limited sources. These are live
+reads, so their exact time boundaries can differ.
+
+- **Current role** groups observed accounts by direct assignments visible
+  today. The choice is unavailable if no observed accounts have verified
+  role memberships. Use **Account** to inspect the observations that remain.
+- **Usage by user** includes named legacy audit attempts. **User Activity**
+  separates successful scheduled jobs from other named jobs and counts a
+  matching job once. Their totals need not agree.
+- For an inherited permission, use **Access & Entitlements** on the object.
+  For roles recorded at the time of a search, use **Who uses this?**.
+  Neither is the same as grouping by current direct role.
+
 ## Usage by user is unavailable, has no matches, or clears on Back
 
 Open **App inventory** for a single app with a verified inventory snapshot.
@@ -107,6 +125,11 @@ unknown lock status, disabled app or incomplete role catalog can leave a
 path unverified. A scheduled job can appear under an account that has since
 changed. Use **All accounts returned** to inspect other visible accounts.
 Neither unmatched activity nor a missing path establishes an access violation.
+
+If **Read rules and role paths** shows an inherited grant but **Inherited
+grants** lists no accounts, check whether anyone visible is assigned the
+importing role. A shorter direct path may also be the one displayed. The
+role list is not a membership list. See [how to read the counts](USER_GUIDE.md#access-and-entitlements).
 
 If the comparison itself is unavailable, confirm that the caller already
 has operator and all-object visibility, and that the saved object still
@@ -612,7 +635,7 @@ If the coordinator is unavailable, verify the installed Python handler,
 `restmap.conf`/`web.conf`, the `content_hygiene_review` capability, and write
 permission for the Splunk service account under
 `$SPLUNK_HOME/var/run/splunk/content_hygiene/`. Use a standalone POSIX search head;
-clustered and Windows coordinated writes are unsupported in 1.0. A busy save
+clustered and Windows coordinated writes are unsupported. A busy save
 returns a retry message after a bounded lock wait. Reload before retrying; do
 not bypass the coordinator or delete an active lock file.
 

@@ -60,6 +60,13 @@ directories are intentionally ignored.
 - Add component tests for filters, drill-through, review state, empty states,
   warning states, and exports.
 - Treat incomplete visibility as unknown or partial.
+- For [live activity panels](USER_GUIDE.md#choose-an-activity-view), test
+  the caller and object checks, incomplete sources, window changes, late
+  replies and page exit. Verify that account and role selections do not
+  enter app caches, navigation history, logs or exports.
+- Exercise direct and inherited grants separately from observed jobs.
+  Repeat a saved-search investigation to check it does not count itself.
+  Include a known scheduled job as a positive control.
 - Confirm that app review writes use the coordinator and insert only into
   `ch_review_revisions`, leaving legacy `ch_reviews` unchanged.
 - Test the coordinator against a fake store that accepts duplicate keys, and
@@ -77,4 +84,4 @@ directories are intentionally ignored.
 Build the app with `yarn package`, install the resulting archive through the
 supported Splunk workflow, and run bounded then complete scans. Do not commit
 local Splunk paths, credentials, generated KV data, support bundles, AppInspect
-reports, or browser exports.
+reports, browser exports or screenshots containing named activity.

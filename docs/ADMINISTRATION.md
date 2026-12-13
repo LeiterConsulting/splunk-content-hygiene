@@ -33,8 +33,11 @@ access. Each source is evaluated independently. Missing permissions, retention
 gaps, empty sources, and truncated results remain explicit and never become
 evidence of inactivity.
 
-In 1.25.0 each fixed search includes a bounded hourly source
-check using `tstats`. It uses the caller's access to the same index and
+The saved aggregate check, **Usage by user**, **User Activity** and
+**Access & Entitlements** include bounded hourly source checks using
+`tstats`. **Who uses this?** and **Observed downstream usage** show source
+spans instead; a span cannot establish hourly completeness.
+The hourly check uses the caller's access to the same index and
 sourcetype, not an app-owned service account. A missing or restricted check
 cannot support an inactivity finding. A quiet source may legitimately fail
 the hourly test. Do not widen permissions just to obtain a complete result.
@@ -73,6 +76,12 @@ shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen
 permissions, enable additional audit sources, or store named results.
 
+**Roles recorded at event time** in **Who uses this?** uses only
+`audittrailv2` search events with an explicit actor, role set, exact app,
+saved-search name and job ID. It never joins to legacy audit by time or
+account name. No audit settings or directory group configuration are changed.
+Missing, malformed or incomplete structured evidence stays unverified.
+
 **Access & Entitlements** uses the same caller checks. In addition to the
 object catalog and direct activity sources it reads current account roles
 and lock status from `authentication/users`, role imports and capabilities
@@ -80,14 +89,11 @@ from `authorization/roles`, and the app's read ACL and disabled flag from
 `apps/local`. If the caller cannot read a source, treat its evidence as
 unverified. Do not expand privileges to fill a gap. A full directory may
 not be visible even to a caller who can inspect every knowledge object.
+This panel can show accounts with no observed activity. It checks current
+read grants, not roles at event time. The role import paths it displays do
+not change the role checks for operating Content Hygiene itself.
 See Splunk's [object permissions](https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.0/get-started-with-knowledge-objects/manage-knowledge-object-permissions)
 and [role inheritance and capabilities](https://help.splunk.com/en/splunk-enterprise/administer/admin-manual/10.2/configuration-file-reference/10.2.8-configuration-file-reference/authorize.conf).
-
-**Roles recorded at event time** in that panel uses only `audittrailv2` search
-events with an explicit actor, role set, and exact app, saved-search name and
-job ID. It never joins to legacy audit by time or account name. No audit
-settings or directory group configuration are changed. The read is bounded;
-missing, malformed, or incomplete structured evidence is shown as unverified.
 
 **Observed downstream usage** uses the same permission boundary and reads
 aggregate weekly counts only. It verifies one saved path per dependent and
@@ -112,6 +118,10 @@ records or change removal scoring.
 - Users for ownership correlation
 - Saved-search execution observations from `_audit`
 - Dashboard-access observations from `splunk_web_access`
+- For applicable live panels only: successful scheduler jobs from
+  `_internal`, structured search audit roles from `_audit`, and current
+  account, role and permission evidence. These reads are not inventory
+  collectors and add no account activity to the shared usage overlay.
 
 No arbitrary filesystem scan, external network service, or shell/subprocess
 command runs in the installed app. A narrow Python REST coordinator serializes
@@ -179,7 +189,7 @@ The coordinator accepts the `content_hygiene_review` capability or existing
 administrative `admin_all_objects`, verifies the named role, and uses the caller's existing
 collection permissions. It receives no system token and has no customer-content
 write destination. Coordinated saves require a standalone POSIX search head;
-search-head clusters and Windows coordination are not supported in 1.0.
+search-head clusters and Windows coordination are not supported.
 The app capability is inherited by reviewer/operator roles and explicitly enabled
 for existing `admin`/`sc_admin` roles so administrators can assign the app roles.
 It grants no customer-source capability.
@@ -207,9 +217,11 @@ at 9,000. Plan supported backup/recovery or capacity work before exhaustion;
 do not delete individual revisions as a workaround. Policy/history displays page
 25 rows, and full history exports are separate from snapshot/Library backups.
 
-Usage runs share the same lock and are stored separately from inventory
-snapshots. They retain only aggregate counts and timestamps; raw search strings
-and actor lists are held only in browser memory while attribution is performed.
+Saved usage runs share the scan lock but are stored separately from inventory
+snapshots. Splunk returns object-level aggregates and source coverage for
+these checks, not raw search text or actor lists. The app saves counts,
+outcomes, timestamps, coverage and attribution with their scan provenance.
+The live account panels are separate and do not update these records.
 
 ## Operational guidance
 
@@ -221,8 +233,15 @@ and actor lists are held only in browser memory while attribution is performed.
 - Preserve and review scan warnings with exported reports.
 - Start with a 30-day usage window, inspect search-head impact, and expand to
   90 or 180 days only when retention and workload permit.
-- Each source search has a 140-second browser safety limit and a 10,000-row
-  activity cap. A timeout, warning, or cap makes that source incomplete.
+- **Collect usage evidence** has a 140-second browser limit per source
+  search and a 10,000-row activity cap. A timeout, warning or cap makes
+  that source incomplete.
+- Live telemetry requests have a 130-second browser limit per search.
+  **Usage by user** and **User Activity** process up to 4,000 activity
+  rows per search. **Access & Entitlements** and **Who uses this?**
+  process up to 4,000 direct account/week/activity-kind rows for the
+  object. These are row limits, not counts of individual events or users.
+  Try a shorter window or fewer apps if results are limited.
 - Treat a complete window with zero observations as investigation evidence,
   never as automatic removal authorization.
 - Usage evidence expires for decision-making seven days after its window ends.

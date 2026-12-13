@@ -41,7 +41,7 @@ If promoting a preserved qualified archive after a rebuild, verify the exact
 payload difference, re-run package policy and AppInspect on the selected archive,
 and regenerate its checksum before committing.
 
-Inspect the archive before signing off:
+From the **repository root**, inspect the selected archive before signing off:
 
 ```bash
 archive="app/dist/content_hygiene-$(tr -d '\n' < VERSION).tar.gz"
@@ -64,19 +64,26 @@ Follow the [compatibility policy](COMPATIBILITY.md): qualify the minimum and a
 representative modern-navigation runtime for shared-platform changes, retain
 the exact tested-version matrix, and investigate specific upstream regressions.
 Untested maintenance patches are not separate release blockers by themselves.
-Run a bounded scan, a complete scan, cross-view drill-through, filters, all
-exports, and review save/reload/remove. Confirm that the final verification
-state contains no temporary review records and that no customer object changed.
+On an isolated test installation, check bounded and complete scans,
+cross-view drill-through, filters, supported exports and the review
+save/reload/archive/restore workflow. Archiving preserves revision history;
+it is not deletion. Use disposable data for write tests. On a shared
+installation, use retained evidence for read-only checks and verify saved
+scans, decisions and policies remain unchanged.
 For review-protocol changes, exercise concurrent creates/edits, lost responses,
-archive/restore, role permissions, and preservation of legacy decisions. Validate
-the exact final archive in both workspace themes. Public screenshots must contain
+archive/restore, role permissions, and preservation of legacy decisions.
+For live account features, verify repeated reads, role and coverage limits,
+clearing and navigation. Keep named results out of reports and screenshots.
+Validate the exact final archive in both workspace themes. Public screenshots must contain
 only approved app-owned content; keep lab chrome, reports, hosts, credentials, and
 customer names out of the repository and release assets. Follow the
 [screenshot publication checklist](SCREENSHOTS.md#publication-checklist).
 
 ## Splunkbase submission
 
-Treat submission as a separate approval from publishing a GitHub release.
+Content Hygiene is distributed through GitHub Releases. This optional
+checklist is not part of GitHub publication and does not claim Splunkbase
+approval. Any submission requires separate authorization.
 
 1. With the publisher account, check the availability of **Content Hygiene**
    and `content_hygiene`. The listing must match the launcher label. Confirm
@@ -106,7 +113,11 @@ Treat submission as a separate approval from publishing a GitHub release.
 3. Attach the `.tar.gz` and `SHA256SUMS`.
 4. Include compatibility, validation results, known limitations, and the exact
    SHA-256 in the release notes.
-5. Review the draft before publishing it.
+5. Confirm CI passed for the exact commit. Download the draft assets together,
+   run `shasum -a 256 -c SHA256SUMS` in their directory and compare the hash
+   with the tested archive and committed manifest. Review the public text.
+6. After publishing, check the tag resolves to the validated commit and the
+   release has the intended Latest or prerelease status and asset digests.
 
 For a beta explicitly requested as GitHub's **Latest** release, retain `beta`
 in the version, title, and notes, following this repository's existing release

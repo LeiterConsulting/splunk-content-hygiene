@@ -5,10 +5,10 @@
 [![Latest release](https://img.shields.io/github/v/release/LeiterConsulting/splunk-content-hygiene)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/latest)
 [![CI](https://github.com/LeiterConsulting/splunk-content-hygiene/actions/workflows/ci.yml/badge.svg)](https://github.com/LeiterConsulting/splunk-content-hygiene/actions/workflows/ci.yml)
 
-Content Hygiene helps Splunk Enterprise admins answer: **What depends on
-this object, what might break if it changes, and what do we still need to check?**
-It inventories real Splunk metadata, keeps investigation and review decisions in
-the app, and never deletes, disables, reassigns, or rewrites customer content.
+Content Hygiene helps Splunk Enterprise admins see **what depends on an object,
+who has a read path to it, and which accounts appear in the logs**. It saves
+inventory and review decisions in the app. It never deletes, disables,
+reassigns, or rewrites customer content.
 
 The [2.0 roadmap](docs/ROADMAP.md) starts with **Evidence Integrity**. A
 gap in the logs or an ambiguous match means “unknown,”
@@ -20,16 +20,12 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in 1.28.0:** In **Explorer → Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**,
-compare current read paths with recent activity for one shared dashboard,
-report, alert or saved search. Follow inherited grants, see which accounts
-appear in both sets and investigate gaps. This is not a test of login,
-search execution or access to the underlying data.
-
-In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**,
-authorized operators can investigate an account or current role across up to
-three apps, compare weekly observations and open the exact object in Explorer.
-Activity loads only on request. Back restores the apps and time window, not names.
+**New in [1.28.0 (build 145)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.28.0):**
+In **Dependency Explorer → Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**,
+select **Compare access** on a shared dashboard, report, alert or saved search.
+Compare current read paths with 30, 90 or 180 days of direct observations.
+Follow inherited grants under **Read rules and role paths**. A read path does
+not prove login, execution or access to the underlying data.
 
 Choose a [saved-evidence perspective](docs/USER_GUIDE.md#investigation-perspectives)
 in **Overview** or inside one app. **Environment Health** flags issues to
@@ -40,9 +36,10 @@ once to return to your filters and results page.
 
 | What do you want to know? | Where to start |
 | --- | --- |
+| Who has a read path today, and who was observed? | **Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**. Compare current app and object grants with activity. A missing current path is not evidence of unauthorized use. |
 | What might removal affect? | **Overview → Find an object**. Open it in **Dependency Explorer**, then select **Assess removal impact**. Authorized operators can check direct activity in **Who uses this?** and activity on dependents in **Observed downstream usage**. |
 | Which unresolved references affect the most objects? | Open an app in **Overview → App inventory → Unresolved references**. Choose a retained full scan. Start **By reason**, or switch to **By target** to see repeated targets, affected sources, and exact references. |
-| Which objects have activity for an account or current role? | In [User Activity](docs/USER_GUIDE.md#user-activity), choose up to three apps and a time window. Compare weekly observations and open the exact object in Explorer. |
+| Which objects have activity for an account or current role? | In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**, choose up to three apps. Compare weekly observations by account or current direct role, then open the exact object in Explorer. |
 | Which accounts were observed using this app’s content? | Open **App inventory → Usage by user**. Select a 30-, 90-, or 180-day window and filter by current assigned role. Named evidence stays in the open panel. |
 | What roles were recorded on a saved-search event? | Open **Removal impact → Who uses this?** and load activity. **Roles recorded at event time** uses matching structured audit records only. If those records can’t be verified, the panel says so. |
 | What changed in an app? | Open **Review changes** and compare two retained full scans. Changes in scope or visibility can make evidence incomparable. |
@@ -75,11 +72,15 @@ See [installation and upgrades](docs/INSTALLATION.md) and the
 
 ## Screenshots
 
+The example below shows **Unresolved references → By target** in 1.20.0.
+The workflow is still available in 1.28.0. The gallery omits screens that
+can display named activity.
+
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)
 
 [See the screenshot gallery](docs/SCREENSHOTS.md) for Light/Dark captures of
 the unresolved-reference workflow and earlier examples of the map, review
-workflow, and required-content reports. No named activity is pictured.
+workflow, and required-content reports.
 
 ## Read the results conservatively
 
@@ -88,11 +89,13 @@ workflow, and required-content reports. No named activity is pictured.
 - A target missing from the saved evidence might still exist. Private, dynamic,
   runtime, and external consumers are not fully captured. An empty queue or
   missing activity is not proof of removal eligibility.
-- Scans are explicit. Inventory, aggregate usage evidence, review decisions,
-  and retention policies are stored in app-local KV Store. **User Activity**,
-  **Usage by user** and **Who uses this?** do not save or export named activity. No production
-  demo-data fallback is used. Plan KV capacity and backups for retained scans
-  and review history.
+- Scans are explicit. The app stores inventory, aggregate usage evidence,
+  review decisions and retention policies in its KV Store. It has no demo-data
+  fallback. Plan capacity and backups for retained scans and review history.
+- [Live activity panels](docs/USER_GUIDE.md#choose-an-activity-view) use the
+  operator’s existing permissions and load only on request. Content Hygiene
+  does not save or export named activity. Owners, reviewers and notes can
+  still appear in reports.
 - Review coordination requires a standalone POSIX search head. Splunk Cloud,
   search-head clustering, and Windows coordinated writes are outside the
   supported deployment scope.
@@ -107,7 +110,8 @@ workflow, and required-content reports. No named activity is pictured.
 
 ## Build from source
 
-Use Node.js 22 or newer and Yarn 1.22:
+To run the [full validation](docs/DEVELOPMENT.md), use Node.js 22 or newer,
+Yarn 1.22, Python 3.9 or newer and a supported `tar` command:
 
 ```bash
 cd app

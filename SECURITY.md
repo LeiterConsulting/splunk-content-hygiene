@@ -58,14 +58,20 @@ written to KV Store. Usage evidence and exports can still reveal sensitive
 object names, applications, activity patterns, and ownership context and should
 be protected accordingly.
 
-**Usage by user** and **Who uses this?** are separate on-demand reads. They
-require a hygiene operator or administrator with existing `admin_all_objects`
-visibility and appropriate source access. Account activity, current assignments
-and event-time roles stay in the open panel, not browser storage, app-local KV,
-history parameters or downloads. The app clears these results on page exit
-and browser history restoration. Splunk's own audit and search retention still
-apply. Ownership, assignees, reviewer names and free-text notes are distinct
-from named activity and may be present in dedicated operational reports.
+[Live activity panels](docs/USER_GUIDE.md#choose-an-activity-view) require a
+hygiene operator or administrator with existing `admin_all_objects` visibility
+and appropriate source access. **User Activity**, **Usage by user** and
+**Who uses this?** display observed accounts. **Access & Entitlements** can
+also display visible directory accounts with no observations, lock status,
+current assignments and role import paths. Treat the entire panel as sensitive.
+
+The app keeps live account comparisons and named activity in the open panel,
+not in browser storage, app-local KV Store, history parameters or downloads.
+It clears those results on page exit and browser history restoration. Splunk's
+own audit and search retention still apply. Ownership, scanning identities,
+assignees, reviewer names and free-text notes are distinct from named activity
+and may be present in operational records. Do not copy named results into
+shared review notes or include them in public issues or screenshots.
 
 Release packaging excludes credentials, local configuration, source maps,
 tests, dependency trees, repository metadata, and macOS metadata. Never attach

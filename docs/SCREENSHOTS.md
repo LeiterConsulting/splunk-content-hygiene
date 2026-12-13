@@ -1,5 +1,11 @@
 # Screenshot gallery
 
+**Current release: [1.28.0 build 145](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.28.0).**
+The captures below are versioned examples, not screenshots of build 145.
+Use the [activity view guide](USER_GUIDE.md#choose-an-activity-view) for
+current navigation and the [compatibility matrix](COMPATIBILITY.md#1280-access-and-entitlements)
+for the Light and Dark checks on this build.
+
 ## Unresolved-reference walkthrough (1.20.0 build 131)
 
 The [Access & Entitlements](USER_GUIDE.md#access-and-entitlements),

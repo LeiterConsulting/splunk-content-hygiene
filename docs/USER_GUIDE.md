@@ -6,6 +6,9 @@
   This searches all inventory, not just cleanup candidates. Select an app to
   browse its inventoried objects and find its candidate or comparison views.
 - To see what changed, open **Overview → Review changes** and compare two scans.
+- To compare current read access with actual observations, use
+  **Dependency Explorer → Removal impact → [Access & Entitlements](#access-and-entitlements)**.
+  Starting with a person or role instead? [Choose an activity view](#choose-an-activity-view).
 - To find repeated unknown targets, open an app’s **Unresolved references**
   queue and switch to **By target**. See the [Light and Dark examples](SCREENSHOTS.md#unresolved-reference-walkthrough-1200-build-131).
 - To check an object before cleanup, open **Cleanup Candidates** and choose it.
@@ -73,6 +76,32 @@ If the saved scan or usage check changed, check the warning before choosing
 window available in Explorer. These views do not start scans, change decisions
 or load named account activity.
 
+## Choose an activity view
+
+| Start with | Open | What the results mean |
+| --- | --- | --- |
+| An account or role | Overview → [User Activity](#user-activity) | Weekly activity across one to three apps. Role grouping uses **current direct** assignments. |
+| One app | App inventory → [Usage by user](#usage-by-user) | Observed accounts and objects, with a current-role filter. Named jobs can include attempts. |
+| One object’s permissions | Removal impact → [Access & Entitlements](#access-and-entitlements) | Current object and app read paths, including inherited grants, compared with observed accounts. |
+| One object’s history | Removal impact → [Who uses this?](#who-uses-this) | Weekly direct observations. For saved searches, reports and alerts, a separate table shows roles recorded at event time when verified. |
+| An object’s dependents | Removal impact → [Observed downstream usage](#observed-downstream-usage) | Aggregate activity on supported dependents and their paths, not the identities of indirect users. |
+| An inventory-wide assessment | Settings & Scan Status → [Collect usage evidence](#collect-usage-evidence) | Saved, object-level evidence used by review and scoring. No list of accounts. |
+
+**Removal impact** is a tab in Dependency Explorer. The first five views
+read live sources only when you ask. They require an operator or administrator
+with existing all-object visibility and appropriate source access. They do
+not require a prior usage scan or change its results. The app does not cache
+or export named activity. See the [access model](ADMINISTRATION.md#access-model).
+
+**Why counts can differ:** A legacy audit job can be an attempt. A successful
+scheduler record identifies automation. User Activity, Access & Entitlements
+and Who uses this? count a matching job once, preferring scheduler evidence;
+Usage by user uses legacy audit for searches. From 1.28.0, fresh legacy
+reads exclude ambiguous rows where the query text itself assigns
+`savedsearch_name`. This keeps a search about a job from counting as that
+job, but can also exclude genuine searches that analyze this field. Earlier
+snapshots are unchanged.
+
 ## Collect usage evidence
 
 After an inventory scan, choose a 30, 90, or 180-day window in **Settings &
@@ -80,8 +109,9 @@ Scan Status** and select **Collect usage evidence**. The app runs bounded,
 on-demand searches against the saved-search audit trail and Splunk Web access
 log visible to the signed-in user.
 
-Usage collection records only derived counts, last-observed timestamps, source
-coverage, and provenance in `ch_usage_evidence`. Raw user SPL and actor lists
+Usage collection records derived counts, outcomes, observation and success
+timestamps, attribution, source coverage and provenance in `ch_usage_evidence`.
+Raw user SPL and actor lists
 are not persisted. The customer object is never executed, changed, disabled, or
 deleted by this workflow.
 
@@ -89,7 +119,7 @@ Each telemetry source is capped at 10,000 attributable rows and a 140-second
 interactive request budget. Reaching either guardrail produces incomplete
 coverage rather than a silent conclusion.
 
-**How to read the hourly check (1.25.0).** The check looks for at
+**How to read the hourly check.** The check looks for at
 least one source event in each full clock hour, plus evidence within an hour
 of each end. For example, a rolling 30-day check starting at 09:20 contains
 719 full hours and two partial hours. A quiet hour can mean an idle system or
@@ -129,7 +159,8 @@ How to interpret the evidence states:
   source; it is not reported as unused.
 
 Only a complete current window with zero observations can increase abandonment
-confidence. Observed activity can lower abandonment confidence. Partial,
+confidence. An attributable successful execution or dashboard request
+can lower it; an attempt alone cannot. Partial,
 unavailable, stale, or post-modification evidence never produces an inactivity
 classification.
 
@@ -192,20 +223,35 @@ loading usage again. Links contain the object and scan, not the account.
 **Who has a read path today, and who appeared in the logs?**
 
 1. Open a shared dashboard, report, alert or saved search from a saved
-   inventory in **Dependency Explorer → Removal impact**. Operators with
-   all-object visibility can open **Access & Entitlements**.
+   inventory in **Dependency Explorer → Removal impact**. Open
+   **Access & Entitlements**. Private items and unsupported object types
+   do not offer this comparison.
 2. Choose 30, 90 or 180 days and select **Compare access**. The three counts
    describe visible accounts with a current read path, accounts observed
    during that window, and accounts with both kinds of evidence.
 3. Expand **Read rules and role paths**. For example, “team → reader”
    means team imports reader. The object and its app can use different
-   grants. Everyone (*) and administrative access are labeled separately.
-4. Filter by account or role, or show just **Inherited grants**. Use
-   **Activity, access not verified** to investigate changed assignments,
-   account visibility or historical use. It is not a finding of misuse.
-   Check **Activity coverage** before interpreting a quiet account.
+   grants. Everyone (`*`) and administrative access are labeled separately.
+4. Use **Show accounts** or search **Account or role**. Filters narrow the
+   list, not the three summary counts. Check **Activity coverage** before
+   interpreting a quiet account.
 5. **Clear comparison**, close the panel, change the window or leave the
    object to discard names and filters. The app does not export them.
+
+**Reading the counts.** **Current read path** uses today’s visible accounts.
+**Activity observed** includes recorded accounts even if they are no longer
+visible in the directory, so it can exceed that total. **Both** counts
+accounts in both sets, not the number of requests or jobs.
+
+- **Read path, no observation** means no matching observation was returned.
+  If the source is unavailable, the account’s activity is unknown.
+- **Activity, access not verified** can reflect a role change, a locked or
+  hidden account, or missing app or object rules. It is not a finding of misuse.
+- **Inherited grants** shows accounts with an inherited path in the displayed
+  evidence. The rules list can include a role with no visible members. Only
+  one path per rule is shown, so a shorter direct grant can hide an alternative
+  inherited route. **All accounts returned** also includes directory accounts
+  with neither a verified read path nor an observation.
 
 Read paths require visible grants for both the object and the enabled app,
 and a visible account not marked locked. They do **not** establish a login,
@@ -865,7 +911,7 @@ characters and 50,000 inspected interaction references; duplicates/unresolved
 references still spend that budget. A ceiling produces an explicit gap, never
 a claim of no dependencies. See [troubleshooting](TROUBLESHOOTING.md#workflow-or-navigation-targets-are-missing).
 
-New scans use `shared-static-v5`. Existing decisions, notes, assignees, history
+Version 1.6 introduced `shared-static-v5`. Existing decisions, notes, assignees, history
 and v1–v4 baselines remain unchanged. Inspect expanded evidence before explicitly
 reaffirming a review. Missing links or activity never establish removal eligibility.
 
@@ -917,7 +963,7 @@ contexts and truncated evidence remain unknown; there is no page-load crawl.
 
 CSV/JSON retain compact observations in declared field facts and relationship
 provenance, including required-content and removal-impact reports. They do not
-remove shadowed dependencies or grant removal readiness. New scans use
+remove shadowed dependencies or grant removal readiness. Version 1.7 introduced
 `shared-static-v6`; v1–v5 decisions, notes, assignees, baselines and journals remain
 unchanged. Changed context evidence can require explicit re-review.
 
@@ -968,7 +1014,7 @@ scan marker `props_patterns: 1.0.0` distinguishes new evidence from old caches.
 Impact, required-content, scan, Library and investigation CSV/JSON retain the
 same compact scope/context evidence and limitations.
 
-New scans use `shared-static-v8`; v1–v7 decisions, captured baselines and journals
+Version 1.9 introduced `shared-static-v8`; v1–v7 decisions, captured baselines and journals
 are not rewritten. Expanded evidence can request **Needs re-review**. No pattern,
 priority, default fallback or missing edge establishes safe removal.
 
@@ -1023,7 +1069,7 @@ filtering do not launch new native reads. Check `props_cross_stanza_*` diagnosti
 in the scan report. CSV/JSON retain the same identities, selectors, priorities,
 source locations, compared members and qualifications.
 
-New complete scans use `shared-static-v7`. Earlier v1–v6 baselines, stages, notes,
+Version 1.8 introduced `shared-static-v7`. Earlier v1–v6 baselines, stages, notes,
 assignees and journals stay unchanged. New evidence can request explicit re-review;
 no scan reaffirms a decision or approves removal.
 
@@ -1063,7 +1109,7 @@ body, regex, lookup row or customer field value is included as lineage evidence.
 An empty output list means the supported decoder did not establish names—not that
 the definition produces nothing. No path or missing path approves removal.
 
-Extraction-output scans use `shared-static-v4`; earlier v1/v2/v3 reviews remain readable
+Version 1.4 introduced `shared-static-v4`; earlier v1/v2/v3 reviews remain readable
 and unchanged. Investigate the expanded coverage before explicitly reaffirming a
 decision. Full props precedence, cross-scope interactions, regex matching, effective
 values, dynamic expressions and runtime execution are not established.
@@ -1436,7 +1482,9 @@ defect.
 
 Overview, candidates, dependency relationships, review records, ownership, and
 scan status expose CSV and/or JSON export controls. Exports are generated in
-the browser from the current live snapshot and active filters. Candidate,
+the browser from the selected evidence. Scope varies by export: for example,
+the unresolved queue can export an entire app and scan or one selected target.
+Live account comparisons and named activity are not included. Candidate,
 dependency, review, environment, and scan exports include applicable usage
 coverage and observations. Review exported files before sharing because object
 names, apps, owners, notes, and evidence may be sensitive.

@@ -6,7 +6,7 @@ Thank you for helping improve Content Hygiene.
 
 - Use GitHub Issues for reproducible bugs and narrowly scoped feature proposals.
 - Do not include customer data, Splunk credentials, session tokens, private app
-  content, or exported scan results.
+  content, named activity, directory details or exported scan results.
 - Use the private process in [SECURITY.md](SECURITY.md) for vulnerabilities.
 - Keep customer content read-only. A change that deletes, disables,
   reassigns, rewrites, or otherwise mutates Splunk customer content requires a
@@ -21,9 +21,10 @@ yarn install --frozen-lockfile
 yarn validate
 ```
 
-Node.js 22 or newer and Yarn 1.22 are required. `yarn validate` runs the Jest
-suite, linting, TypeScript compilation, production build, archive creation, and
-archive-policy verification.
+Use Node.js 22 or newer, Yarn 1.22, Python 3.9 or newer and a supported
+`tar` command. [Full validation](docs/DEVELOPMENT.md) checks branding,
+Jest suites, Python coordinator and archive-policy tests, lint, TypeScript,
+production builds and the resulting package.
 
 ## Change expectations
 

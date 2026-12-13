@@ -152,7 +152,7 @@ any customer-content change through a separate approved administration process.
 
 ## Existing decisions and later scans
 
-Version 1.11 scans use `shared-static-v10`. Policies v1–v9 remain readable, with
+Current scans use `shared-static-v10`, introduced in 1.11. Policies v1–v9 remain readable, with
 stages, notes, assignees, captured baselines and revision history unchanged.
 Expanded evidence can request **Needs re-review**; only an explicit review action
 can reaffirm a decision. Inventory scans never migrate or rewrite saved choices.

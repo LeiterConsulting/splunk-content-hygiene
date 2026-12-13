@@ -79,10 +79,24 @@ upgrade.
 
 Back up the Splunk deployment according to your normal change-control process
 before upgrading. Afterward, confirm the displayed app version and that the
-existing Review Library and retained scans are readable. The 1.20.0 target
-queue works with existing eligible retained full scans; it does not require a
-rescan or a migration. Run a new complete scan when you need fresher evidence or
-when upgrading from a version that did not collect the evidence you need.
+existing Review Library and retained scans are readable. Run a new complete
+scan when you need fresher evidence or when upgrading from a version that
+did not collect the evidence you need.
+
+### Upgrading to 1.28.0 (build 145)
+
+**Access & Entitlements** needs no new KV Store collection, migration or
+saved usage run. Use an existing inventory and a shared dashboard, report,
+alert or saved search that still matches its live definition. As an authorized
+operator or administrator, open **Dependency Explorer → Removal impact →
+Access & Entitlements → Compare access**. Start with 30 days. Check the
+read rules, activity coverage and any visibility warnings, then clear the
+comparison. See [required access](ADMINISTRATION.md#access-model).
+
+Fresh legacy audit reads now exclude ambiguous query-text matches. Earlier
+saved counts and decisions do not change on upgrade. To refresh the saved
+aggregate evidence, use **Settings & Scan Status → Collect usage evidence**.
+Loading a live comparison does not replace that evidence.
 
 ### Older upgrade paths
 

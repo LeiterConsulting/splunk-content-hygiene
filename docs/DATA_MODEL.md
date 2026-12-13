@@ -32,7 +32,9 @@ stable. Indexes are built once per scan. A compact freshness comparison uses thi
 object evidence; Library also loads the integrity-checked cached edge collection
 for its separate on-demand dependency-path investigations (from 1.14).
 
-Evidence version 2 records policy `shared-static-v1` and four independently
+New scans in 1.28.0 use evidence version 2 with coverage policy
+`shared-static-v10`. The record format and the coverage policy are separate:
+the reader accepts policies v1–v10. Version 2 records four independently
 fingerprinted coverage dimensions: returned configuration, returned ACL,
 declared outbound references, and potential inbound references. Each includes
 status, bounded reasons, a source count, and at most five visible possible-source
@@ -43,10 +45,9 @@ base searches, constraints, lookup calculations, and inherited query scope are
 analyzed. Boolean branches and independent subsearches must establish their own
 positive index scope. A possible source is not an asserted dependency.
 
-The 1.3 event-type/tag milestone introduced `shared-static-v2`; the
-field-lineage increment generates `shared-static-v3`. The 1.4 development
-increment generates `shared-static-v4` while retaining read support for v1/v2/v3
-baselines. A policy expansion
+The 1.3 event-type/tag milestone introduced `shared-static-v2`; field
+lineage introduced `shared-static-v3` and 1.4 added extraction-output
+attribution in `shared-static-v4`. A policy expansion
 requires explicit re-review, not migration of saved decisions or evidence. The
 evidence schema accepts every supported policy and rejects no historical record
 merely because the current scanner uses the newer policy.
@@ -135,7 +136,8 @@ without rewriting v1–v7 baselines, stages, notes, assignees or journals.
 ## Caller-context diagnostic facts (1.15)
 
 Optional `ch_objects.caller_context` uses the
-[`CallerContextSummary` contract](../schemas/caller-context.schema.json#/$defs/summary).
+[`CallerContextSummary` contract](../schemas/caller-context.schema.json)
+under `$defs.summary`.
 Only shared Saved Search/Report/Alert/Dashboard records receive these scan-time
 facts. The independent `caller_context_diagnostics: 1.0.0` scan marker does not
 change `shared-static-v10`, receipt identities or review-baseline protocols.
@@ -209,10 +211,11 @@ Old edges without it remain readable. Native identities and original
 `scope.exact` flags do not change; both pattern scopes remain non-literal.
 The compact receipt is validated on cache read without repeating the product
 automaton or reconstructing the graph. Existing provenance/export/freshness
-digests include it. New scans record `props_domains: 1.0.0`, field lineage 1.3.0,
-dependency analysis 1.10.0 and `props_domain_*` edge counters.
-`shared-static-v9` retains all v1–v8 baseline readers and does not write reviews,
-review revisions or app-policy revisions.
+digests include it. Version 1.10 introduced `props_domains: 1.0.0`,
+`props_domain_*` edge counters and policy `shared-static-v9`. Current
+1.28.0 scans retain that domain marker with `field_lineage: 1.4.0`,
+`dependency_analysis: 1.11.1` and policy `shared-static-v10`. The collector
+does not write reviews, review revisions or app-policy revisions.
 
 An edge points from a source object to a target identity and records relation,
 confidence, evidence, source location, resolution state, and scan provenance.
@@ -344,10 +347,25 @@ timestamps agree, coverage is complete, the evidence belongs to
 the current inventory, and the object was not modified after the evidence
 window, and the window ended no more than seven days ago. Historical, modified,
 expired, unsupported, and not-measured states remain distinct from source
-coverage. Unsupported telemetry does not mean inactivity. The 1.25.0 reader
+coverage. Unsupported telemetry does not mean inactivity. The reader
 checks completeness in memory, including review baselines. Older records
 without hourly evidence are not rewritten or promoted. Saved counts are
 object-level aggregates, never actor lists.
+
+## Live activity and access comparisons
+
+The [live panels](USER_GUIDE.md#choose-an-activity-view) use a saved
+inventory identity, not a saved list of users. They read fresh telemetry
+and do not append to `ch_usage_evidence` or review baselines. An older
+scan does not reconstruct permissions or roles as of its capture date.
+
+**Access & Entitlements** combines visible directory accounts and observed
+account names in memory. It compares a current object grant and app grant
+with per-account counts and a last observation. A role can have a path
+even when no visible account uses that path. A missing directory entry
+does not erase an observation. The app does not persist these comparisons,
+account filters or imported-role paths. Ownership and review attribution
+remain separate, durable operational metadata.
 
 ## Reviews
 

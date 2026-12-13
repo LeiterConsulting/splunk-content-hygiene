@@ -1,8 +1,10 @@
 # Content Hygiene 2.0 roadmap
 
-The goal is to answer the administrator's question from several starting points
-without changing what the evidence means. This is a plan, not a list of shipped
-features. Evidence Integrity is the first 1.x milestone on the way to 2.0.
+The goal is to answer an administrator's question from several starting points
+without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
+through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
+[Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
+in 1.28.0.
 
 ## 1. Evidence Integrity — 1.25.0
 
@@ -80,8 +82,10 @@ Offer a few question-led entry points at a time. Group **Environment Health**,
 **Dependency Analysis**, **Change Planning** and **Operational Efficiency**
 around impact; and **User Activity**, **Access & Entitlements**, **Application
 Adoption** and **Ownership & Offboarding** around people and applications.
-These are proposed perspectives, not ten new navigation tabs. Keep one Explorer
-and one Review Library, and link back to the evidence behind each answer.
+These groupings are a proposal, not ten navigation tabs. Today the three
+saved-evidence perspectives and **User Activity** start in Overview or an
+app inventory. **Access & Entitlements** is part of Explorer’s **Removal
+impact** tab. Keep one Explorer and one Review Library.
 
 ## Guardrails for every slice
 
