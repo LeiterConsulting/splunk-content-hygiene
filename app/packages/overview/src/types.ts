@@ -1,5 +1,6 @@
 import type { DownstreamReport, DownstreamScope } from './services/downstreamUsage';
 import type { ActivityReport } from './services/activity';
+import type { Entitlements } from './services/entitlements';
 
 export type AppPage =
     | 'overview'
@@ -566,7 +567,7 @@ export interface ObjectUsageReport {
     rolesReadAt: string | null;
     eventRoles?: EventRoleEvidence;
     limited: boolean;
-    sources: Array<{ label: string; first: number | null; last: number | null }>;
+    sources: Array<{ stream: string; label: string; first: number | null; last: number | null }>;
 }
 
 export interface ObjectUsageScope { object: ContentObject; scanId: string; scanCompletedAt: string | null }
@@ -581,6 +582,7 @@ export interface InventoryClient {
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     readActivity?: (apps: string[], scanId: string, days: UsageWindowDays, signal: AbortSignal) => Promise<ActivityReport>;
     readObjectUsage?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<ObjectUsageReport>;
+    readEntitlements?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<Entitlements>;
     readDownstreamUsage?: (scope: DownstreamScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<DownstreamReport>;
     runBoundedScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;
     runFullScan: (onProgress?: (progress: ScanProgress) => void) => Promise<InventorySnapshot>;

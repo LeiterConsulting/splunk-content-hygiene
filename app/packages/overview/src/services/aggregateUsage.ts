@@ -1,5 +1,5 @@
 import type { UsageActivityKind } from '../types';
-import { coverageSearch } from './usageCoverage';
+import { auditNameGuard, coverageSearch } from './usageCoverage';
 
 // The saved scan never requests account names. The parent search and its
 // coverage subsearch have identical, fixed bounds (latest is exclusive).
@@ -12,6 +12,7 @@ export function aggregateUsageQuery(kind: UsageActivityKind, start: number, end:
 | where isnotnull(activity_app) AND isnotnull(activity_name)
 | stats count as observation_count max(_time) as last_observed by activity_app activity_name
 | eval successful_count=observation_count, failed_count=0, skipped_count=0, last_success=last_observed` : `search index=_audit sourcetype=audittrail action=search savedsearch_name=*
+${auditNameGuard}
 | eval activity_name=savedsearch_name, activity_app=if(isnotnull(app) AND isnotnull(search_app) AND app!=search_app,"unknown",coalesce(app, search_app, "unknown"))
 | eval normalized_info=lower(coalesce(info, status, "unknown"))
 | where isnotnull(activity_name) AND len(activity_name)>0

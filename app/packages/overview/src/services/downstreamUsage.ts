@@ -3,6 +3,7 @@ import type { ImpactedObject, RemovalImpactAnalysis } from './removalImpact';
 import type { ContentObject, ObjectUsageKind, ObjectUsageScope, UsageActivityKind, UsageWindowDays } from '../types';
 import type { UsageTelemetry } from './userUsage';
 import { objectUsageType, USAGE_WEEK } from './objectUsage';
+import { auditNameGuard } from './usageCoverage';
 
 export const DOWNSTREAM_LIMIT = 24;
 const monday = 4 * 86400;
@@ -63,6 +64,7 @@ export function downstreamQuery(type: UsageActivityKind, verified: VerifiedDepen
 ${scope}
 | eval event_time=_time, kind="dashboard_requests"` :
         `search (index=_internal sourcetype=scheduler status=success (app IN (${appMatch}))) OR (index=_audit sourcetype=audittrail action=search (info=granted OR info=completed) (app IN (${appMatch}) OR search_app IN (${appMatch})))
+${auditNameGuard}
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), seen_name=savedsearch_name, job=if(scheduler=1,sid,coalesce(search_id,sid))
 | where isnull(app) OR isnull(search_app) OR app=search_app
 ${scope}

@@ -73,6 +73,16 @@ shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen
 permissions, enable additional audit sources, or store named results.
 
+**Access & Entitlements** uses the same caller checks. In addition to the
+object catalog and direct activity sources it reads current account roles
+and lock status from `authentication/users`, role imports and capabilities
+from `authorization/roles`, and the app's read ACL and disabled flag from
+`apps/local`. If the caller cannot read a source, treat its evidence as
+unverified. Do not expand privileges to fill a gap. A full directory may
+not be visible even to a caller who can inspect every knowledge object.
+See Splunk's [object permissions](https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.0/get-started-with-knowledge-objects/manage-knowledge-object-permissions)
+and [role inheritance and capabilities](https://help.splunk.com/en/splunk-enterprise/administer/admin-manual/10.2/configuration-file-reference/10.2.8-configuration-file-reference/authorize.conf).
+
 **Roles recorded at event time** in that panel uses only `audittrailv2` search
 events with an explicit actor, role set, and exact app, saved-search name and
 job ID. It never joins to legacy audit by time or account name. No audit

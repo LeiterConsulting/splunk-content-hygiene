@@ -2,10 +2,11 @@
 
 ## Unresolved-reference walkthrough (1.20.0 build 131)
 
-The [User Activity](USER_GUIDE.md#user-activity), [Usage by user](USER_GUIDE.md#usage-by-user)
+The [Access & Entitlements](USER_GUIDE.md#access-and-entitlements),
+[User Activity](USER_GUIDE.md#user-activity), [Usage by user](USER_GUIDE.md#usage-by-user)
 and [Who uses this?](USER_GUIDE.md#who-uses-this)
 views are not pictured because they can show named activity. The
-unresolved-reference workflow below is also available in 1.27.0. For the
+unresolved-reference workflow below is also available in 1.28.0. For the
 Overview choices, see [Investigation perspectives](USER_GUIDE.md#investigation-perspectives).
 
 **App inventory → Unresolved references → By target**, captured in Splunk

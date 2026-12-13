@@ -187,6 +187,33 @@ Named results are held in the open panel, not saved to KV Store, used in reviews
 or exported. Leaving the panel clears its results; Back from Explorer requires
 loading usage again. Links contain the object and scan, not the account.
 
+## Access and Entitlements
+
+**Who has a read path today, and who appeared in the logs?**
+
+1. Open a shared dashboard, report, alert or saved search from a saved
+   inventory in **Dependency Explorer → Removal impact**. Operators with
+   all-object visibility can open **Access & Entitlements**.
+2. Choose 30, 90 or 180 days and select **Compare access**. The three counts
+   describe visible accounts with a current read path, accounts observed
+   during that window, and accounts with both kinds of evidence.
+3. Expand **Read rules and role paths**. For example, “team → reader”
+   means team imports reader. The object and its app can use different
+   grants. Everyone (*) and administrative access are labeled separately.
+4. Filter by account or role, or show just **Inherited grants**. Use
+   **Activity, access not verified** to investigate changed assignments,
+   account visibility or historical use. It is not a finding of misuse.
+   Check **Activity coverage** before interpreting a quiet account.
+5. **Clear comparison**, close the panel, change the window or leave the
+   object to discard names and filters. The app does not export them.
+
+Read paths require visible grants for both the object and the enabled app,
+and a visible account not marked locked. They do **not** establish a login,
+index permissions, ability to run a search, access through other apps or
+historical authorization. A missing path is not a denial. Dashboard requests
+do not establish readership; successful scheduled jobs are automation.
+For weekly detail or historical role evidence, use **Who uses this?**.
+
 ## Who uses this?
 
 In Explorer, open **Removal impact → Who uses this?** for a shared dashboard,

@@ -20,7 +20,13 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in 1.27.0:** In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**,
+**New in 1.28.0:** In **Explorer → Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**,
+compare current read paths with recent activity for one shared dashboard,
+report, alert or saved search. Follow inherited grants, see which accounts
+appear in both sets and investigate gaps. This is not a test of login,
+search execution or access to the underlying data.
+
+In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**,
 authorized operators can investigate an account or current role across up to
 three apps, compare weekly observations and open the exact object in Explorer.
 Activity loads only on request. Back restores the apps and time window, not names.
@@ -61,9 +67,9 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.27.0 build 142** was tested on Enterprise
-**10.2.8 and 10.4.4** in Light and Dark, including [account and role investigations](docs/COMPATIBILITY.md#1270-user-activity).
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.27.0.
+head with healthy KV Store. **1.28.0 build 145** was tested on Enterprise
+**10.2.8 and 10.4.4** in Light and Dark, including [Access & Entitlements](docs/COMPATIBILITY.md#1280-access-and-entitlements).
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.28.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 

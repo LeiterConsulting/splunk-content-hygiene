@@ -2,6 +2,11 @@ import type { UsageActivityKind, UsageCoverage, UsageEvidence } from '../types';
 
 const HOUR = 3600000;
 
+// Legacy audit can auto-extract savedsearch_name from the SPL being audited.
+// An assignment inside that text is not independent evidence of a named job.
+// Do not let an investigation manufacture another observation of its target.
+export const auditNameGuard = `| where sourcetype="scheduler" OR (mvcount(savedsearch_name)=1 AND NOT match(coalesce(mvjoin(search," "),""),"(?i)savedsearch_name[[:space:]]*="))`;
+
 // Count only whole clock hours inside the exact search interval. Check the
 // two boundaries separately. A quiet hour is a limitation, not a diagnosis.
 export function expectedHours(start: string, end: string): number {

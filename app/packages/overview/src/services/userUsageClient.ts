@@ -13,7 +13,7 @@ const get = async <T,>(endpoint: string, namespace: { owner?: string; app?: stri
     return splunkRequest<T>(`${createRESTURL(endpoint, namespace)}?${params}`, { signal, cache: 'no-store' }, [200], 15000, 2 * 1024 * 1024);
 };
 
-async function readEntries(endpoint: string, namespace: { owner?: string; app?: string }, key: (entry: Entry) => string,
+export async function readEntries(endpoint: string, namespace: { owner?: string; app?: string }, key: (entry: Entry) => string,
     fields: string[], signal: AbortSignal): Promise<Entry[]> {
     const entries = new Map<string, Entry>();
     let total: number | undefined;
@@ -39,10 +39,14 @@ async function readEntries(endpoint: string, namespace: { owner?: string; app?: 
     return [...entries.values()];
 }
 
-const identity = (entry: Entry): UsageCatalog[number] & { updated?: string } => {
-    const acl = entry.acl ?? (typeof entry.content?.['eai:acl'] === 'object' ? entry.content['eai:acl'] as UsageRow : {}) ?? {};
+const accessList = (entry: Entry): UsageRow => entry.acl ?? (typeof entry.content?.['eai:acl'] === 'object' ? entry.content['eai:acl'] as UsageRow : {}) ?? {};
+export const readPermissions = (entry: Entry): unknown => (accessList(entry).perms as UsageRow | undefined)?.read;
+
+const identity = (entry: Entry): UsageCatalog[number] => {
+    const acl = accessList(entry);
     if (!entry.name || typeof acl.app !== 'string' || typeof acl.sharing !== 'string') { throw new Error('Catalog identity unavailable.'); }
-    return { name: entry.name, app: acl.app, sharing: acl.sharing, owner: typeof acl.owner === 'string' ? acl.owner : null, updated: entry.updated };
+    return { name: entry.name, app: acl.app, sharing: acl.sharing, owner: typeof acl.owner === 'string' ? acl.owner : null,
+        updated: entry.updated, readRoles: readPermissions(entry) };
 };
 export const readUsageCatalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal): Promise<ReturnType<typeof identity>[]> => {
     const entries = await readEntries(kind === 'dashboard_view' ? 'data/ui/views' : 'saved/searches', { owner: '-', app },

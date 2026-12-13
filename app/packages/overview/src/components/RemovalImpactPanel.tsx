@@ -33,6 +33,7 @@ import { DependencyEvidence, UnresolvedReferenceLink, UnresolvedReasonLink } fro
 import { objectUsageType } from '../services/objectUsage';
 
 const ObjectUsagePanel = lazy(() => import('./ObjectUsagePanel').then(module => ({ default: module.ObjectUsagePanel })));
+const EntitlementsPanel = lazy(() => import('./EntitlementsPanel').then(module => ({ default: module.EntitlementsPanel })));
 const DownstreamUsagePanel = lazy(() => import('./DownstreamUsagePanel').then(module => ({ default: module.DownstreamUsagePanel })));
 
 function DownstreamUsage({ scope, index, analysis, read, onDrillTo }: { scope: ObjectUsageScope; index: DependencyIndex;
@@ -55,6 +56,16 @@ function DirectUsage({ scope, read }: { scope: ObjectUsageScope; read: NonNullab
     </Card>;
 }
 
+function AccessUsage({ scope, read }: { scope: ObjectUsageScope; read: NonNullable<InventoryClient['readEntitlements']> }): React.ReactElement {
+    const [open, setOpen] = useState(false);
+    return <Card><CardHeader><StyledButton type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>Access &amp; Entitlements</StyledButton>
+        <SmallText>Compare current read access with observed activity.</SmallText></CardHeader>
+        {open ? <Suspense fallback={<SmallText role="status">Opening access controls…</SmallText>}>
+            <EntitlementsPanel scope={scope} read={read} />
+        </Suspense> : null}
+    </Card>;
+}
+
 interface RemovalImpactPanelProps {
     index?: DependencyIndex;
     selected: ContentObject;
@@ -62,6 +73,7 @@ interface RemovalImpactPanelProps {
     dependencyEvidence?: ObjectDependencyEvidence;
     objectUsageScope?: ObjectUsageScope;
     readObjectUsage?: InventoryClient['readObjectUsage'];
+    readEntitlements?: InventoryClient['readEntitlements'];
     readDownstreamUsage?: InventoryClient['readDownstreamUsage'];
     onInspectEvidenceSource?: (objectId: string) => void;
     unresolvedLink?: UnresolvedReferenceLink;
@@ -94,6 +106,7 @@ export function RemovalImpactPanel({
     dependencyEvidence,
     objectUsageScope,
     readObjectUsage,
+    readEntitlements,
     readDownstreamUsage,
     onInspectEvidenceSource,
     unresolvedLink,
@@ -204,6 +217,9 @@ export function RemovalImpactPanel({
             {objectUsageScope && readObjectUsage && objectUsageType(selected) ?
                 <DirectUsage key={JSON.stringify([objectUsageScope.scanId, selected.objectId, selected.updated])}
                     scope={objectUsageScope} read={readObjectUsage} /> : null}
+            {objectUsageScope && readEntitlements && objectUsageType(selected) ?
+                <AccessUsage key={JSON.stringify(['access', objectUsageScope.scanId, selected.objectId, selected.updated])}
+                    scope={objectUsageScope} read={readEntitlements} /> : null}
             {objectUsageScope && readDownstreamUsage && index && analysis.affectedObjects.length ?
                 <DownstreamUsage key={JSON.stringify([objectUsageScope.scanId, selected.objectId, analysis.maxDepth])}
                     scope={objectUsageScope} index={index} analysis={analysis} read={readDownstreamUsage} onDrillTo={onDrillTo} /> : null}

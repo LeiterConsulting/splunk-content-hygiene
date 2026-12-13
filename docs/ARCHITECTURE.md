@@ -78,6 +78,36 @@ identifiers. Explorer opens the specified scan and warns on a changed usage
 run. Returning to an updated snapshot requires explicit confirmation before
 showing replacement results. No new collection, migration or write is needed.
 
+### Access & Entitlements (1.28.0)
+
+Explorer checks caller privileges, saved scope and exact live definition
+before requesting account evidence. It reads paged catalogs (200 per
+page, 10,000 maximum per source) and a fixed one-shot search. The latter
+shares the object activity job deduplication and 4,000 account/week/kind
+row limit, with hourly source coverage for the requested window.
+
+For each read ACL a reverse breadth-first walk through visible role
+imports yields one shortest proof per role, with a 32-role path bound.
+Cycles cannot extend a path indefinitely. Prefer a named role grant, then
+everyone, then a separately labeled `admin_all_objects` path. Missing rules
+are never filled from ownership or role names. Accounts can satisfy the
+object and app rules through different assigned roles. A lock, unknown
+account status or disabled app prevents a verified match. These are
+visible paths, not a simulation of the authorization engine.
+
+Compare exact account names, keeping observations even if the account is
+no longer visible. Avoid joins to historical roles or directory groups.
+Results and filters live only in the open panel; abort pending reads on
+exit and discard late replies. No named result goes into navigation,
+exports, shared state, caches or review records.
+
+Legacy audit extraction can populate `savedsearch_name` from the SPL
+inside a search event. The shared legacy guard rejects multi-valued names
+and audit rows with a `savedsearch_name=` assignment in the extracted
+search text before counting jobs. This deliberately withholds ambiguous
+rows, including real searches that analyze those fields. Scheduler records
+and structured event-role reads do not depend on that extraction.
+
 ### User Activity (1.27.0)
 
 The operator-only fourth perspective requests no named evidence until Load.

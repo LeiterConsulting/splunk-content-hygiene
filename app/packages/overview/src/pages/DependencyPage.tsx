@@ -91,6 +91,7 @@ interface DependencyPageProps {
     onLocationChange?: () => void;
     savedScanError?: string | null;
     readObjectUsage?: InventoryClient['readObjectUsage'];
+    readEntitlements?: InventoryClient['readEntitlements'];
     readDownstreamUsage?: InventoryClient['readDownstreamUsage'];
 }
 
@@ -380,6 +381,7 @@ export function DependencyPage({
     onLocationChange,
     savedScanError,
     readObjectUsage,
+    readEntitlements,
     readDownstreamUsage,
 }: DependencyPageProps): React.ReactElement {
     const { navigate } = useReviewNavigation();
@@ -1127,6 +1129,7 @@ export function DependencyPage({
                                         dependencyEvidence={tab === 'impact' ? inspectedEvidence ?? undefined : undefined}
                                         objectUsageScope={tab === 'impact' && scan ? { object: detail, scanId: scan.scanId, scanCompletedAt: scan.completedAt } : undefined}
                                         readObjectUsage={readObjectUsage}
+                                        readEntitlements={readEntitlements}
                                         readDownstreamUsage={readDownstreamUsage}
                                         onInspectEvidenceSource={(id) => inspect(id)}
                                         unresolvedLink={tab === 'impact' ? unresolvedLinkFor(inspectedEvidence) : undefined}

@@ -99,6 +99,26 @@ current roles are unavailable, choose **All observed accounts** rather than
 assuming those accounts had no roles. Returning from Explorer clears named
 results; use **Load usage** again to read them fresh.
 
+## Access & Entitlements shows activity but no verified read path
+
+Open **Read rules and role paths**. Check the object and the app separately:
+different assigned roles can supply the two grants. A missing account,
+unknown lock status, disabled app or incomplete role catalog can leave a
+path unverified. A scheduled job can appear under an account that has since
+changed. Use **All accounts returned** to inspect other visible accounts.
+Neither unmatched activity nor a missing path establishes an access violation.
+
+If the comparison itself is unavailable, confirm that the caller already
+has operator and all-object visibility, and that the saved object still
+matches a single shared definition. Use **Activity coverage** to check
+retention and gaps. Do not change roles or permissions to produce a match.
+
+Older saved usage checks can include audit records from the act of
+investigating a saved search. From 1.28.0, fresh reads exclude ambiguous
+legacy rows where the search text itself assigns the saved-search name.
+This may also omit some genuine jobs. Compare scheduler evidence and
+source coverage before drawing conclusions. Past snapshots are unchanged.
+
 ## The Investigation brief disagrees with a saved decision or the graph center
 
 A saved decision is a durable human record, not an automatic freshness verdict.

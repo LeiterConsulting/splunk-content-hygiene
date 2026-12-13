@@ -58,11 +58,18 @@ dependencies and separate evidence about roles at event time. Never
 attribute an entire dependency path to an account based on its starting point.
 See [User Activity](USER_GUIDE.md#user-activity) for scope and privacy.
 
+## 4. Access & Entitlements — 1.28.0
+
+For one shared object in Explorer, compare its current object and app read
+rules with direct observations. Follow a direct or inherited role path for
+each grant. Unknown effective access stays unknown. Groups still require
+verified directory evidence; do not infer them from role names.
+See [Access & Entitlements](USER_GUIDE.md#access-and-entitlements).
+
 ## Subsequent slices, in order
 
 | Milestone | First question and bounded scope | Done when |
 | --- | --- | --- |
-| 4. Access & Entitlements | “Who could use this, versus who did?” Start with one object and its visible access rules. | Direct and inherited grants have traceable paths. Unknown effective access stays unknown. Groups require verified directory evidence, never guesses from role names. |
 | 5. Application Adoption & Governance | “Is use changing, and what did our reviews resolve?” Compare one app across comparable periods. | Gaps, scope changes and retention differences interrupt trends. Review progress is distinct from removals. Only non-identifying aggregates are candidates for history. |
 | 6. Custom perspectives | “Can I reuse this investigation?” Start with approved dimensions, filters and layout only. | Save definitions, never named results or identity-bearing filters. Recheck access on every open. No arbitrary SPL or customer-content writes. |
 

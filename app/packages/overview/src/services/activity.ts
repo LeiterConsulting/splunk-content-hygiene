@@ -1,6 +1,6 @@
 import type { ContentObject, ObjectUsageKind, UsageActivityKind, UsageCoverage, UsageWindowDays } from '../types';
 import { jobAccounts, monday, objectUsageType, usageWeeks, USAGE_WEEK } from './objectUsage';
-import { coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
+import { auditNameGuard, coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
 import { usageIdentities, USER_USAGE_APP, USER_USAGE_ROW_CAP } from './userUsage';
 import type { UsageCatalog, UsageTelemetry } from './userUsage';
 
@@ -20,6 +20,7 @@ export function activityQuery(kind: UsageActivityKind, apps: string[], start: nu
 | where in(seen_app,${list})
 | eval content_name=urldecode(seen_view), account=user, event_time=_time, kind="dashboard_requests"` :
         `search (index=_internal sourcetype=scheduler app IN (${list}) savedsearch_name=* status=success) OR (index=_audit sourcetype=audittrail action=search (info=granted OR info=completed) savedsearch_name=* (app IN (${list}) OR search_app IN (${list})))
+${auditNameGuard}
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), content_name=savedsearch_name, job=if(scheduler=1,sid,coalesce(search_id,sid))
 | where (isnull(app) OR isnull(search_app) OR app=search_app) AND in(seen_app,${list}) AND len(job)>0
 ${jobAccounts(' seen_app content_name')}`;

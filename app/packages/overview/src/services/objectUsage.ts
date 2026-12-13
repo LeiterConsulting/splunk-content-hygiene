@@ -1,6 +1,7 @@
 import type { ContentObject, ObjectUsageKind, ObjectUsageReport, ObjectUsageRow, ObjectUsageScope, UsageWindowDays } from '../types';
 import { usageIdentities, USER_USAGE_APP } from './userUsage';
 import type { UsageCatalog, UsageTelemetry } from './userUsage';
+import { auditNameGuard, coverageSearch } from './usageCoverage';
 
 const day = 86400;
 export const USAGE_WEEK = 7 * day;
@@ -32,7 +33,7 @@ export const jobAccounts = (group: string): string => `| eval observed_user=if(l
 | where mvcount(accounts)=1
 | eval account=mvindex(accounts,0)`;
 
-export function objectUsageQuery(object: ContentObject, notBefore: number): string {
+export function objectUsageQuery(object: ContentObject, notBefore: number, window?: { start: number; end: number }): string {
     const type = objectUsageType(object);
     if (!type || !Number.isSafeInteger(notBefore) || notBefore <= 0) { throw new Error('Invalid usage scope.'); }
     const app = JSON.stringify(object.app);
@@ -44,12 +45,17 @@ export function objectUsageQuery(object: ContentObject, notBefore: number): stri
 | where seen_app=${app} AND urldecode(seen_view)=${name} AND _time>=${notBefore}
 | eval account=user, event_time=_time, kind="dashboard_requests"` :
         `search (index=_internal sourcetype=scheduler app=${app} savedsearch_name=${name} status=success) OR (index=_audit sourcetype=audittrail action=search (info=granted OR info=completed) savedsearch_name=${name} (app=${app} OR search_app=${app}))
+${auditNameGuard}
 | eval scheduler=if(sourcetype="scheduler",1,0), seen_app=coalesce(app,search_app), job=if(scheduler=1,sid,coalesce(search_id,sid))
 | where isnull(app) OR isnull(search_app) OR app=search_app
 | where seen_app=${app} AND savedsearch_name=${name} AND _time>=${notBefore} AND len(job)>0
 ${jobAccounts('')}`;
-    const metadata = (index: string, filter: string, source: string): string =>
-        `| append [ | metadata type=sourcetypes index=${index} | search sourcetype=${filter} | stats min(firstTime) as first max(lastTime) as last | eval kind="source", stream="${source}" ]`;
+    const metadata = (index: string, filter: string, source: 'web' | 'audit' | 'scheduler'): string => {
+        const stream = { web: 'dashboard_view', scheduler: 'scheduler', audit: 'saved_search_execution' } as const;
+        const span = window ? coverageSearch(stream[source], window.start, window.end) :
+            `| metadata type=sourcetypes index=${index} | search sourcetype=${filter} | stats min(firstTime) as first max(lastTime) as last`;
+        return `| append [ ${span} | eval kind="source", stream="${source}" ]`;
+    };
     return `${pipeline}
 | where len(trim(account))>0 AND account!="-" AND lower(account)!="unknown"
 | eval week=floor((event_time-${monday})/${USAGE_WEEK})*${USAGE_WEEK}+${monday}
@@ -57,7 +63,7 @@ ${jobAccounts('')}`;
 | sort 0 -week kind account
 | head ${OBJECT_USAGE_CAP + 1}
 ${dashboard ? metadata('_internal', 'splunk_web_access', 'web') : `${metadata('_internal', 'scheduler', 'scheduler')}\n${metadata('_audit', 'audittrail', 'audit')}`}
-| fields kind account week hits last_seen stream first last`;
+| fields kind account week hits last_seen stream first last${window ? ' hours events' : ''}`;
 }
 
 export function buildObjectUsage(scope: ObjectUsageScope, windowDays: UsageWindowDays, end: number, notBefore: number,
@@ -90,7 +96,7 @@ export function buildObjectUsage(scope: ObjectUsageScope, windowDays: UsageWindo
         const matches = raw.filter(entry => entry.kind === 'source' && entry.stream === stream);
         const first = matches.length === 1 ? time(matches[0].first) : null;
         const last = matches.length === 1 ? time(matches[0].last) : null;
-        return { label, first, last };
+        return { stream, label, first, last };
     });
     const accounts = [...new Set([...rows.values()].map(row => row.account))];
     return { objectId: scope.object.objectId, scanId: scope.scanId, windowDays, start, end, notBefore, kinds, rows: [...rows.values()],

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.28.0 — 2026-12-13 (build 145)
+
+- In Explorer → Removal impact, **Access & Entitlements** compares one
+  shared object's current read paths with 30, 90 or 180 days of direct
+  observations. Trace object and app grants through role imports and
+  distinguish scheduled jobs from other activity.
+- Filter by account, role or evidence. Missing proof is not denial or
+  inactivity. Comparisons are on demand only and do not change permissions,
+  saved evidence, removal scores or decisions.
+- Exclude ambiguous legacy audit names extracted from the text of a
+  search about a saved search. Repeating an investigation should not
+  generate apparent usage. Existing saved results are not rewritten.
+
 ## 1.27.0 — 2026-12-13 (build 142)
 
 - **User Activity** compares shared objects across up to three selected apps

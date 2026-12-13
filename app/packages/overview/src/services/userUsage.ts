@@ -1,11 +1,11 @@
-import { coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
+import { auditNameGuard, coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
 import type { ContentObject, UsageActivityKind, UsageCoverage, UsageWindowDays, UserUsageReport } from '../types';
 
 export const USER_USAGE_ROW_CAP = 4000;
 export const USER_USAGE_APP = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
 export const userUsageKinds = ['dashboard_view', 'saved_search_execution'] as const;
 export type UsageRow = Record<string, unknown>;
-export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null; updated?: string }[];
+export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null; updated?: string; readRoles?: unknown }[];
 export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
 export const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
 
@@ -51,6 +51,7 @@ export function userUsageQuery(kind: UsageActivityKind, app: string, start: numb
 ${scopeNamed}
 | stats count as hits min(_time) as firstHit max(_time) as seen by activity_app activity_name activity_user` :
         `search index=_audit sourcetype=audittrail action=search savedsearch_name=* (app=${scope} OR search_app=${scope})
+${auditNameGuard}
 | eval activity_app=coalesce(app, search_app), activity_name=savedsearch_name, activity_user=user, job=coalesce(search_id,sid)
 | where isnull(app) OR isnull(search_app) OR app=search_app
 ${scopeNamed} AND activity_name!="*" AND lower(activity_name)!="unknown" AND len(job)>0

@@ -312,6 +312,7 @@ function ContentHygieneWorkspace({
                     onDeleteReview={handleDeleteReview}
                     onLocationChange={onExplorerLocationChange}
                     readObjectUsage={access.canCollect ? inventoryClient.readObjectUsage : undefined}
+                    readEntitlements={access.canCollect ? inventoryClient.readEntitlements : undefined}
                     readDownstreamUsage={access.canCollect ? inventoryClient.readDownstreamUsage : undefined}
                     savedScanError={savedDependencyScan !== null ? snapshotLoadError : undefined}
                 />
