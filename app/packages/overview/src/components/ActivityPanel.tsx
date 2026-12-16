@@ -11,6 +11,7 @@ import { UsageExplorerParams, viewPath } from '../utils/navigation';
 import { CellLabel, Filters, Results } from './InvestigationPerspective';
 import { ResultPagination } from './ResultPagination';
 import { RoleActivity } from './RoleActivity';
+import { ContinuityPanel } from './ContinuityPanel';
 import { useEphemeralUsage } from './useEphemeralUsage';
 
 const pageSize = 12;
@@ -38,8 +39,9 @@ function scheduleLabel(item: OwnedObject) {
     return item.enabled ? 'Enabled' : 'Disabled';
 }
 
-function AccountBrief({ report, selected, data, open }: {
+function AccountBrief({ report, selected, data, open, readContinuity }: {
     report: ActivityReport; selected: string; data: ReturnType<typeof activitySummary>; open?: Open;
+    readContinuity?: InventoryClient['readContinuity'];
 }) {
     const [page, setPage] = useState(0);
     const account = report.directory.get(selected);
@@ -64,6 +66,11 @@ function AccountBrief({ report, selected, data, open }: {
             A lock can be temporary. An exact account name does not prove the same person held it throughout.</SmallText>
         {!data.objects.length ? <InlineNotice>No verified activity for this account in the selected apps and window.
             Check coverage before drawing conclusions. This does not mean the account is inactive.</InlineNotice> : null}
+        {readContinuity && report.apps.length === 1 ? <ContinuityPanel
+            scope={{ app: report.apps[0], account: selected, scanId: report.scanId, days: report.days, end: report.end }}
+            read={readContinuity} renderLink={item => <ObjectLink item={item} scanId={report.scanId} open={open} />} /> : null}
+        {readContinuity && report.apps.length > 1 ?
+            <SmallText>Choose one app and reload activity to check retirement impact for this account.</SmallText> : null}
         {owned.length ? <details open={!data.objects.length}>
             <summary>Owned objects at scan ({owned.length})</summary>
             <SmallText>{report.scanCompleted ? `Scan: ${new Date(report.scanCompleted).toLocaleString()}. ` : ''}
@@ -99,7 +106,9 @@ function Evidence({ report }: { report: ActivityReport }) {
     </>;
 }
 
-function ActivityResults({ report, openExplorer }: { report: ActivityReport; openExplorer?: Open }) {
+function ActivityResults({ report, openExplorer, readContinuity }: {
+    report: ActivityReport; openExplorer?: Open; readContinuity?: InventoryClient['readContinuity'];
+}) {
     const { names, observed } = useMemo(() => accountChoices(report), [report]);
     const [pivot, setPivot] = useState<Pivot>(names.length ? 'account' : 'role');
     const [selected, setSelected] = useState('');
@@ -168,7 +177,8 @@ function ActivityResults({ report, openExplorer }: { report: ActivityReport; ope
                     investigate={account => switchTo(account, 'account')} /> : null}
                 {byRole && selected && !data.role && !data.objects.length ?
                     <InlineNotice>No verified observations for visible direct assignments. This does not establish inactivity.</InlineNotice> : null}
-                {selected && !byRole ? <AccountBrief key={selected} report={report} selected={selected} data={data} open={openExplorer} /> : null}
+                {selected && !byRole ? <AccountBrief key={selected} report={report} selected={selected} data={data}
+                    open={openExplorer} readContinuity={readContinuity} /> : null}
             </div>
             {selected && data.objects.length ? <>
                 <h3>{data.objects.length} {data.objects.length === 1 ? 'object' : 'objects'} across {data.apps} {data.apps === 1 ? 'app' : 'apps'}</h3>
@@ -213,11 +223,12 @@ function ActivityResults({ report, openExplorer }: { report: ActivityReport; ope
 }
 
 interface Props {
+    readContinuity?: InventoryClient['readContinuity'];
     apps: string[]; initialApp: string; scanId: string;
     read: NonNullable<InventoryClient['readActivity']>; openExplorer?: Open;
 }
 
-export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer }: Props) {
+export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer, readContinuity }: Props) {
     const supported = apps.filter(app => USER_USAGE_APP.test(app));
     const [saved] = useState(() => readInvestigationHistory<{ apps: string[]; days: UsageWindowDays; scanId: string }>('activityScope'));
     const [selected, setSelected] = useState<string[]>(() => {
@@ -281,6 +292,6 @@ export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer }: 
         {supported.length !== apps.length ? <InlineNotice>{apps.length - supported.length} apps have unsupported identifiers.</InlineNotice> : null}
         {busy ? <SmallText role="status">Checking the saved inventory, current assignments and activity sources…</SmallText> : null}
         {failed ? <InlineNotice role="alert">Could not verify activity. Check your operator and all-object permissions, or reopen Overview if the scan changed.</InlineNotice> : null}
-        {result ? <ActivityResults report={result} openExplorer={openExplorer} /> : null}
+        {result ? <ActivityResults report={result} openExplorer={openExplorer} readContinuity={readContinuity} /> : null}
     </>;
 }

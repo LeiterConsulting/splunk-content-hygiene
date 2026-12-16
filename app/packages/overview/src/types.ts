@@ -1,5 +1,6 @@
 import type { DownstreamReport, DownstreamScope } from './services/downstreamUsage';
 import type { ActivityReport } from './services/activity';
+import type { ContinuityReport, ContinuityScope } from './services/continuity';
 import type { Entitlements } from './services/entitlements';
 
 export type AppPage =
@@ -581,6 +582,7 @@ export interface InventoryClient {
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     readActivity?: (apps: string[], scanId: string, days: UsageWindowDays, signal: AbortSignal) => Promise<ActivityReport>;
+    readContinuity?: (scope: ContinuityScope, signal: AbortSignal) => Promise<ContinuityReport>;
     readObjectUsage?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<ObjectUsageReport>;
     readEntitlements?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<Entitlements>;
     readDownstreamUsage?: (scope: DownstreamScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<DownstreamReport>;

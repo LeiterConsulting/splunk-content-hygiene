@@ -143,6 +143,23 @@ a missing directory nor unavailable telemetry removes the saved ownership list.
 App selection, scan and duration can survive Back, but not the pivot identity,
 results or named filters. No new storage, review actions, exports or permissions.
 
+### Ownership continuity (1.31.0)
+
+Only the one-app account action requests the exact saved dependency graph.
+It intersects app/global ownership with current listings by type, app,
+canonical name, owner and sharing. Changes or gaps in the definition check
+withhold observations. Live-only schedules are flagged without inventing
+saved paths. Other content types retain scan-time ownership.
+
+A breadth-first walk covers 50 prioritized roots, three hops, 20,000 incoming
+edge visits and 500 supported paths. It excludes unresolved, duplicate-ID,
+ownership, containment and out-of-scope edges. One path per root and supported
+dependent is annotated with saved caller context. Activity uses the existing
+downstream queries for up to 24 unique verified objects, schedules first.
+At most two aggregate searches reuse the parent window end; no account filter
+is applied. Neither paths nor aggregate results enter review or scan storage.
+The check is cancelled on exit. Changing the account discards its results.
+
 ## Dependency analysis
 
 The parser recognizes explicit saved-search references in dashboards and

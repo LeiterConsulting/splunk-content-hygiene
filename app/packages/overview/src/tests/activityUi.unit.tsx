@@ -7,7 +7,8 @@ import { OwnershipPage } from '../pages/OwnershipPage';
 import { ActivityPanel } from '../components/ActivityPanel';
 import { OverviewWorkspace } from '../components/OverviewWorkspace';
 import type { ActivityReport } from '../services/activity';
-import { object, snapshot } from './milestoneFixtures';
+import { planContinuity } from '../services/continuity';
+import { edge, object, snapshot } from './milestoneFixtures';
 
 const data = snapshot([object('first', 'Dashboard'), { ...object('next', 'Report'), app: 'second' }]);
 const time = Date.parse('2026-12-07T00:00:00Z') / 1000;
@@ -136,6 +137,46 @@ test('a named shared owner absent from scan directory is a check, not a disabled
     expect(screen.getByText('Directory evidence: Not returned by directory')).toBeVisible();
     expect(screen.getByText(/Check visibility and scan coverage/)).toBeVisible();
     expect(screen.queryByText(/account is disabled/)).not.toBeInTheDocument();
+}, 20000);
+
+test.each(['light', 'dark'] as const)('retirement checks are opt-in, scoped and discarded on exit in %s', async colorScheme => {
+    const user = userEvent.setup();
+    const open = jest.fn();
+    const owned = { ...object('quiet-report', 'Report'), scheduled: true, owner: first.account };
+    const scope = { scanId: report.scanId, account: first.account, end: report.end, app: 'example', days: report.days };
+    const plan = planContinuity(scope, snapshot([owned, object('linked-view', 'Dashboard')], [edge('linked-view', owned.objectId)]), {
+        dashboards: [], searches: [{ name: owned.name, app: 'example', sharing: 'app', owner: first.account, scheduled: true, disabled: false }],
+    });
+    const result = plan.finish([], false);
+    const check = jest.fn().mockResolvedValue(result);
+    read.mockResolvedValue({ ...report, apps: ['example'], rows: [], ownership: new Map([[first.account, [owned]]]) });
+    render(<SplunkThemeProvider family="enterprise" colorScheme={colorScheme}>
+        <ActivityPanel apps={report.apps} initialApp="example" scanId={report.scanId} read={read} readContinuity={check} openExplorer={open} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load activity' }));
+    await userPick(user, 'Account', first.account);
+    expect(check).not.toHaveBeenCalled();
+    const button = () => screen.getByRole('button', { name: 'Check retirement impact' });
+    button().focus();
+    await user.keyboard('{Enter}');
+    expect(check).toHaveBeenCalledWith(scope, expect.any(AbortSignal));
+    const handoff = within(await screen.findByRole('region', { name: 'Handoff priorities' }));
+    expect(handoff.getByText('Schedule enabled')).toBeVisible();
+    expect(screen.getByText(/Scheduled reports and alerts may stop/)).toBeVisible();
+    expect(handoff.getByText(/Saved path: linked-view → quiet-report/)).toBeVisible();
+    await user.click(handoff.getByRole('link', { name: 'linked-view' }));
+    expect(open).toHaveBeenCalledWith({ object: 'linked-view', scan: scope.scanId, evidenceScan: '1', tab: 'object' });
+    await user.click(screen.getByRole('button', { name: 'Close retirement check' }));
+    check.mockResolvedValueOnce({ ...result, account: 'different' });
+    await user.click(button());
+    expect(await screen.findByText(/Could not verify this check/)).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Handoff priorities' })).not.toBeInTheDocument();
+    check.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(button());
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(check.mock.calls[2][1].aborted).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Ownership continuity' })).not.toBeInTheDocument();
+    expect(JSON.stringify([window.history.state, { ...localStorage, ...sessionStorage }])).not.toMatch(/fixture-person|linked-view/);
 }, 20000);
 
 test.each(['light', 'dark'] as const)('quiet accounts and unmatched owners are investigable without inferring usage in %s', async colorScheme => {

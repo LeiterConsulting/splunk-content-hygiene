@@ -85,6 +85,21 @@ target. **Export selected target** includes every captured reference for it;
 can have several references. Use **Show other references** in Explorer to
 remove the exact-reference filter while staying on the saved scan.
 
+## Retirement impact is missing or the schedule counts differ
+
+Select one app in **User Activity**, load activity and choose an account.
+The account summary shows ownership **at scan time**. **Check retirement
+impact** reads live listings separately. A change of owner, disabled schedule,
+missing flag, conflicting name or limited catalog can change the count.
+Check any additional live schedules in Splunk: the saved graph cannot supply
+ownership paths for newly acquired content.
+
+An active dashboard can reference an object without proving that the
+reference ran. Conversely, missing timestamps, changed definitions or a
+short log window can leave activity unverified. Review **What this checks**
+and follow the object into Explorer. The check excludes private and cross-app
+paths and cannot establish that an account is safe to retire.
+
 ## User Activity has no roles or shows different counts from Usage by user
 
 In **Overview → User Activity**, select one to three apps and choose

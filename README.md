@@ -20,7 +20,14 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in [1.30.0 (build 148)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.30.0):** In **Overview → User Activity**, choose
+**New in [1.31.0 (build 149)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.31.0): What could stop working if an account is retired?**
+In **Overview → User Activity**, load one app, choose an account and select
+**[Check retirement impact](docs/USER_GUIDE.md#ownership-continuity-1310)**.
+Start with enabled schedules, then inspect dashboards and searches that
+depend on the account's shared objects. Observed use is across accounts.
+The check never reassigns content or certifies that retirement is safe.
+
+**Available since [1.30.0 (build 148)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.30.0):** In **Overview → User Activity**, choose
 one app, select **Load activity** and group by **Current role**. Inspect
 [direct assignments and role imports](docs/USER_GUIDE.md#role-activity-1300),
 even when there are no matching observations. Open an account or follow an
@@ -77,16 +84,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.30.0 build 148** was tested on Enterprise
-**10.2.8 and 10.4.4** in Light and Dark, including [role activity](docs/COMPATIBILITY.md#1300-role-activity).
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.30.0.
+head with healthy KV Store. **1.31.0 build 149** was tested on Enterprise
+**10.2.8 and 10.4.4** in Light and Dark, including [ownership continuity](docs/COMPATIBILITY.md#1310-ownership-continuity).
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.31.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.30.0. The gallery omits screens that
+The workflow is still available in 1.31.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)

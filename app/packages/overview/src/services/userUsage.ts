@@ -5,7 +5,8 @@ export const USER_USAGE_ROW_CAP = 4000;
 export const USER_USAGE_APP = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
 export const userUsageKinds = ['dashboard_view', 'saved_search_execution'] as const;
 export type UsageRow = Record<string, unknown>;
-export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null; updated?: string; readRoles?: unknown }[];
+export type UsageCatalog = { name: string; app: string; sharing: string; owner: string | null; updated?: string;
+    readRoles?: unknown; scheduled?: boolean; disabled?: boolean }[];
 export type UsageTelemetry = { results?: UsageRow[]; messages?: Array<{ type?: string }> };
 export const inventoryOwner = (owner: string | null): string | null => !owner || ['nobody', 'system'].includes(owner) ? null : owner;
 

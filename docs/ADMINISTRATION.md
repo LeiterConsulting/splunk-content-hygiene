@@ -75,6 +75,13 @@ A missing app catalog
 withholds affected objects. Account and role selections never enter
 investigation history, exports, app diagnostics or the shared usage overlay.
 
+**Check retirement impact** rechecks the same permissions for one app and
+reads the selected saved graph. Current listings come from `data/ui/views`
+and `saved/searches`, including `is_scheduled` and `disabled` for searches.
+The check uses at most two more fixed one-shot searches. Results group
+observations by object, not person. No reassignment, role change, schedule
+edit, review write or new collection is involved.
+
 Explorer’s **Who uses this?** uses the same permission boundary for one exact
 shared object. It uses successful scheduler records as corroboration for
 scheduled jobs and never treats a skipped run as a success. It does not widen

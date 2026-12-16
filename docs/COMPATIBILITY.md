@@ -27,10 +27,21 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.30.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.30.0 build 148](#1300-role-activity): Role activity in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.30.0 build 148](#1300-role-activity): Role activity in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.30.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.31.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.31.0 build 149](#1310-ownership-continuity): Ownership continuity in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.31.0 build 149](#1310-ownership-continuity): Ownership continuity in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.31.0. |
+
+### 1.31.0 ownership continuity
+
+Build 149 was installed over 1.30.0 on standalone Splunk Enterprise 10.2.8
+and 10.4.4. Both native themes passed the one-app, 30-day retirement check,
+including keyboard activation, the 720-pixel layout, saved paths, same-scan
+Explorer navigation and Back without restoring named results. Across these
+checks the evidence included an enabled schedule with successful jobs,
+dependents with observed activity and links with unverified activity.
+The same archive ran on both versions. Existing app collections matched
+before and after; neither instance required a restart.
 
 ### 1.30.0 role activity
 

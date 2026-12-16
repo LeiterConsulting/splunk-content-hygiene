@@ -83,6 +83,7 @@ or load named account activity.
 | Start with | Open | What the results mean |
 | --- | --- | --- |
 | An account or role | Overview → [User Activity](#user-activity) | Compare directory details, saved ownership and weekly activity. Choose one app for direct and imported roles; two or three for direct assignments only. |
+| An account being retired | User Activity → one app → Account → [Check retirement impact](#ownership-continuity-1310) | Prioritize enabled schedules and saved dependencies with observed use. |
 | One app | App inventory → [Usage by user](#usage-by-user) | Observed accounts and objects, with a current-role filter. Named jobs can include attempts. |
 | One object’s permissions | Removal impact → [Access & Entitlements](#access-and-entitlements) | Current object and app read paths, including inherited grants, compared with observed accounts. |
 | One object’s history | Removal impact → [Who uses this?](#who-uses-this) | Weekly direct observations. For saved searches, reports and alerts, a separate table shows roles recorded at event time when verified. |
@@ -245,6 +246,38 @@ Read the three sources separately:
   An account need not own the objects it appears against. A dash means no
   verified observation, not inactivity. Check source coverage and withheld
   rows. The same account name may have belonged to different people over time.
+
+### Ownership continuity (1.31.0)
+
+In **Overview → User Activity**, select **one app**, choose 30, 90 or 180
+days and **Load activity**. Choose an **Account**, even one with no observed
+use, then select **Check retirement impact**. This second, read-only check
+uses the same saved scan and time window. No account is disabled or changed.
+
+1. **Review enabled schedules first.** Compare the saved owner with the live
+   listing. A schedule can be enabled without a recorded success.
+   [Splunk documents why orphaned reports may stop running](https://help.splunk.com/en/splunk-enterprise/manage-knowledge-objects/knowledge-management-manual/10.2/get-started-with-knowledge-objects/manage-orphaned-knowledge-objects).
+   Identify a replacement with the right search and data access. Plan to
+   verify the next run and any alert delivery. Review additional live
+   schedules outside the saved set separately in Splunk.
+2. **Expand Saved paths and activity.** Read each path from the dependent
+   to the owned object. For example, a dashboard might use a macro owned
+   by the retiring account. Requests for that dashboard count even when
+   other accounts made them. Only dashboard requests and successful
+   scheduled jobs qualify as observed use. Jobs of unverified origin do
+   not. The total counts each dependent once across paths.
+3. **Open either object in Explorer** to investigate the saved link.
+   A request does not prove that a specific panel ran. A possible path
+   needs additional context. Even a confirmed owner and an active dependent
+   do not prove a future outage. Back restores the scope, not named results.
+
+The check follows one shortest saved path per dependent per root, within
+one app and up to three links. It prioritizes 50 shared objects and checks
+activity for up to 24 unique dashboards and searches, schedules first.
+Only dashboards and saved searches (including reports and alerts) have
+live ownership checks. Other object types show scan-time ownership only.
+Check private objects, other apps, dynamic references and any reported
+omissions separately. A blank list is not clearance to retire an account.
 
 ## Usage by user
 

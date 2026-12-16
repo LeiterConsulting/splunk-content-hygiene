@@ -83,6 +83,13 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.31.0
+
+Preserve the existing KV Store. No migration, permission changes or fresh
+scan are required. Use **Overview → User Activity** with one app and an
+account to [check retirement impact](USER_GUIDE.md#ownership-continuity-1310).
+Older saved links do not establish current ownership or current activity.
+
 ### Upgrading to 1.30.0
 
 Keep the existing KV Store. No new role, collection, scan or migration is

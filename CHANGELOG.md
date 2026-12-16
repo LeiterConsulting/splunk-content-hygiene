@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.31.0 — 2026-12-16 (build 149)
+
+- **Ownership continuity:** choose one app and account in User Activity
+  and select **Check retirement impact**. Compare shared ownership at scan
+  time with current dashboard and search listings. Review enabled schedules,
+  successful scheduled jobs and links to dependents with observed use.
+- Follow a saved path into Explorer without carrying an account selection.
+  No identity-bearing results are cached or exported. No changes to saved
+  scans, review decisions, permissions or customer content.
+
 ## 1.30.0 — 2026-12-16 (build 148)
 
 - Investigate a current role in one app, including direct assignments and

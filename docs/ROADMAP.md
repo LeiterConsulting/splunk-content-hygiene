@@ -4,7 +4,7 @@ The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
 [Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
-in 1.30.0.
+in 1.31.0.
 
 ## 1. Evidence Integrity — 1.25.0
 
@@ -83,6 +83,13 @@ or visible import paths, deduplicating members and observations. Select roles
 independently of the activity limit. A partial result is not an inactivity
 finding. [Role activity](USER_GUIDE.md#role-activity-1300) compares observed
 account names, not historical membership or a simulation of permission changes.
+
+## Ownership continuity — 1.31.0
+
+Start [a retirement check](USER_GUIDE.md#ownership-continuity-1310) from
+one account in one app. Compare shared scan ownership with current schedules,
+then check saved dependents for observed use across accounts. Distinguish
+configuration, execution and paths. No account changes or automatic verdicts.
 
 ## Subsequent slices, in order
 

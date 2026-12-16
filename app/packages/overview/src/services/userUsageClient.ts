@@ -48,10 +48,18 @@ const identity = (entry: Entry): UsageCatalog[number] => {
     return { name: entry.name, app: acl.app, sharing: acl.sharing, owner: typeof acl.owner === 'string' ? acl.owner : null,
         updated: entry.updated, readRoles: readPermissions(entry) };
 };
-export const readUsageCatalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal): Promise<ReturnType<typeof identity>[]> => {
+export const readUsageCatalog = async (kind: UsageActivityKind, app: string, signal: AbortSignal, schedules = false): Promise<UsageCatalog> => {
+    const scheduleFields = schedules && kind === 'saved_search_execution' ? ['is_scheduled', 'disabled'] : [];
     const entries = await readEntries(kind === 'dashboard_view' ? 'data/ui/views' : 'saved/searches', { owner: '-', app },
-        entry => { const { name, app: scope, owner, sharing } = identity(entry); return JSON.stringify([name, scope, owner, sharing]); }, ['name', 'eai:acl', 'updated'], signal);
-    return entries.map(identity);
+        entry => { const { name, app: scope, owner, sharing } = identity(entry); return JSON.stringify([name, scope, owner, sharing]); },
+        ['name', 'eai:acl', 'updated', ...scheduleFields], signal);
+    return entries.map(entry => {
+        const item = identity(entry);
+        if (!scheduleFields.length) { return item; }
+        const { is_scheduled: scheduled, disabled } = entry.content ?? {};
+        return { ...item, scheduled: typeof scheduled === 'boolean' ? scheduled : undefined,
+            disabled: typeof disabled === 'boolean' ? disabled : undefined };
+    });
 };
 
 export async function readUsageTelemetry(search: string, earliest: number, latest: number, signal: AbortSignal): Promise<UsageTelemetry> {

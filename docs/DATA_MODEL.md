@@ -32,7 +32,7 @@ stable. Indexes are built once per scan. A compact freshness comparison uses thi
 object evidence; Library also loads the integrity-checked cached edge collection
 for its separate on-demand dependency-path investigations (from 1.14).
 
-New scans in 1.30.0 use evidence version 2 with coverage policy
+New scans in 1.31.0 use evidence version 2 with coverage policy
 `shared-static-v10`. The record format and the coverage policy are separate:
 the reader accepts policies v1–v10. Version 2 records four independently
 fingerprinted coverage dimensions: returned configuration, returned ACL,
@@ -213,7 +213,7 @@ The compact receipt is validated on cache read without repeating the product
 automaton or reconstructing the graph. Existing provenance/export/freshness
 digests include it. Version 1.10 introduced `props_domains: 1.0.0`,
 `props_domain_*` edge counters and policy `shared-static-v9`. Current
-1.30.0 scans retain that domain marker with `field_lineage: 1.4.0`,
+1.31.0 scans retain that domain marker with `field_lineage: 1.4.0`,
 `dependency_analysis: 1.11.1` and policy `shared-static-v10`. The collector
 does not write reviews, review revisions or app-policy revisions.
 

@@ -1,18 +1,19 @@
 # Screenshot gallery
 
-**Current release: [1.30.0 build 148](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.30.0).**
-The captures below are versioned examples, not screenshots of build 148.
+**Current release: [1.31.0 build 149](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.31.0).**
+The captures below are versioned examples, not screenshots of build 149.
 Use the [activity view guide](USER_GUIDE.md#choose-an-activity-view) for
-current navigation and the [compatibility matrix](COMPATIBILITY.md#1300-role-activity)
+current navigation and the [compatibility matrix](COMPATIBILITY.md#1310-ownership-continuity)
 for the Light and Dark checks on this build.
 
 ## Unresolved-reference walkthrough (1.20.0 build 131)
 
-The [Access & Entitlements](USER_GUIDE.md#access-and-entitlements),
+The [Ownership continuity](USER_GUIDE.md#ownership-continuity-1310),
+[Access & Entitlements](USER_GUIDE.md#access-and-entitlements),
 [User Activity](USER_GUIDE.md#user-activity), [Usage by user](USER_GUIDE.md#usage-by-user)
 and [Who uses this?](USER_GUIDE.md#who-uses-this)
 views are not pictured because they can show named activity. The
-unresolved-reference workflow below is also available in 1.30.0. For the
+unresolved-reference workflow below is also available in 1.31.0. For the
 Overview choices, see [Investigation perspectives](USER_GUIDE.md#investigation-perspectives).
 
 **App inventory → Unresolved references → By target**, captured in Splunk

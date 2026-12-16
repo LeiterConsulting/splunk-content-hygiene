@@ -42,6 +42,15 @@ export async function readDownstreamUsage(scope: DownstreamScope, days: UsageWin
         await Promise.all(pending.slice(offset, offset + 4).map(verify));
     }
     if (signal.aborted) { throw new Error('Activity read cancelled.'); }
+    const activity = await readVerifiedActivity(verified, start, end, signal);
+    activity.rows.forEach(row => outcomes.set(row.objectId, row));
+    return { scanId, days, start, end, rows: candidates.map(object => outcomes.get(object.objectId)!),
+        sources: activity.sources, limited: activity.limited };
+}
+
+// Callers have already checked the operator, exact inventory and live identities.
+export async function readVerifiedActivity(verified: VerifiedDependent[], start: number, end: number, signal: AbortSignal) {
+    if (signal.aborted) { throw new Error('Activity read cancelled.'); }
     const types: UsageActivityKind[] = ['dashboard_view', 'saved_search_execution'];
     const responses = await Promise.all(types.map(async type => {
         const batch = verified.filter(item => objectUsageType(item.scope.object) === type).sort((a, b) => a.slot - b.slot);
@@ -55,7 +64,6 @@ export async function readDownstreamUsage(scope: DownstreamScope, days: UsageWin
         }
     }));
     if (signal.aborted) { throw new Error('Activity read cancelled.'); }
-    responses.forEach(response => response?.objects.forEach(row => outcomes.set(row.objectId, row)));
-    return { scanId, days, start, end, rows: candidates.map(object => outcomes.get(object.objectId)!),
+    return { rows: responses.flatMap(response => response?.objects ?? []),
         sources: responses.flatMap(response => response?.sources ?? []), limited: responses.some(response => response?.limited) };
 }
