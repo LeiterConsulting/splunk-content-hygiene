@@ -2,7 +2,8 @@ import type { ObjectUsageKind, ObjectUsageReport, UsageCoverage, UsageWindowDays
 import type { UsageTelemetry } from './userUsage';
 import { readHours, sourceCoverageForWindow } from './usageCoverage';
 
-export interface AccessRole { name: string; imports: string[] | null; bypass: boolean }
+export interface RoleImports { name: string; imports: string[] | null }
+export interface AccessRole extends RoleImports { bypass: boolean }
 export interface AccessUser { name: string; assigned: string[] | null; locked: boolean | null }
 export interface AccessRules {
     object: string[] | null; app: string[] | null; disabled: boolean | null;
@@ -36,7 +37,7 @@ export function roleNames(input: unknown, everyone = false): string[] | null {
 // once per rule, even in a diamond or cycle. Store one shortest proof, not
 // every possible path for each directory account.
 const maxDepth = 32;
-function grantResolver(roles: AccessRole[]) {
+export function roleImportGraph(roles: RoleImports[]) {
     const visible = new Set(roles.map(role => role.name));
     const children = new Map<string, string[]>();
     let incomplete = false;
@@ -63,6 +64,17 @@ function grantResolver(roles: AccessRole[]) {
                 }
             }
         }
+        return proofs;
+    };
+    return { visible, paths, incomplete: () => incomplete };
+}
+
+function grantResolver(roles: AccessRole[]) {
+    const graph = roleImportGraph(roles);
+    const { visible } = graph;
+    let incomplete = false;
+    const paths = (roots: string[]) => {
+        const proofs = graph.paths(roots);
         return (assigned: string[]) => {
             let path: string[] | null = null;
             for (let i = 0; i < assigned.length; i += 1) {
@@ -88,7 +100,7 @@ function grantResolver(roles: AccessRole[]) {
             return bypass ? { kind: 'administrative', path: bypass } : null;
         };
     };
-    return { rule, incomplete: () => incomplete };
+    return { rule, incomplete: () => incomplete || graph.incomplete() };
 }
 
 const iso = (n: number) => new Date(n * 1000).toISOString();

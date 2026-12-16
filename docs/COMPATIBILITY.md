@@ -27,10 +27,22 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.29.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.29.0 build 147](#1290-account-investigation): Account investigation in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.29.0 build 147](#1290-account-investigation): Account investigation in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.29.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.30.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.30.0 build 148](#1300-role-activity): Role activity in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.30.0 build 148](#1300-role-activity): Role activity in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.30.0. |
+
+### 1.30.0 role activity
+
+Build 148 was installed over 1.29.0 on standalone Splunk Enterprise
+10.2.8 and 10.4.4. Both native themes passed a one-app, 30-day workflow:
+direct, import-only and empty membership, member drill-down and return,
+weekly detail, keyboard controls, narrow layout and same-scan Explorer Back.
+Neither Back nor selecting a member repeated the searches. Original themes
+were restored; counts and digests for all 11 app collections matched.
+Separate service checks compared visible membership and totals for 30, 90
+and 180 days. Source coverage was partial. Truncation, cycles and successful
+scheduled-job attribution were exercised with synthetic regression cases.
 
 ### 1.29.0 account investigation
 

@@ -67,8 +67,11 @@ than being interpreted as no roles. Named search jobs currently use the legacy
 one to three apps from a single inventory. It reads the visible user
 directory for current direct roles, lock state and last successful login.
 It checks Web requests, legacy audit and successful scheduler jobs.
-A directory failure disables role grouping without removing saved owners
-or verified account observations. A missing app catalog
+For one app it also reads names and `imported_roles` from
+`authorization/roles` under the caller's existing permissions. Failure of
+that read leaves direct assignments available. A user-directory failure
+prevents member attribution without removing saved owners or observed names.
+A missing app catalog
 withholds affected objects. Account and role selections never enter
 investigation history, exports, app diagnostics or the shared usage overlay.
 

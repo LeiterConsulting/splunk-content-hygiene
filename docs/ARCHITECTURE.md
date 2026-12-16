@@ -114,7 +114,7 @@ search text before counting jobs. This deliberately withholds ambiguous
 rows, including real searches that analyze those fields. Scheduler records
 and structured event-role reads do not depend on that extraction.
 
-### User Activity (1.27.0; account investigation in 1.29.0)
+### User Activity (1.27.0; accounts in 1.29.0, role activity in 1.30.0)
 
 The operator-only fourth perspective requests no named evidence until Load.
 It rechecks the caller, saved scan, app scope and current catalogs, then
@@ -126,8 +126,15 @@ The shared attribution check also applies to one-app account reports,
 Explorer and downstream usage. A changed definition or an observation before
 the verified version cannot be credited to the current shared object.
 
-The panel derives UTC weeks and distinct account counts in memory. Current
-role counts include only visible direct assignments for roles with observations.
+The panel derives UTC weeks and distinct account counts in memory. Visible
+direct assignments populate the picker independently of activity truncation.
+For a single app, a paged read of role names and imports also includes
+unassigned roles. The panel walks the visible reverse import graph once per
+selection using the same 32-role bound as Access & Entitlements. Membership
+is keyed by exact account name; overlapping import paths never multiply jobs.
+Missing imports limit the evidence, not the available direct assignments.
+Multiple apps keep direct grouping only. No identity is sent to a telemetry
+query and there is no separate query for each role, member or object.
 The account selector unions exact names from observations, saved shared owners
 in scope and the current visible directory. Only the live directory request
 adds `last_successful_login`; the panel accepts positive integer epoch seconds

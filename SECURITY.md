@@ -64,6 +64,8 @@ and appropriate source access. **User Activity**, **Usage by user** and
 **Who uses this?** display observed accounts. **User Activity** also lists
 visible accounts without observations and shared scan owners. It shows
 current direct roles, the lock flag and last successful login when returned.
+Single-app role investigations also read visible role imports. Today's
+membership is not evidence of historical authorization.
 These live details, including login timestamps, are not saved. **Access & Entitlements** can
 also display visible directory accounts with no observations, lock status,
 current assignments and role import paths. Treat the entire panel as sensitive.

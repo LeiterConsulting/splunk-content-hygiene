@@ -4,7 +4,7 @@ The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
 [Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
-in 1.29.0.
+in 1.30.0.
 
 ## 1. Evidence Integrity — 1.25.0
 
@@ -75,6 +75,14 @@ even without verified observations. Keep present directory evidence, the
 last reported login, ownership at scan time and job activity distinct.
 See [Account investigation](USER_GUIDE.md#account-investigation-1290).
 This is a starting point for ownership handoffs, not an offboarding verdict.
+
+## Role activity and evidence accuracy — 1.30.0
+
+Choose one app and a current role. Include accounts with direct assignments
+or visible import paths, deduplicating members and observations. Select roles
+independently of the activity limit. A partial result is not an inactivity
+finding. [Role activity](USER_GUIDE.md#role-activity-1300) compares observed
+account names, not historical membership or a simulation of permission changes.
 
 ## Subsequent slices, in order
 

@@ -83,6 +83,13 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.30.0
+
+Keep the existing KV Store. No new role, collection, scan or migration is
+required. Open **Overview → User Activity** and load one app to check
+[role activity](USER_GUIDE.md#role-activity-1300). Without visibility of
+the role catalog, only verified direct assignments are available.
+
 ### Upgrading to 1.29.0
 
 No migration, new role, login history collection or fresh scan is required.

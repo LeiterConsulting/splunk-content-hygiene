@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ButtonRow, Card, CardBody, CardHeader, CardTitle, FactGrid, FilterField, InlineNotice, Input, RowButton, Select, SmallText, StyledButton, Table } from '../AppStyles';
-import { accountChoices, activitySummary, APP_LIMIT, validApps } from '../services/activity';
+import { accountChoices, activityLimited, activitySummary, APP_LIMIT, validApps } from '../services/activity';
 import type { ActivityReport, Pivot } from '../services/activity';
 import type { OwnedObject } from '../services/accountEvidence';
 import { hourlyDetail } from '../services/usageCoverage';
@@ -10,6 +10,7 @@ import { readInvestigationHistory, useInvestigationHistory } from '../utils/inve
 import { UsageExplorerParams, viewPath } from '../utils/navigation';
 import { CellLabel, Filters, Results } from './InvestigationPerspective';
 import { ResultPagination } from './ResultPagination';
+import { RoleActivity } from './RoleActivity';
 import { useEphemeralUsage } from './useEphemeralUsage';
 
 const pageSize = 12;
@@ -63,7 +64,6 @@ function AccountBrief({ report, selected, data, open }: {
             A lock can be temporary. An exact account name does not prove the same person held it throughout.</SmallText>
         {!data.objects.length ? <InlineNotice>No verified activity for this account in the selected apps and window.
             Check coverage before drawing conclusions. This does not mean the account is inactive.</InlineNotice> : null}
-        {report.scanLimited ? <InlineNotice>The saved inventory has limits or warnings. Ownership may be incomplete.</InlineNotice> : null}
         {owned.length ? <details open={!data.objects.length}>
             <summary>Owned objects at scan ({owned.length})</summary>
             <SmallText>{report.scanCompleted ? `Scan: ${new Date(report.scanCompleted).toLocaleString()}. ` : ''}
@@ -82,34 +82,47 @@ function AccountBrief({ report, selected, data, open }: {
 }
 
 function Evidence({ report }: { report: ActivityReport }) {
-    const gaps = report.sources.some(source => source.coverage !== 'complete') || report.limited || report.omitted > 0 || report.missing.length > 0;
-    return <details>
-        <summary>{gaps ? 'Limited evidence' : 'Hourly checks passed'} · {report.omitted.toLocaleString()} rows withheld · Check coverage</summary>
-        <SmallText>{timestamp(report.start)} – {timestamp(report.end)} UTC. Source hours do not verify individual objects.</SmallText>
-        <ul>{report.sources.map(source => <li key={source.stream}>{sources[source.stream]}: {coverage[source.coverage]}
-            {' · '}{hourlyDetail(iso(report.start), iso(report.end), source.hours)}</li>)}</ul>
-        {report.missing.length ? <p>Catalog unavailable: {report.missing.join(', ')}.</p> : null}
-        {report.omitted ? <p>{report.unmatched.toLocaleString()} rows had no matching shared object in the saved scan.
-            {' '}{(report.omitted - report.unmatched).toLocaleString()} others had changed, ambiguous or invalid evidence. Only verified shared objects are shown.</p> : null}
-        {report.limited ? <p>A search warning or row limit may hide observations. Try fewer apps or a shorter window.</p> : null}
-    </details>;
+    const gaps = activityLimited(report);
+    return <>
+        {report.limited ? <InlineNotice role="status">Partial results. A row limit or search warning may hide activity for entire accounts or roles.
+            Try a shorter window or check one object in Explorer → Who uses this?</InlineNotice> : null}
+        {report.scanLimited ? <InlineNotice>The saved scan has limits or warnings. Some objects or owners may be missing.</InlineNotice> : null}
+        <details>
+            <summary>{gaps ? 'Limited evidence' : 'Hourly checks passed'} · {report.omitted.toLocaleString()} rows withheld · Check coverage</summary>
+            <SmallText>{timestamp(report.start)} – {timestamp(report.end)} UTC. Source hours do not verify individual objects.</SmallText>
+            <ul>{report.sources.map(source => <li key={source.stream}>{sources[source.stream]}: {coverage[source.coverage]}
+                {' · '}{hourlyDetail(iso(report.start), iso(report.end), source.hours)}</li>)}</ul>
+            {report.missing.length ? <p>Catalog unavailable: {report.missing.join(', ')}.</p> : null}
+            {report.omitted ? <p>{report.unmatched.toLocaleString()} rows had no matching shared object in the saved scan.
+                {' '}{(report.omitted - report.unmatched).toLocaleString()} others had changed, ambiguous or invalid evidence. Only verified shared objects are shown.</p> : null}
+        </details>
+    </>;
 }
 
 function ActivityResults({ report, openExplorer }: { report: ActivityReport; openExplorer?: Open }) {
-    const [pivot, setPivot] = useState<Pivot>('account');
+    const { names, observed } = useMemo(() => accountChoices(report), [report]);
+    const [pivot, setPivot] = useState<Pivot>(names.length ? 'account' : 'role');
     const [selected, setSelected] = useState('');
     const [focus, setFocus] = useState('');
     const [page, setPage] = useState(0);
     const [filter, setFilter] = useState('');
-    const { names, observed } = useMemo(() => accountChoices(report), [report]);
+    const [returnRole, setReturnRole] = useState('');
+    const resultHeading = useRef<HTMLDivElement>(null);
     const roles = useMemo(() => [...report.members.keys()].sort(), [report]);
     const byRole = pivot === 'role';
     const choices = byRole ? roles : names;
     const matches = choices.filter(name => name.toLowerCase().includes(filter.trim().toLowerCase()));
     const options = matches.slice(0, 100);
+    if (selected && !options.includes(selected)) { options.splice(99, 1, selected); }
     const data = useMemo(() => activitySummary(report, pivot, selected, focus), [report, pivot, selected, focus]);
     const select = (value: string) => { setSelected(value); setFocus(''); setPage(0); };
-    const denominator = !report.incompleteDirectory && byRole ? ` of ${report.members.get(selected)} currently assigned` : '';
+    const switchTo = (value: string, next: Pivot) => {
+        setReturnRole(next === 'account' ? selected : '');
+        select(value); setPivot(next); setFilter('');
+        resultHeading.current?.focus();
+    };
+    const denominator = !activityLimited(report) && !report.incompleteDirectory && byRole && !data.role ?
+        ` of ${report.members.get(selected)} currently assigned` : '';
     const trendHeading = useRef<HTMLHeadingElement>(null);
     const trends = (id: string) => {
         setFocus(id);
@@ -124,30 +137,43 @@ function ActivityResults({ report, openExplorer }: { report: ActivityReport; ope
             <Evidence report={report} />
             <p>Dashboard requests don’t prove readership. Scheduled jobs show successful automation. Other named jobs may be automated or incomplete.
                 A dash means no verified observation, not zero use.</p>
-            {!names.length ? <InlineNotice>No directory accounts, shared owners or verified activity returned. Check coverage or change the scope.</InlineNotice> : <>
+            {!names.length && !roles.length ? <InlineNotice>No directory accounts, roles, shared owners or verified activity returned. Check coverage or change the scope.</InlineNotice> : <>
                 <Filters aria-label="Explore activity" onSubmit={event => event.preventDefault()}>
                     <FilterField>Group by<Select value={pivot} onChange={event => {
-                        select(''); setFilter(''); setPivot(event.currentTarget.value as Pivot);
+                        select(''); setFilter(''); setReturnRole(''); setPivot(event.currentTarget.value as Pivot);
                     }}>
-                        <option value="account">Account</option><option value="role" disabled={!roles.length}>Current role</option>
+                        <option value="account" disabled={!names.length}>Account</option><option value="role" disabled={!roles.length}>Current role</option>
                     </Select></FilterField>
                     {choices.length > 100 ? <FilterField>Filter names<Input type="search" autoComplete="off" value={filter}
-                        onChange={event => { select(''); setFilter(event.currentTarget.value); }} /></FilterField> : null}
-                    <FilterField>{byRole ? 'Current role' : 'Account'}<Select value={selected} onChange={event => select(event.currentTarget.value)}>
+                        onChange={event => { select(''); setReturnRole(''); setFilter(event.currentTarget.value); }} /></FilterField> : null}
+                    <FilterField>{byRole ? 'Current role' : 'Account'}<Select value={selected} onChange={event => {
+                        setReturnRole(''); select(event.currentTarget.value);
+                    }}>
                         <option value="">{byRole ? 'Choose a role' : 'Choose an account'}</option>
                         {options.map(name => <option key={name} value={name}>{name}</option>)}
                     </Select></FilterField>
                 </Filters>
                 {choices.length > 100 ? <SmallText role="status">Showing {options.length} of {matches.length} matches. Filter names to narrow the list.</SmallText> : null}
-                <SmallText>{report.rolesReadAt ? `Directory read ${new Date(report.rolesReadAt).toLocaleString()}. Direct roles can overlap; these are not roles at event time or proof of access.` :
-                    'Directory unavailable. Only scan owners and observed accounts are listed.'}
+                <SmallText>{report.rolesReadAt ? `Directory read ${new Date(report.rolesReadAt).toLocaleString()}. ` : 'Account directory unavailable. '}
+                    {report.apps.length > 1 ? 'Multiple apps use direct assignments only. Choose one app to include role imports.' :
+                        'Current roles are not roles at event time or proof of access.'}
                     {unmapped ? ` Current roles not verified for ${unmapped} observed accounts.` : ''}
                     {report.incompleteDirectory ? ' Membership totals unavailable.' : ''}</SmallText>
+                {report.apps.length === 1 && !report.roleCatalog?.length ?
+                    <SmallText>Role catalog unavailable or empty. Only visible direct assignments can be checked.</SmallText> : null}
             </>}
-            {selected && !byRole ? <AccountBrief key={selected} report={report} selected={selected} data={data} open={openExplorer} /> : null}
+            <div tabIndex={-1} ref={resultHeading}>
+                {returnRole ? <RowButton type="button" onClick={() => switchTo(returnRole, 'role')}>Back to role · {returnRole}</RowButton> : null}
+                {data.role ? <RoleActivity key={selected} report={report} selected={selected} data={data}
+                    investigate={account => switchTo(account, 'account')} /> : null}
+                {byRole && selected && !data.role && !data.objects.length ?
+                    <InlineNotice>No verified observations for visible direct assignments. This does not establish inactivity.</InlineNotice> : null}
+                {selected && !byRole ? <AccountBrief key={selected} report={report} selected={selected} data={data} open={openExplorer} /> : null}
+            </div>
             {selected && data.objects.length ? <>
                 <h3>{data.objects.length} {data.objects.length === 1 ? 'object' : 'objects'} across {data.apps} {data.apps === 1 ? 'app' : 'apps'}</h3>
-                {byRole ? <p>{data.accounts} observed {data.accounts === 1 ? 'account' : 'accounts'}{denominator}. Counts include scheduler accounts. Select a trend to see the accounts for that object.</p> : null}
+                {byRole ? <p>{!data.role ? `${data.accounts} observed ${data.accounts === 1 ? 'account' : 'accounts'}${denominator}. ` : ''}
+                    Counts include scheduler accounts. Select a trend to see the accounts for that object.</p> : null}
                 <SmallText>Sorted by distinct accounts, then active UTC days. Open an object in Explorer to check dependencies and removal impact.</SmallText>
                 {data.objects.length > pageSize ? <ResultPagination page={page} total={data.objects.length} pageSize={pageSize}
                     onChange={setPage} /> : null}
@@ -156,7 +182,7 @@ function ActivityResults({ report, openExplorer }: { report: ActivityReport; ope
                     <tbody>{data.objects.slice(page * pageSize, (page + 1) * pageSize).map(row => {
                         return <tr key={row.objectId}>
                             <td><ObjectLink item={row} scanId={report.scanId} open={openExplorer} /><SmallText>{row.app} · {row.type}</SmallText></td>
-                            <td>{byRole ? <div>{row.accounts.size}{denominator} accounts</div> : null}
+                            <td>{byRole ? <div>{row.accounts.size} observed {row.accounts.size === 1 ? 'account' : 'accounts'}</div> : null}
                                 {row.type === 'Dashboard' ? <div>Requests: {count(row.counts.dashboard_requests)}</div> :
                                     <><div>Scheduled: {count(row.counts.scheduled_jobs)}</div><div>Origin unverified: {count(row.counts.unverified_jobs)}</div></>}</td>
                             <td><CellLabel>Observed (UTC)</CellLabel>{row.days.size} active {row.days.size === 1 ? 'day' : 'days'}
@@ -228,7 +254,7 @@ export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer }: 
         }
     };
     return <>
-        <SmallText>Choose up to {APP_LIMIT} apps. Load activity to see visible accounts, last login, scan owners and activity.
+        <SmallText>Choose one app to investigate a role and its members, or up to {APP_LIMIT} to compare accounts and direct roles.
             Named results stay in this panel. Returning from Explorer requires a new read.</SmallText>
         <Filters aria-label="Activity scope" onSubmit={event => { event.preventDefault(); load(); }}>
             {Array.from({ length: Math.min(supported.length, APP_LIMIT, selected.length + 1) }, (_, index) =>

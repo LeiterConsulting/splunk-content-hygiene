@@ -1,4 +1,5 @@
-import { accountChoices, activityQuery, activitySummary, buildActivity } from '../services/activity';
+import { accountChoices, activityLimited, activityQuery, activitySummary, buildActivity } from '../services/activity';
+import { USER_USAGE_ROW_CAP } from '../services/userUsage';
 import { accountEvidence, indexOwnership } from '../services/accountEvidence';
 import { object } from './milestoneFixtures';
 
@@ -27,9 +28,9 @@ test('uses a bounded fixed job search with no actor filter or returned job IDs',
 
 test('same name in different apps stays distinct, overlapping roles never multiply jobs', () => {
     const report = build([job, { ...job, account: 'other' }, { ...job, kind: 'unverified_jobs', seen_app: 'two' }]);
-    expect(report.assignments.has('not-observed')).toBe(false);
+    expect(report.assignments.get('not-observed')).toEqual(['role-a', 'unseen']);
     expect(report.members.get('role-a')).toBe(3);
-    expect(report.members.has('unseen')).toBe(false);
+    expect(report.members.get('unseen')).toBe(1);
     const result = activitySummary(report, 'role', 'role-a');
     expect(result.accounts).toBe(2);
     expect(result.apps).toBe(2);
@@ -47,6 +48,26 @@ test('gaps and duplicates are not attributed to another object or time', () => {
     expect(build([job], new Map()).missing).toHaveLength(2);
 });
 
+test('a busier account cannot remove a role when the oldest observation falls past the daily row limit', () => {
+    const newer = Array.from({ length: USER_USAGE_ROW_CAP }, (_, i) => ({
+        ...job, account: `newer-${i}`, last_seen: day + 90,
+    }));
+    const last = { ...job, account: 'not-observed' };
+    const check = (rows: typeof newer) => buildActivity(['one'], 'scan-fixture', 30, end, objects, null,
+        [{ kind: 'saved_search_execution', catalogs, telemetry: { results: rows } }], directory, false,
+        [{ name: 'unseen', imports: [] }, { name: 'role-a', imports: [] }, { name: 'role-b', imports: [] }]);
+    const full = check([...newer.slice(1), last]);
+    expect(full.limited).toBe(false);
+    expect(activitySummary(full, 'role', 'unseen').accounts).toBe(1);
+    const clipped = check([...newer, last]);
+    expect(clipped.limited).toBe(true);
+    expect(activityLimited(clipped)).toBe(true);
+    expect(clipped.members.get('unseen')).toBe(1);
+    const summary = activitySummary(clipped, 'role', 'unseen');
+    expect(summary.role?.members.get('not-observed')?.last).toBeNull();
+    expect(summary.objects).toHaveLength(0);
+});
+
 test('a successful login is independent of lock state, direct assignment and activity', () => {
     expect(accountEvidence({ 'locked-out': true, roles: ['role', 'role'], last_successful_login: start - 10 }, end))
         .toEqual({ locked: true, assigned: ['role'], lastLogin: start - 10 });
@@ -55,6 +76,30 @@ test('a successful login is independent of lock state, direct assignment and act
         expect(accountEvidence({ 'locked-out': 'false', roles: ['*'], last_successful_login: value }, end))
             .toEqual({ locked: null, assigned: null, lastLogin: null });
     });
+});
+
+test('an import-only role survives cycles and diamonds; count every member and job once', () => {
+    const roles = [{ name: 'reader', imports: ['role-a'] }, { name: 'role-a', imports: ['middle'] },
+        { name: 'role-b', imports: ['reader'] }, { name: 'middle', imports: ['reader'] },
+        { name: 'unseen', imports: [] }, { name: 'empty', imports: [] }];
+    const inputs = [{ kind: 'saved_search_execution' as const, catalogs, telemetry: { results: [job] } }];
+    const report = buildActivity(['one'], 'scan-fixture', 30, end, objects, null, inputs, directory, false, roles);
+    const result = activitySummary(report, 'role', 'reader');
+    expect(result.role).toMatchObject({ incomplete: false, directCount: 0, additional: 3 });
+    expect(result.role?.members.get('observed')).toMatchObject({ via: ['role-a', 'role-b'], direct: false,
+        counts: { scheduled_jobs: 2 }, last: job.last_seen });
+    expect(result.totals.scheduled_jobs).toBe(2);
+    expect(result.accounts).toBe(1);
+    expect(result.objects[0].accounts.size).toBe(1);
+    expect(result.weeks[0].counts.scheduled_jobs).toBe(2);
+    expect(report.members.has('empty')).toBe(true);
+    expect(activitySummary(report, 'role', 'empty').role?.members.size).toBe(0);
+    expect(activitySummary(report, 'role', 'role-a').role).toMatchObject({ directCount: 3, additional: 0 });
+    const cross = buildActivity(apps, 'scan-fixture', 30, end, objects, null, inputs, directory, false, roles);
+    expect(activitySummary(cross, 'role', 'reader').accounts).toBe(0);
+    const partial = buildActivity(['one'], 'scan-fixture', 30, end, objects, null, inputs, directory, false,
+        [{ name: 'role-a', imports: null }, { name: 'role-b', imports: ['missing'] }]);
+    expect(activitySummary(partial, 'role', 'role-a').role).toMatchObject({ incomplete: true, directCount: 3 });
 });
 
 test('owner, directory and actor selections stay distinct, scoped and case exact', () => {

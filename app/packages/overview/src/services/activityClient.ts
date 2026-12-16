@@ -3,6 +3,16 @@ import { activityQuery, buildActivity, validApps } from './activity';
 import { userUsageKinds } from './userUsage';
 import { readEntries, readUsageCatalog, readUsageTelemetry, requireNamedUsageAccess } from './userUsageClient';
 import { accountEvidence } from './accountEvidence';
+import { roleNames } from './entitlements';
+
+async function readRoleCatalog(signal: AbortSignal) {
+    const entries = await readEntries('authorization/roles', {}, entry => entry.name ?? '',
+        ['name', 'imported_roles'], signal);
+    return entries.map(entry => {
+        if (!roleNames([entry.name])) { throw new Error('Invalid role name.'); }
+        return { name: entry.name!, imports: roleNames(entry.content?.imported_roles) };
+    });
+}
 
 async function readDirectory(signal: AbortSignal) {
     const entries = await readEntries('authentication/users', {}, entry => entry.name ?? '',
@@ -30,7 +40,9 @@ export async function readActivity(readInventory: InventoryClient['getLatestSnap
     }
     const end = Math.floor(Date.now() / 1000);
     const start = end - days * 86400;
-    const [directory, inputs] = await Promise.all([readDirectory(signal).catch(() => null), Promise.all(userUsageKinds.map(async kind => {
+    // Do not issue a search for each account, object or role. Multi-app reads stay direct-only.
+    const roleCatalog = apps.length === 1 ? readRoleCatalog(signal).catch(() => null) : null;
+    const [directory, roles, inputs] = await Promise.all([readDirectory(signal).catch(() => null), roleCatalog, Promise.all(userUsageKinds.map(async kind => {
         const catalogs = new Map(await Promise.all(apps.map(async app =>
             [app, await readUsageCatalog(kind, app, signal).catch(() => null)] as const)));
         const eligible = apps.filter(app => catalogs.get(app));
@@ -40,5 +52,5 @@ export async function readActivity(readInventory: InventoryClient['getLatestSnap
     }))]);
     if (signal.aborted) { throw new Error('Activity read cancelled.'); }
     return buildActivity(apps, scanId, days, end, snapshot.objects, snapshot.scan.completedAt, inputs, directory,
-        snapshot.scan.analysisStatus !== 'complete' || snapshot.scan.scanType === 'bounded' || snapshot.scan.warningCount > 0);
+        snapshot.scan.analysisStatus !== 'complete' || snapshot.scan.scanType === 'bounded' || snapshot.scan.warningCount > 0, roles);
 }

@@ -82,7 +82,7 @@ or load named account activity.
 
 | Start with | Open | What the results mean |
 | --- | --- | --- |
-| An account or role | Overview → [User Activity](#user-activity) | Compare directory details, saved ownership and weekly activity across one to three apps. Role grouping uses **current direct** assignments. |
+| An account or role | Overview → [User Activity](#user-activity) | Compare directory details, saved ownership and weekly activity. Choose one app for direct and imported roles; two or three for direct assignments only. |
 | One app | App inventory → [Usage by user](#usage-by-user) | Observed accounts and objects, with a current-role filter. Named jobs can include attempts. |
 | One object’s permissions | Removal impact → [Access & Entitlements](#access-and-entitlements) | Current object and app read paths, including inherited grants, compared with observed accounts. |
 | One object’s history | Removal impact → [Who uses this?](#who-uses-this) | Weekly direct observations. For saved searches, reports and alerts, a separate table shows roles recorded at event time when verified. |
@@ -177,12 +177,10 @@ opening it does not load names.
    recorded as a shared owner in the selected apps, or found in verified
    activity. You can select accounts with no observations. For more than
    100 choices, use **Filter names** to narrow the list before selecting.
-   Alternatively, set **Group by** to **Current role**. The role view counts
-   distinct observed accounts, including scheduler
-   accounts, against visible direct assignments today. Membership can overlap.
-   It does not show permissions, directory groups or which role enabled a job.
-   Unverified accounts are not assigned to a role. An incomplete directory
-   cannot establish a membership total.
+   Alternatively, set **Group by** to **Current role**. With one app, you
+   can [investigate members](#role-activity-1300) including those whose
+   assigned roles import the selected role. Two or three apps compare
+   visible direct assignments only. Membership can overlap across roles.
 2. Check **coverage** for source hours, missing catalogs, row limits and
    withheld observations. An exact shared dashboard, saved search, report or
    alert must match the live catalog. A changed definition, private shadow or
@@ -201,6 +199,33 @@ opening it does not load names.
 and activity. Back restores the non-identifying scope for the same scan;
 load again to see results. No export, saved review or score includes the
 named results. The existing operator and all-object access checks apply.
+
+### Role activity (1.30.0)
+
+**Which shared objects appeared in activity for accounts associated with a role today?**
+
+1. Choose **one app**, a window and **Load activity**. Set **Group by** to
+   **Current role**. The list includes visible roles with no observed activity
+   or no direct assignments. It is not a list of roles with access to the app.
+2. Open **Visible members**. **Direct** means the account has that assignment.
+   **Via import** means an assigned role imports the selected role, possibly
+   through other roles. Each account counts once even if several routes match.
+   Direct matches take priority. The extra count excludes direct matches.
+3. Select an account to compare its current directory entry, shared objects
+   owned at scan time and observed jobs. **Back to role** returns to the same
+   role without another search. Select an object to open Explorer on the same scan.
+4. Check **Limited evidence** before interpreting the counts. Each query keeps
+   the newest 4,000 grouped daily rows before grouping by role. Busy accounts
+   can crowd out all observations for another account. Try a shorter window
+   or use **Who uses this?** on a specific object. A dash is not evidence of
+   inactivity. Missing role imports limit the matches we can verify.
+
+Role membership is current across Splunk, while observations and ownership
+are scoped to the chosen app. The weekly trend follows those account names,
+not historical membership: accounts may have joined or left the role.
+Successful schedules count as automation, not human use. Neither an import nor
+an observation identifies the permission used, a directory group or a role
+that can be safely removed.
 
 ### Account investigation (1.29.0)
 

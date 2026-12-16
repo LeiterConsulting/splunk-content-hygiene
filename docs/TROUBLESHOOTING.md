@@ -98,15 +98,19 @@ reads, so their exact time boundaries can differ.
   A last login can predate the window or come from another app. An unavailable
   login is not evidence the account never signed in. Lock state at scan time
   may differ from the live directory or be unknown on older scans.
-- **Current role** groups observed accounts by direct assignments visible
-  today. The choice is unavailable if no observed accounts have verified
-  role memberships. Use **Account** to inspect the observations that remain.
+- **Current role** includes visible direct assignments even if no matching
+  activity was returned. Choose just one app to see catalog roles and
+  additional accounts via imports. Missing role imports or a hidden directory
+  can prevent a match. Use **Account** to inspect observations independently.
+- **Partial results** can hide a role's entire activity. Each query returns at
+  most 4,000 grouped daily rows, newest first. Try a shorter window or check
+  the exact object in **Who uses this?**. Do not infer non-use from a blank list.
 - **Usage by user** includes named legacy audit attempts. **User Activity**
   separates successful scheduled jobs from other named jobs and counts a
   matching job once. Their totals need not agree.
 - For an inherited permission, use **Access & Entitlements** on the object.
   For roles recorded at the time of a search, use **Who uses this?**.
-  Neither is the same as grouping by current direct role.
+  Neither is the same as grouping by current role.
 
 ## Usage by user is unavailable, has no matches, or clears on Back
 

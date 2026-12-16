@@ -15,7 +15,7 @@ const first = { account: 'fixture-person', objectId: 'first', name: 'First dashb
     first: time, last: time, day: time, hits: 1, kind: 'dashboard_requests' as const };
 const report: ActivityReport = { scanId: data.scan.scanId, apps: ['example', 'second'], days: 30,
     directory: new Map([[first.account, { assigned: ['fixture-role'], locked: false, lastLogin: time }]]),
-    ownership: new Map(), scanLimited: false, scanCompleted: null,
+    ownership: new Map(), roleCatalog: null, scanLimited: false, scanCompleted: null,
     start: time - 29 * 86400, end: time + 86400, assignments: new Map([[first.account, ['fixture-role']]]),
     members: new Map([['fixture-role', 3]]), rolesReadAt: new Date(time * 1000).toISOString(), incompleteDirectory: false,
     sources: [{ stream: 'scheduler', coverage: 'partial', hours: 45 }], missing: [], limited: false, omitted: 2, unmatched: 1,
@@ -52,7 +52,8 @@ test.each(['light', 'dark'] as const)('explicit cross-app activity, role pivot, 
     expect(screen.getByText('2 objects across 2 apps')).toBeVisible();
     await userPick(user, 'Group by', 'Current role');
     await userPick(user, 'Current role', 'fixture-role');
-    expect(screen.getByText(/1 observed account of 3 currently assigned/)).toBeVisible();
+    expect(screen.getByText(/1 observed account\. Counts include scheduler accounts/)).toBeVisible();
+    expect(screen.queryByText(/of 3 currently assigned/)).not.toBeInTheDocument();
     await user.click(button('Weekly trend for Second report in second'));
     expect(screen.getByRole('heading', { name: 'Weekly trend · second / Second report' })).toHaveFocus();
     const weekly = within(screen.getByRole('region', { name: 'Weekly activity' }));
@@ -164,4 +165,41 @@ test.each(['light', 'dark'] as const)('quiet accounts and unmatched owners are i
     await user.click(screen.getByRole('button', { name: 'Clear results' }));
     expect(screen.queryByRole('region', { name: 'Account investigation' })).not.toBeInTheDocument();
     expect(JSON.stringify([window.history.state, { ...localStorage, ...sessionStorage }])).not.toMatch(/former-owner|fixture-person|fixture-role/);
+}, 20000);
+
+test.each(['light', 'dark'] as const)('one-app role investigation, member round trip and evidence limits in %s', async colorScheme => {
+    const user = userEvent.setup();
+    const root = 'fixture-import';
+    const quiet = 'fixture-quiet';
+    const single = { ...report, limited: true, apps: ['example'], rows: [first], roleCatalog: [
+        { name: 'fixture-role', imports: [root] }, { name: root, imports: [] }, { name: 'empty', imports: [] }],
+    members: new Map([['fixture-role', 1], [root, 1], ['empty', 0]]),
+    assignments: new Map([...report.assignments, [quiet, [root]]]),
+    directory: new Map([...report.directory, [quiet, { assigned: [root], locked: true, lastLogin: null }]]) };
+    read.mockResolvedValue(single);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={colorScheme}>
+        <ActivityPanel apps={report.apps} initialApp="example" scanId={report.scanId} read={read} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load activity' }));
+    await userPick(user, 'Group by', 'Current role');
+    await userPick(user, 'Current role', root);
+    const region = within(screen.getByRole('region', { name: 'Role investigation' }));
+    expect(region.getByText(/partial evidence/)).toBeVisible();
+    expect(screen.getByText(/entire accounts or roles/)).toBeVisible();
+    expect(region.getByText('Direct')).toBeVisible();
+    expect(region.getByText('Imported through: fixture-role')).toBeVisible();
+    expect(region.getByText('No observation returned')).toBeVisible();
+    expect(screen.getByRole('link', { name: first.name })).toHaveAttribute('href', expect.stringContaining('scan=scan-'));
+    await user.click(region.getByRole('button', { name: quiet }));
+    expect(screen.getByRole('region', { name: 'Account investigation' })).toHaveTextContent('Locked');
+    await user.click(screen.getByRole('button', { name: 'Back to role · fixture-import' }));
+    expect(screen.getByRole('heading', { name: 'Role activity · fixture-import' })).toBeVisible();
+    await userPick(user, 'Current role', 'empty');
+    expect(screen.getByText(/No visible accounts matched/)).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Weekly activity' })).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify([window.location.href, window.history.state, { ...localStorage, ...sessionStorage }]))
+        .not.toMatch(/fixture-(import|person|quiet|role)/);
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(screen.queryByRole('region', { name: 'Role investigation' })).not.toBeInTheDocument();
 }, 20000);

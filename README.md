@@ -20,7 +20,13 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in [1.29.0 (build 147)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.29.0):** In **Overview → User Activity**, select
+**New in [1.30.0 (build 148)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.30.0):** In **Overview → User Activity**, choose
+one app, select **Load activity** and group by **Current role**. Inspect
+[direct assignments and role imports](docs/USER_GUIDE.md#role-activity-1300),
+even when there are no matching observations. Open an account or follow an
+object into Explorer. Today's assignments don't prove which role enabled a job.
+
+**Available since [1.29.0 (build 147)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.29.0):** In **Overview → User Activity**, select
 one to three apps and choose **Load activity**. Investigate a visible account,
 saved owner or observed name. Compare the last reported login, lock flag and
 current roles with owned objects, scheduled work and weekly observations.
@@ -46,7 +52,7 @@ once to return to your filters and results page.
 | Who has a read path today, and who was observed? | **Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**. Compare current app and object grants with activity. A missing current path is not evidence of unauthorized use. |
 | What might removal affect? | **Overview → Find an object**. Open it in **Dependency Explorer**, then select **Assess removal impact**. Authorized operators can check direct activity in **Who uses this?** and activity on dependents in **Observed downstream usage**. |
 | Which unresolved references affect the most objects? | Open an app in **Overview → App inventory → Unresolved references**. Choose a retained full scan. Start **By reason**, or switch to **By target** to see repeated targets, affected sources, and exact references. |
-| What does an account own or use? | In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**, choose up to three apps. Compare weekly observations by account or current direct role. The [1.29.0 account investigation](docs/USER_GUIDE.md#account-investigation-1290) adds directory details and shared ownership, even without observed activity. |
+| What does an account own or use? | In **Overview → [User Activity](docs/USER_GUIDE.md#user-activity)**, choose up to three apps. Compare weekly observations by account or current role. One app includes role imports; two or three use direct assignments only. [Account investigation](docs/USER_GUIDE.md#account-investigation-1290) adds directory details and shared ownership, even without observed activity. |
 | Which accounts were observed using this app’s content? | Open **App inventory → Usage by user**. Select a 30-, 90-, or 180-day window and filter by current assigned role. Named evidence stays in the open panel. |
 | What roles were recorded on a saved-search event? | Open **Removal impact → Who uses this?** and load activity. **Roles recorded at event time** uses matching structured audit records only. If those records can’t be verified, the panel says so. |
 | What changed in an app? | Open **Review changes** and compare two retained full scans. Changes in scope or visibility can make evidence incomparable. |
@@ -71,16 +77,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.29.0 build 147** was tested on Enterprise
-**10.2.8 and 10.4.4** in Light and Dark, including [account investigation](docs/COMPATIBILITY.md#1290-account-investigation).
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.29.0.
+head with healthy KV Store. **1.30.0 build 148** was tested on Enterprise
+**10.2.8 and 10.4.4** in Light and Dark, including [role activity](docs/COMPATIBILITY.md#1300-role-activity).
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.30.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.29.0. The gallery omits screens that
+The workflow is still available in 1.30.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)

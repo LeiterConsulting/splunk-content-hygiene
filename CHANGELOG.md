@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.0 — 2026-12-16 (build 148)
+
+- Investigate a current role in one app, including direct assignments and
+  additional accounts reached via role imports. Open a member and return to
+  the role without repeating the searches. Multi-app grouping stays direct.
+- Select roles independently of observations. Warn when truncated results
+  could hide activity, and distinguish scheduled automation from requests
+  and jobs of unverified origin.
+- No new persisted records, customer-content changes or permission grants.
+
 ## 1.29.0 — 2026-12-16 (build 147)
 
 - Investigate a visible account, a shared owner or an observed name in
