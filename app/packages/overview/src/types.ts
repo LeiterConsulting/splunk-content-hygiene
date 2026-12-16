@@ -357,7 +357,7 @@ export interface AppComposition {
 
 export interface OwnerSummary {
     owner: string;
-    status: 'active' | 'disabled' | 'missing' | 'shared' | 'unknown';
+    status: 'locked' | 'not_locked' | 'lock_unknown' | 'not_returned' | 'shared' | 'unowned' | 'unknown';
     objectCount: number;
     activeCount: number;
     reviewCount: number;

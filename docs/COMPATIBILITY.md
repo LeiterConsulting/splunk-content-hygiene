@@ -27,10 +27,22 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.28.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.28.0 build 145](#1280-access-and-entitlements): Access & Entitlements in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.28.0 build 145](#1280-access-and-entitlements): Access & Entitlements in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.28.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.29.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.29.0 build 147](#1290-account-investigation): Account investigation in Light and Dark. |
+| 10.4.4 | Representative modern navigation and theme host | [1.29.0 build 147](#1290-account-investigation): Account investigation in Light and Dark. |
+| 10.6 | Newer runtime | Not qualified for 1.29.0. |
+
+### 1.29.0 account investigation
+
+Build 147 was checked on Splunk Enterprise 10.2.8 and 10.4.4 in native
+Light and Dark. The 30-day, three-app walkthrough checked directory fields,
+accounts without observations, scheduled and observed activity, current roles,
+keyboard navigation, narrow layout, saved ownership and Explorer links.
+One Back returned without named results or a new activity search.
+The original themes were restored. Counts and digests for all 11 app-local
+collections matched the pre-upgrade baselines. Separate live service checks exercised
+30, 90 and 180 days; telemetry was partial. This does not qualify the
+release on 10.2.5 or 10.6 or establish complete login or usage histories.
 
 ### 1.28.0 Access and Entitlements
 

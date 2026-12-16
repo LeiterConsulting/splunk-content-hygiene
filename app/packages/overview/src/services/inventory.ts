@@ -179,7 +179,7 @@ interface KvObjectRecord extends JsonRecord {
 interface KvOwnerRecord extends JsonRecord {
     _key: string;
     owner: string;
-    status: 'active' | 'disabled';
+    status: 'active' | 'disabled' | 'locked' | 'not_locked' | 'lock_unknown';
     roles: string[];
     object_count: number;
     active_count: number;
@@ -812,13 +812,13 @@ function normalizeOwnerEntry(
     collectedAt: string,
 ): KvOwnerRecord {
     const content = asRecord(entry.content);
-    const lockedOut = booleanValue(content['locked-out']) === true;
+    const lockedOut = content['locked-out'];
     const roles = stringArray(content.roles);
 
     return {
         _key: stableRecordKey(`${scanId}::${entry.name}`, 'owner'),
         owner: entry.name,
-        status: lockedOut ? 'disabled' : 'active',
+        status: typeof lockedOut === 'boolean' ? lockStatus(lockedOut) : 'lock_unknown',
         roles,
         object_count: 0,
         active_count: 0,
@@ -1008,7 +1008,11 @@ async function collectEntries(
             output_mode: 'json',
             ...(strictNative ? { sort_key: 'name', sort_dir: 'asc' } : {}),
         });
-        const response = await requestJson<SplunkRestResponse>(url);
+        // Inventory does not need sign-in timestamps. Only the explicit live
+        // investigation requests that field, never a persisted owner scan.
+        const response = collector.id === 'owners'
+            ? await requestJson<SplunkRestResponse>(`${url}&f=name&f=roles&f=locked-out`, { cache: 'no-store' })
+            : await requestJson<SplunkRestResponse>(url);
         const page = response.entry ?? [];
         if (strictNative) {
             if (!Array.isArray(response.entry) || !Number.isInteger(response.paging?.total) ||
@@ -1775,23 +1779,22 @@ async function getLatestUsageScanRecord(): Promise<KvScanRecord | null> {
     return records[0] ?? null;
 }
 
+function lockStatus(locked: boolean) { return locked ? 'locked' : 'not_locked'; }
+
+function scanLock(status: KvOwnerRecord['status']): OwnerSummary['status'] {
+    // Prior "active" included missing fields, so does not establish an unlocked account.
+    if (status === 'disabled' || status === 'locked') { return 'locked'; }
+    return status === 'not_locked' ? 'not_locked' : 'lock_unknown';
+}
+
 function summarizeOwners(ownerRecords: KvOwnerRecord[], objects: ContentObject[]): OwnerSummary[] {
     const ownerStatus = new Map<string, OwnerSummary['status']>(
         ownerRecords.map((record): [string, OwnerSummary['status']] => [
             stringValue(record.owner),
-            record.status === 'disabled' ? 'disabled' : 'active',
+            scanLock(record.status),
         ]),
     );
     const summaries = new Map<string, OwnerSummary>();
-    const statusForObject = (
-        contentObject: ContentObject,
-        sharedScope: boolean,
-    ): OwnerSummary['status'] => {
-        if (contentObject.owner) {
-            return ownerStatus.get(contentObject.owner) ?? 'missing';
-        }
-        return sharedScope ? 'shared' : 'missing';
-    };
 
     ownerStatus.forEach((status, owner) => {
         if (owner) {
@@ -1814,13 +1817,13 @@ function summarizeOwners(ownerRecords: KvOwnerRecord[], objects: ContentObject[]
         let owner = contentObject.owner ?? 'Ownership metadata unavailable';
         let status: OwnerSummary['status'] = 'unknown';
         if (contentObject.owner) {
-            status = statusForObject(contentObject, false);
+            status = ownerStatus.get(contentObject.owner) ?? 'not_returned';
         } else if (sharedScope) {
             owner = 'App/global scope';
             status = 'shared';
         } else if (userScopedGap) {
             owner = 'Unowned';
-            status = 'missing';
+            status = 'unowned';
         }
         const existing: OwnerSummary = summaries.get(owner) ?? {
             owner,

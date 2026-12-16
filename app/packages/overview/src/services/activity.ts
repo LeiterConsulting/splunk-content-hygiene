@@ -3,6 +3,7 @@ import { jobAccounts, monday, objectUsageType, usageWeeks, USAGE_WEEK } from './
 import { auditNameGuard, coverageSearch, readHours, sourceCoverageForWindow } from './usageCoverage';
 import { usageIdentities, USER_USAGE_APP, USER_USAGE_ROW_CAP } from './userUsage';
 import type { UsageCatalog, UsageTelemetry } from './userUsage';
+import { indexOwnership, type DirectoryEvidence, type OwnedObject } from './accountEvidence';
 
 export const APP_LIMIT = 3;
 export const validApps = (apps: string[]) => Array.isArray(apps) && apps.length > 0 && apps.length <= APP_LIMIT &&
@@ -45,6 +46,9 @@ export interface ActivityReport {
     apps: string[]; scanId: string; days: UsageWindowDays; start: number; end: number;
     rows: ActivityRow[]; assignments: Map<string, string[]>; members: Map<string, number>;
     rolesReadAt: string | null; incompleteDirectory: boolean;
+    directory: Map<string, DirectoryEvidence>;
+    ownership: Map<string, OwnedObject[]>;
+    scanCompleted: string | null; scanLimited: boolean;
     sources: Array<{ stream: UsageActivityKind | 'scheduler'; hours: number | null; coverage: UsageCoverage }>;
     omitted: number; unmatched: number; limited: boolean; missing: string[];
 }
@@ -53,11 +57,13 @@ const numeric = (value: unknown) => typeof value === 'number' || (typeof value =
 
 export function buildActivity(apps: string[], scanId: string, days: UsageWindowDays, end: number,
     objects: ContentObject[], completedAt: string | null, inputs: ActivityInput[],
-    directory: { readAt: string; roles: Map<string, string[]>; incomplete?: boolean } | null): ActivityReport {
+    directory: { readAt: string; roles: Map<string, string[]>; accounts: Map<string, DirectoryEvidence>; incomplete?: boolean } | null,
+    scanLimited = false): ActivityReport {
     const start = end - days * 86400;
     const result: ActivityReport = { apps, scanId, days, start, end, rows: [], sources: [], omitted: 0, unmatched: 0, limited: false, missing: [],
         rolesReadAt: directory?.readAt ?? null, incompleteDirectory: !directory || Boolean(directory.incomplete),
-        assignments: new Map(), members: new Map() };
+        directory: directory?.accounts ?? new Map(), ownership: indexOwnership(objects, apps, scanId),
+        scanCompleted: completedAt, scanLimited, assignments: new Map(), members: new Map() };
     inputs.forEach(({ kind, catalogs, telemetry }) => {
         const raw = telemetry?.results ?? [];
         const rows = raw.filter(row => row.kind !== 'coverage');
@@ -115,7 +121,7 @@ export function buildActivity(apps: string[], scanId: string, days: UsageWindowD
             if (roles) { result.assignments.set(row.account, [...new Set(roles)]); }
         });
     });
-    // Keep counts, not the roster of people with no matching observations.
+    // The role pivot still summarizes observed accounts, never the entire directory.
     const observedRoles = new Set([...result.assignments.values()].flat());
     directory?.roles.forEach(roles => new Set(roles).forEach(role => {
         if (observedRoles.has(role)) { result.members.set(role, (result.members.get(role) ?? 0) + 1); }
@@ -124,6 +130,11 @@ export function buildActivity(apps: string[], scanId: string, days: UsageWindowD
 }
 
 export type Pivot = 'account' | 'role';
+export function accountChoices(report: ActivityReport) {
+    const observed = new Set(report.rows.map(row => row.account));
+    const names = [...new Set([...observed, ...report.directory.keys(), ...report.ownership.keys()])].sort();
+    return { names, observed };
+}
 function counts() { return { dashboard_requests: 0, scheduled_jobs: 0, unverified_jobs: 0 }; }
 
 export function activitySummary(report: ActivityReport, pivot: Pivot, selected: string, focus = '') {
@@ -134,6 +145,7 @@ export function activitySummary(report: ActivityReport, pivot: Pivot, selected: 
     const weeks = new Map(usageWeeks(report.start, report.end).map(period => [period.week, { ...period, counts: counts(), accounts: new Set<string>() }]));
     const accounts = new Set<string>();
     const apps = new Set<string>();
+    const totals = counts();
     matches.forEach(row => {
         const { objectId, account, kind, hits, day, first, last, name, type, app } = row;
         const entry = objects.get(objectId) ?? { objectId, name, type, app, first, last,
@@ -141,6 +153,7 @@ export function activitySummary(report: ActivityReport, pivot: Pivot, selected: 
         entry.last = Math.max(entry.last, last);
         entry.first = Math.min(entry.first, first);
         entry.counts[kind] += hits;
+        totals[kind] += hits;
         entry.accounts.add(account);
         entry.days.add(day);
         objects.set(objectId, entry);
@@ -150,7 +163,7 @@ export function activitySummary(report: ActivityReport, pivot: Pivot, selected: 
         const week = weeks.get(Math.floor((day - monday) / USAGE_WEEK) * USAGE_WEEK + monday);
         if (week) { week.counts[kind] += hits; week.accounts.add(account); }
     });
-    return { accounts: accounts.size, apps: apps.size, focus: objects.get(focus), weeks: [...weeks.values()].reverse(),
+    return { accounts: accounts.size, apps: apps.size, totals, focus: objects.get(focus), weeks: [...weeks.values()].reverse(),
         objects: [...objects.values()].sort((a, b) => b.accounts.size - a.accounts.size || b.days.size - a.days.size ||
             b.last - a.last || a.objectId.localeCompare(b.objectId)) };
 }

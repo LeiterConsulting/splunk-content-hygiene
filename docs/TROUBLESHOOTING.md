@@ -93,6 +93,11 @@ the same app, saved inventory and window length. Expand **Check coverage**
 to see missing catalogs, withheld rows or limited sources. These are live
 reads, so their exact time boundaries can differ.
 
+- **Available** includes the visible directory, shared scan owners in scope
+  and observed names. **Observed** only counts accounts with verified rows.
+  A last login can predate the window or come from another app. An unavailable
+  login is not evidence the account never signed in. Lock state at scan time
+  may differ from the live directory or be unknown on older scans.
 - **Current role** groups observed accounts by direct assignments visible
   today. The choice is unavailable if no observed accounts have verified
   role memberships. Use **Account** to inspect the observations that remain.

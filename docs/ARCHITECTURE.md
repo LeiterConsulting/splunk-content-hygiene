@@ -114,7 +114,7 @@ search text before counting jobs. This deliberately withholds ambiguous
 rows, including real searches that analyze those fields. Scheduler records
 and structured event-role reads do not depend on that extraction.
 
-### User Activity (1.27.0)
+### User Activity (1.27.0; account investigation in 1.29.0)
 
 The operator-only fourth perspective requests no named evidence until Load.
 It rechecks the caller, saved scan, app scope and current catalogs, then
@@ -127,8 +127,12 @@ Explorer and downstream usage. A changed definition or an observation before
 the verified version cannot be credited to the current shared object.
 
 The panel derives UTC weeks and distinct account counts in memory. Current
-role counts include only visible direct assignments; only observed accounts
-and denominators for their roles are retained while the panel is open.
+role counts include only visible direct assignments for roles with observations.
+The account selector unions exact names from observations, saved shared owners
+in scope and the current visible directory. Only the live directory request
+adds `last_successful_login`; the panel accepts positive integer epoch seconds
+no later than the read. The lock flag and current roles are independent. Neither
+a missing directory nor unavailable telemetry removes the saved ownership list.
 App selection, scan and duration can survive Back, but not the pivot identity,
 results or named filters. No new storage, review actions, exports or permissions.
 

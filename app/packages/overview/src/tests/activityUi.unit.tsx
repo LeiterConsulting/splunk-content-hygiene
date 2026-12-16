@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SplunkThemeProvider } from '@splunk/themes';
 import { OverviewPage } from '../pages/OverviewPage';
+import { OwnershipPage } from '../pages/OwnershipPage';
 import { ActivityPanel } from '../components/ActivityPanel';
 import { OverviewWorkspace } from '../components/OverviewWorkspace';
 import type { ActivityReport } from '../services/activity';
@@ -13,6 +14,8 @@ const time = Date.parse('2026-12-07T00:00:00Z') / 1000;
 const first = { account: 'fixture-person', objectId: 'first', name: 'First dashboard', app: 'example', type: 'Dashboard',
     first: time, last: time, day: time, hits: 1, kind: 'dashboard_requests' as const };
 const report: ActivityReport = { scanId: data.scan.scanId, apps: ['example', 'second'], days: 30,
+    directory: new Map([[first.account, { assigned: ['fixture-role'], locked: false, lastLogin: time }]]),
+    ownership: new Map(), scanLimited: false, scanCompleted: null,
     start: time - 29 * 86400, end: time + 86400, assignments: new Map([[first.account, ['fixture-role']]]),
     members: new Map([['fixture-role', 3]]), rolesReadAt: new Date(time * 1000).toISOString(), incompleteDirectory: false,
     sources: [{ stream: 'scheduler', coverage: 'partial', hours: 45 }], missing: [], limited: false, omitted: 2, unmatched: 1,
@@ -95,5 +98,70 @@ test('a scope change aborts a read and discards even a late response', async () 
     await userPick(user, 'Activity window', 'Last 90 days');
     expect(read.mock.calls[0][3].aborted).toBe(true);
     await act(async () => finish({ ...report, apps: ['example'] }));
-    expect(screen.queryByText('Observed activity')).not.toBeInTheDocument();
+    expect(screen.queryByText('Account and role evidence')).not.toBeInTheDocument();
 });
+
+test('large directory names outside the first page can be selected without storing the filter', async () => {
+    const user = userEvent.setup();
+    const directory = new Map(Array.from({ length: 130 }, (_, index) =>
+        [`fixture-directory-${String(index).padStart(3, '0')}`, { locked: true, assigned: [], lastLogin: null }]));
+    read.mockResolvedValue({ ...report, apps: ['example'], rows: [], directory });
+    render(<SplunkThemeProvider family="enterprise" colorScheme="light">
+        <ActivityPanel apps={report.apps} initialApp="example" scanId={report.scanId} read={read} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load activity' }));
+    expect(screen.getByText(/Showing 100 of 130/)).toBeVisible();
+    const filter = screen.getByLabelText('Filter names');
+    await user.click(filter);
+    await user.paste('fixture-directory-129');
+    await userPick(user, 'Account', 'fixture-directory-129');
+    expect(screen.getByText('Locked')).toBeVisible();
+    expect(screen.getByText('None returned')).toBeVisible();
+    expect(JSON.stringify([window.history.state, { ...localStorage, ...sessionStorage }])).not.toContain('fixture-directory');
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(filter).not.toBeInTheDocument();
+}, 20000);
+
+test('a named shared owner absent from scan directory is a check, not a disabled account', async () => {
+    const user = userEvent.setup();
+    const scan = snapshot([object('shared-macro')]);
+    scan.owners = [{ owner: 'reviewer', status: 'not_returned', objectCount: 1, activeCount: 0, reviewCount: 0, unownedCount: 0 }];
+    render(<SplunkThemeProvider family="enterprise" colorScheme="dark">
+        <OwnershipPage snapshot={scan} isLoading={false} reviews={[]} />
+    </SplunkThemeProvider>);
+    expect(screen.getByText('Not returned by directory')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'shared-macro' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'reviewer' }));
+    expect(screen.getByText('Directory evidence: Not returned by directory')).toBeVisible();
+    expect(screen.getByText(/Check visibility and scan coverage/)).toBeVisible();
+    expect(screen.queryByText(/account is disabled/)).not.toBeInTheDocument();
+}, 20000);
+
+test.each(['light', 'dark'] as const)('quiet accounts and unmatched owners are investigable without inferring usage in %s', async colorScheme => {
+    const user = userEvent.setup();
+    const open = jest.fn();
+    const owned = { ...object('quiet-report', 'Report'), scheduled: true };
+    read.mockResolvedValue({ ...report, apps: ['example'], rows: [], members: new Map(), assignments: new Map(),
+        ownership: new Map([['former-owner', [owned]]]) });
+    render(<SplunkThemeProvider family="enterprise" colorScheme={colorScheme}>
+        <ActivityPanel apps={report.apps} initialApp="example" scanId={report.scanId} read={read} openExplorer={open} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load activity' }));
+    await userPick(user, 'Account', first.account);
+    expect(screen.getByText('Not locked')).toBeVisible();
+    expect(screen.getByText('fixture-role')).toBeVisible();
+    expect(screen.getByText('2026-12-07 00:00 UTC')).toBeVisible();
+    expect(screen.getByText(/No verified activity for this account/)).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Weekly activity' })).not.toBeInTheDocument();
+    await userPick(user, 'Account', 'former-owner');
+    expect(screen.getByText(/Not returned · check visibility/)).toBeVisible();
+    expect(screen.queryByText('fixture-role')).not.toBeInTheDocument();
+    expect(screen.getByText('1 shared · 1 enabled schedule')).toBeVisible();
+    const link = screen.getByRole('link', { name: owned.name });
+    expect(link.getAttribute('href')).not.toContain('former-owner');
+    await user.click(link);
+    expect(open).toHaveBeenCalledWith({ object: owned.objectId, scan: report.scanId, tab: 'object', evidenceScan: '1' });
+    await user.click(screen.getByRole('button', { name: 'Clear results' }));
+    expect(screen.queryByRole('region', { name: 'Account investigation' })).not.toBeInTheDocument();
+    expect(JSON.stringify([window.history.state, { ...localStorage, ...sessionStorage }])).not.toMatch(/former-owner|fixture-person|fixture-role/);
+}, 20000);

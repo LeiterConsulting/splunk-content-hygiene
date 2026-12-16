@@ -83,6 +83,14 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.29.0
+
+No migration, new role, login history collection or fresh scan is required.
+Legacy **active** owners display as **Listed · lock unknown** because those
+records did not distinguish an absent lock flag from an explicit false value.
+See [Account investigation](USER_GUIDE.md#account-investigation-1290) for
+live directory evidence. Existing review decisions are unchanged.
+
 ### Upgrading to 1.28.0 (build 145)
 
 **Access & Entitlements** needs no new KV Store collection, migration or

@@ -65,9 +65,10 @@ than being interpreted as no roles. Named search jobs currently use the legacy
 
 **User Activity** applies the same operator and all-object boundary to
 one to three apps from a single inventory. It reads the visible user
-directory for current direct roles and checks Web requests, legacy audit
-and successful scheduler jobs. A directory failure disables role grouping
-without removing verified account observations. A missing app catalog
+directory for current direct roles, lock state and last successful login.
+It checks Web requests, legacy audit and successful scheduler jobs.
+A directory failure disables role grouping without removing saved owners
+or verified account observations. A missing app catalog
 withholds affected objects. Account and role selections never enter
 investigation history, exports, app diagnostics or the shared usage overlay.
 

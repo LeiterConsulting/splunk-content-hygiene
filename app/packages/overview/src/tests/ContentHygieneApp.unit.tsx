@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getTheme, SplunkThemeProvider } from '@splunk/themes';
 
@@ -35,8 +35,14 @@ async function selectChoice(
         expect(filter).not.toHaveAttribute('id', trigger.id);
         expect(filter).toHaveAttribute('data-content-hygiene-filter', 'true');
     }
-    await user.click(await screen.findByRole('option', { name: option }));
-    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    // Watch the actual popup through its exit animation. Recomputing the whole
+    // Explorer accessibility tree on each mutation can starve that transition.
+    const menu = await screen.findByRole('listbox');
+    await user.click(await within(menu).findByRole('option', { name: option }));
+    if (menu.isConnected) {
+        await waitForElementToBeRemoved(menu);
+    }
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 }
 
 beforeEach(() => {
@@ -169,7 +175,7 @@ const liveSnapshot: InventorySnapshot = {
     owners: [
         {
             owner: 'analyst',
-            status: 'active',
+            status: 'not_locked',
             objectCount: 1,
             activeCount: 1,
             reviewCount: 0,
@@ -177,7 +183,7 @@ const liveSnapshot: InventorySnapshot = {
         },
         {
             owner: 'Unowned',
-            status: 'missing',
+            status: 'unowned',
             objectCount: 1,
             activeCount: 0,
             reviewCount: 1,

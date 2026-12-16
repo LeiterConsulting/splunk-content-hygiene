@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.29.0 — 2026-12-16 (build 147)
+
+- Investigate a visible account, a shared owner or an observed name in
+  **Overview → User Activity**, even when no matching activity was returned.
+  Compare current directory evidence and the last reported successful login
+  with saved ownership, enabled schedules and observations in the selected apps.
+- Open owned objects in Explorer against the same scan. Account evidence
+  is loaded on demand and cleared on exit, never added to reviews or exports.
+- Ownership distinguishes temporary locks, unknown flags and unmatched
+  directory records. Old scans and decisions are read without migration.
+
 ## 1.28.0 — 2026-12-13 (build 145)
 
 - In Explorer → Removal impact, **Access & Entitlements** compares one

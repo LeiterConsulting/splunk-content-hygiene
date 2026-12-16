@@ -61,7 +61,10 @@ be protected accordingly.
 [Live activity panels](docs/USER_GUIDE.md#choose-an-activity-view) require a
 hygiene operator or administrator with existing `admin_all_objects` visibility
 and appropriate source access. **User Activity**, **Usage by user** and
-**Who uses this?** display observed accounts. **Access & Entitlements** can
+**Who uses this?** display observed accounts. **User Activity** also lists
+visible accounts without observations and shared scan owners. It shows
+current direct roles, the lock flag and last successful login when returned.
+These live details, including login timestamps, are not saved. **Access & Entitlements** can
 also display visible directory accounts with no observations, lock status,
 current assignments and role import paths. Treat the entire panel as sensitive.
 

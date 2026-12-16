@@ -4,7 +4,7 @@ The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
 [Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
-in 1.28.0.
+in 1.29.0.
 
 ## 1. Evidence Integrity — 1.25.0
 
@@ -67,6 +67,14 @@ rules with direct observations. Follow a direct or inherited role path for
 each grant. Unknown effective access stays unknown. Groups still require
 verified directory evidence; do not infer them from role names.
 See [Access & Entitlements](USER_GUIDE.md#access-and-entitlements).
+
+## Account investigation — 1.29.0
+
+Extend User Activity to include visible accounts and saved shared owners
+even without verified observations. Keep present directory evidence, the
+last reported login, ownership at scan time and job activity distinct.
+See [Account investigation](USER_GUIDE.md#account-investigation-1290).
+This is a starting point for ownership handoffs, not an offboarding verdict.
 
 ## Subsequent slices, in order
 

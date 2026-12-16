@@ -32,7 +32,7 @@ stable. Indexes are built once per scan. A compact freshness comparison uses thi
 object evidence; Library also loads the integrity-checked cached edge collection
 for its separate on-demand dependency-path investigations (from 1.14).
 
-New scans in 1.28.0 use evidence version 2 with coverage policy
+New scans in 1.29.0 use evidence version 2 with coverage policy
 `shared-static-v10`. The record format and the coverage policy are separate:
 the reader accepts policies v1–v10. Version 2 records four independently
 fingerprinted coverage dimensions: returned configuration, returned ACL,
@@ -213,7 +213,7 @@ The compact receipt is validated on cache read without repeating the product
 automaton or reconstructing the graph. Existing provenance/export/freshness
 digests include it. Version 1.10 introduced `props_domains: 1.0.0`,
 `props_domain_*` edge counters and policy `shared-static-v9`. Current
-1.28.0 scans retain that domain marker with `field_lineage: 1.4.0`,
+1.29.0 scans retain that domain marker with `field_lineage: 1.4.0`,
 `dependency_analysis: 1.11.1` and policy `shared-static-v10`. The collector
 does not write reviews, review revisions or app-policy revisions.
 
@@ -295,9 +295,11 @@ needs review, repair required, and insufficient evidence.
 
 ## Owners
 
-Owner summaries contain the visible owner state and object counts used by the
-Ownership view. Shared app/global content is represented separately from a
-genuinely missing or disabled owner.
+Owner summaries distinguish shared scope from named owners not returned by
+the scan. New owner rows record `locked`, `not_locked` or `lock_unknown`
+from the returned boolean lock flag. Historical `disabled` meant locked;
+`active` also covered absent flags and is read as lock unknown. Existing
+rows are not rewritten. Neither activity nor login time is stored on owners.
 
 ## Scan runs
 

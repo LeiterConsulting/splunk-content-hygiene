@@ -31,7 +31,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { SummaryMetric } from '../components/SummaryMetric';
 import { useSelectionFocus } from '../components/useSelectionFocus';
 import { ExportMenu } from '../components/ExportMenu';
-import { ContentObject, InventorySnapshot, ReviewRecord } from '../types';
+import { ContentObject, InventorySnapshot, OwnerSummary, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
 import { navigateToView } from '../utils/navigation';
@@ -55,7 +55,7 @@ function exportOwnershipWorksheet(
             'Name',
             'Type',
             'App',
-            'Current owner',
+            'Owner at scan',
             'Sharing',
             'Status',
             'Review stage',
@@ -104,30 +104,32 @@ function objectsForOwner(owner: string, objects: ContentObject[]): ContentObject
 
 function ownershipEmptyTitle(isLoading: boolean, ownerCount: number): string {
     if (isLoading) {
-        return 'Loading live ownership data…';
+        return 'Loading saved ownership data…';
     }
     return ownerCount === 0
-        ? 'No live ownership data is cached'
+        ? 'No saved ownership data'
         : 'No owners match the current search';
 }
 
-function ownerInterpretation(
-    owner: string,
-    status: 'active' | 'disabled' | 'missing' | 'shared' | 'unknown',
-): string {
+const statusLabels: Record<OwnerSummary['status'], string> = {
+    locked: 'Locked at scan', not_locked: 'Not locked at scan', lock_unknown: 'Listed · lock unknown',
+    not_returned: 'Not returned by directory', shared: 'Shared scope', unowned: 'No named owner', unknown: 'Unknown scope',
+};
+
+function ownerInterpretation(status: OwnerSummary['status']): string {
     if (status === 'shared') {
         return 'These objects are owned by their app or shared globally in Splunk. They are not treated as missing-owner findings.';
     }
-    if (owner === 'Unowned') {
+    if (status === 'unowned') {
         return 'These user-scoped objects have no named individual in their cached ACL metadata. Export the worksheet to assign reviewers.';
     }
     if (status === 'unknown') {
         return 'Splunk did not expose owner or sharing metadata for these objects. They are disclosed separately and are not asserted as ownership gaps.';
     }
-    if (status === 'active') {
-        return 'This account is active. Object health remains unknown until live analysis produces evidence.';
+    if (status === 'not_returned') {
+        return 'The scan did not return this name from the directory. Check visibility and scan coverage before assuming the account is gone.';
     }
-    return 'This account is disabled or absent from the collected user records. Assign an administrative reviewer.';
+    return 'A lock may be temporary. This scan does not establish account activity or whether the account is enabled today. Check User Activity in Overview for current evidence.';
 }
 
 export function OwnershipPage({
@@ -143,8 +145,9 @@ export function OwnershipPage({
     const objects = snapshot?.objects ?? [];
     const reviewByObject = new Map(reviews.map((review) => [review.objectId, review]));
     const ownerSummaries = snapshot?.owners ?? [];
+    const unmatched = new Set(ownerSummaries.filter(summary => summary.status === 'not_returned').map(summary => summary.owner));
     const unownedObjects = objects.filter(
-        (contentObject) => contentObject.owner === null && contentObject.sharing === 'user',
+        (item) => item.owner ? unmatched.has(item.owner) : item.sharing === 'user',
     );
     const sharedScopeObjects = objects.filter(
         (contentObject) =>
@@ -166,11 +169,11 @@ export function OwnershipPage({
     ).length;
     const coverage =
         objects.length === 0 ? 0 : Math.round((accountableObjects / objects.length) * 1000) / 10;
-    const activeOwnersWithContent = ownerSummaries.filter(
-        (summary) => summary.status === 'active' && summary.objectCount > 0,
+    const listedOwnersWithContent = ownerSummaries.filter(
+        (summary) => ['locked', 'not_locked', 'lock_unknown'].includes(summary.status) && summary.objectCount > 0,
     ).length;
-    const disabledOwnerObjects = ownerSummaries
-        .filter((summary) => summary.status === 'disabled')
+    const lockedOwnerObjects = ownerSummaries
+        .filter((summary) => summary.status === 'locked')
         .reduce((total, summary) => total + summary.objectCount, 0);
     const normalizedQuery = query.trim().toLowerCase();
     const filteredOwners = ownerSummaries.filter((summary) =>
@@ -219,21 +222,21 @@ export function OwnershipPage({
 
             <div hidden={Boolean(selected)}><MetricGrid aria-label="Ownership summary">
                 <SummaryMetric
-                    label="Active named owners"
-                    value={snapshot ? numberFormatter.format(activeOwnersWithContent) : '—'}
-                    hint="Active accounts named as owners in the scan"
+                    label="Listed owners"
+                    value={snapshot ? numberFormatter.format(listedOwnersWithContent) : '—'}
+                    hint="Named owners returned by the directory at scan time"
                     accent="positive"
                 />
                 <SummaryMetric
-                    label="Ownership gaps"
+                    label="Owner checks"
                     value={snapshot ? numberFormatter.format(unownedObjects.length) : '—'}
-                    hint="User-owned objects whose owner could not be found"
-                    accent="negative"
+                    hint="Objects with no matching directory record at scan time"
+                    accent="warning"
                 />
                 <SummaryMetric
-                    label="Disabled-owner objects"
-                    value={snapshot ? numberFormatter.format(disabledOwnerObjects) : '—'}
-                    hint="Objects whose owner’s account is disabled"
+                    label="Locked-owner objects"
+                    value={snapshot ? numberFormatter.format(lockedOwnerObjects) : '—'}
+                    hint="Owner was marked locked at scan time, possibly temporarily"
                     accent="warning"
                 />
                 <SummaryMetric
@@ -276,7 +279,7 @@ export function OwnershipPage({
                 <div hidden={Boolean(selected)}>
                     <Card>
                         <CardHeader>
-                            <CardTitle ref={listTitle} tabIndex={-1}>Live ownership inventory</CardTitle>
+                            <CardTitle ref={listTitle} tabIndex={-1}>Ownership at scan time</CardTitle>
                             <ResultPagination
                                 page={currentOwnerPage}
                                 pageSize={25}
@@ -303,7 +306,7 @@ export function OwnershipPage({
                                     <thead>
                                         <tr>
                                             <th scope="col">Owner</th>
-                                            <th scope="col">Account status</th>
+                                            <th scope="col">Directory evidence</th>
                                             <th scope="col">Objects</th>
                                             <th scope="col">Needs review</th>
                                             <th scope="col">Known-active share</th>
@@ -337,7 +340,7 @@ export function OwnershipPage({
                                                                 {summary.owner}
                                                             </RowButton>
                                                         </td>
-                                                        <td>{summary.status}</td>
+                                                        <td>{statusLabels[summary.status]}</td>
                                                         <td>
                                                             {numberFormatter.format(
                                                                 summary.objectCount,
@@ -374,7 +377,7 @@ export function OwnershipPage({
                     <SpacedBlock>
                         <Card>
                             <CardHeader>
-                                <CardTitle>Objects whose owner could not be found</CardTitle>
+                                <CardTitle>Objects to check · no directory match at scan time</CardTitle>
                                 <ResultPagination
                                     page={currentGapPage}
                                     pageSize={25}
@@ -384,7 +387,7 @@ export function OwnershipPage({
                             </CardHeader>
                             {unownedObjects.length === 0 ? (
                                 <EmptyState>
-                                    The scan did not flag any missing owners for user-owned objects.
+                                    No unmatched named owners or unowned user objects in this scan.
                                 </EmptyState>
                             ) : (
                                 <TableScroller>
@@ -393,10 +396,11 @@ export function OwnershipPage({
                                             <tr>
                                                 <th scope="col">Object</th>
                                                 <th scope="col">App</th>
-                                                <th scope="col">Type</th>
-                                                <th scope="col">Status</th>
+                                                <th scope="col">Owner at scan</th>
                                                 <th scope="col">Review</th>
                                                 <th scope="col">Investigate</th>
+                                                <th scope="col">Type</th>
+                                                <th scope="col">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -420,6 +424,7 @@ export function OwnershipPage({
                                                             </RowButton>
                                                         </td>
                                                         <td>{contentObject.app}</td>
+                                                        <td>{contentObject.owner ?? 'No named owner'}</td>
                                                         <td>
                                                             {reviewByObject.has(
                                                                 contentObject.objectId,
@@ -472,13 +477,13 @@ export function OwnershipPage({
                     <DetailPanel aria-label={`Ownership details for ${selected.owner}`}>
                         <WorkspaceHeader><div>
                             <DetailTitle ref={detailTitle} tabIndex={-1}>{selected.owner}</DetailTitle>
-                            <strong>Account status: {selected.status}</strong>
+                            <strong>Directory evidence: {statusLabels[selected.status]}</strong>
                         </div><StyledButton disabled={!selectedObjects.length} onClick={() => exportOwnershipWorksheet(selectedObjects, reviewByObject)}>Export this owner CSV</StyledButton></WorkspaceHeader>
                         <DetailSection>
                             <FactGrid>
                                 <dt>Total objects</dt>
                                 <dd>{numberFormatter.format(selected.objectCount)}</dd>
-                                <dt>Known active</dt>
+                                <dt>Known-active objects</dt>
                                 <dd>{numberFormatter.format(selected.activeCount)}</dd>
                                 <dt>Needs review</dt>
                                 <dd>{numberFormatter.format(selected.reviewCount)}</dd>
@@ -488,7 +493,7 @@ export function OwnershipPage({
                         </DetailSection>
                         <DetailSection>
                             <strong>What to check</strong>
-                            <p>{ownerInterpretation(selected.owner, selected.status)}</p>
+                            <p>{ownerInterpretation(selected.status)}</p>
                         </DetailSection>
                         <DetailSection>
                             <strong>

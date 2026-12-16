@@ -156,7 +156,7 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
         {allowActivity ? <div data-choice="activity">
             <StyledButton type="button" aria-pressed={activity} $primary={activity}
                 onClick={() => { setScope(initialScope); setActivity(true); }}>User Activity</StyledButton>
-            {!scope.view && !activity ? <SmallText>Which objects do accounts and roles use?</SmallText> : null}
+            {!scope.view && !activity ? <SmallText>What does an account own or use? Compare activity by role.</SmallText> : null}
         </div> : null}
     </Choices>;
     return { scope, change, choose, chooser, visible, activity };

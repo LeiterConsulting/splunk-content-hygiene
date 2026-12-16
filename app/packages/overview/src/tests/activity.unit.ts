@@ -1,4 +1,5 @@
-import { activityQuery, activitySummary, buildActivity } from '../services/activity';
+import { accountChoices, activityQuery, activitySummary, buildActivity } from '../services/activity';
+import { accountEvidence, indexOwnership } from '../services/accountEvidence';
 import { object } from './milestoneFixtures';
 
 const apps = ['one', 'two'];
@@ -9,7 +10,7 @@ const objects = apps.map(app => ({ ...object(app, 'Report'), app, canonicalName:
 const catalogs = new Map(objects.map(o => [o.app, [{ app: o.app, owner: o.owner, name: o.canonicalName, sharing: 'app' }]]));
 const job = { kind: 'scheduled_jobs', day, first_seen: day + 30, last_seen: day + 60, account: 'observed', hits: 2,
     seen_app: apps[0], content_name: 'same' };
-const directory = { readAt: new Date(end * 1000).toISOString(), roles: new Map([['observed', ['role-a', 'role-b']],
+const directory = { readAt: new Date(end * 1000).toISOString(), accounts: new Map(), roles: new Map([['observed', ['role-a', 'role-b']],
     ['other', ['role-a']], ['not-observed', ['role-a', 'unseen']]]) };
 const build = (results: Array<Record<string, unknown>>, current = catalogs) => buildActivity(apps, 'scan-fixture', 30, end, objects, null,
     [{ kind: 'saved_search_execution', catalogs: current, telemetry: { results } }], directory);
@@ -44,4 +45,31 @@ test('gaps and duplicates are not attributed to another object or time', () => {
     expect(report).toMatchObject({ rows: [], omitted: 7, unmatched: 1 });
     expect(report.sources.every(s => s.coverage === 'unavailable')).toBe(true);
     expect(build([job], new Map()).missing).toHaveLength(2);
+});
+
+test('a successful login is independent of lock state, direct assignment and activity', () => {
+    expect(accountEvidence({ 'locked-out': true, roles: ['role', 'role'], last_successful_login: start - 10 }, end))
+        .toEqual({ locked: true, assigned: ['role'], lastLogin: start - 10 });
+    expect(accountEvidence({ 'locked-out': false, roles: [] }, end)).toEqual({ locked: false, assigned: [], lastLogin: null });
+    [undefined, -1, 0, end + 1, NaN, end * 1000, String(end), true].forEach(value => {
+        expect(accountEvidence({ 'locked-out': 'false', roles: ['*'], last_successful_login: value }, end))
+            .toEqual({ locked: null, assigned: null, lastLogin: null });
+    });
+});
+
+test('owner, directory and actor selections stay distinct, scoped and case exact', () => {
+    const report = build([job]);
+    report.directory.set('Observed', accountEvidence(undefined, end));
+    report.directory.set('reviewer', accountEvidence({ roles: ['role-a'] }, end));
+    const { names, observed } = accountChoices(report);
+    expect(names).toEqual(['Observed', 'observed', 'reviewer']);
+    expect([...observed]).toEqual(['observed']);
+    expect(report.ownership.get('reviewer')).toHaveLength(2);
+    expect(report.ownership.has('observed')).toBe(false);
+    expect(activitySummary(report, 'account', 'reviewer').objects).toHaveLength(0);
+    expect(activitySummary(report, 'account', 'Observed').totals.scheduled_jobs).toBe(0);
+    expect(activitySummary(report, 'account', 'observed').totals.scheduled_jobs).toBe(2);
+    expect([...indexOwnership([{ ...objects[0], owner: 'system' }, { ...objects[0], owner: 'nobody' },
+        { ...objects[0], inventoryScanId: 'old' }, { ...objects[0], sharing: 'user' }, objects[1]],
+    ['one'], 'scan-fixture')]).toEqual([]);
 });

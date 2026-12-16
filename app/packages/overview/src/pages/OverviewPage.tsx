@@ -300,7 +300,7 @@ export function OverviewPage({
 
     if (investigation.activity && inventoryClient?.readActivity) {
         return <>
-            <PageHeader title="User Activity" subtitle="Find shared objects with observed activity across apps."
+            <PageHeader title="User Activity" subtitle="Compare account details, shared ownership and observed activity across apps."
                 actions={<StyledButton onClick={() => investigation.choose(null)}>{appScope ? 'Back to app inventory' : 'Back to overview'}</StyledButton>} />
             {investigation.chooser}
             <Suspense fallback={<SmallText role="status">Opening User Activity…</SmallText>}>

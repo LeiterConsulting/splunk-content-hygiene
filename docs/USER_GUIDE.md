@@ -6,6 +6,8 @@
   This searches all inventory, not just cleanup candidates. Select an app to
   browse its inventoried objects and find its candidate or comparison views.
 - To see what changed, open **Overview → Review changes** and compare two scans.
+- To check an account’s directory details, ownership and activity, open
+  **Overview → [User Activity](#account-investigation-1290)** and select up to three apps.
 - To compare current read access with actual observations, use
   **Dependency Explorer → Removal impact → [Access & Entitlements](#access-and-entitlements)**.
   Starting with a person or role instead? [Choose an activity view](#choose-an-activity-view).
@@ -80,7 +82,7 @@ or load named account activity.
 
 | Start with | Open | What the results mean |
 | --- | --- | --- |
-| An account or role | Overview → [User Activity](#user-activity) | Weekly activity across one to three apps. Role grouping uses **current direct** assignments. |
+| An account or role | Overview → [User Activity](#user-activity) | Compare directory details, saved ownership and weekly activity across one to three apps. Role grouping uses **current direct** assignments. |
 | One app | App inventory → [Usage by user](#usage-by-user) | Observed accounts and objects, with a current-role filter. Named jobs can include attempts. |
 | One object’s permissions | Removal impact → [Access & Entitlements](#access-and-entitlements) | Current object and app read paths, including inherited grants, compared with observed accounts. |
 | One object’s history | Removal impact → [Who uses this?](#who-uses-this) | Weekly direct observations. For saved searches, reports and alerts, a separate table shows roles recorded at event time when verified. |
@@ -171,8 +173,12 @@ In **Overview → User Activity**, select up to three apps, choose 30, 90 or
 selected first. The panel reads live activity against one saved scan. Just
 opening it does not load names.
 
-1. Choose **Account** or change **Group by** to **Current role**. Choose a
-   name. The role view counts distinct observed accounts, including scheduler
+1. Choose **Account** to investigate a name returned by the visible directory,
+   recorded as a shared owner in the selected apps, or found in verified
+   activity. You can select accounts with no observations. For more than
+   100 choices, use **Filter names** to narrow the list before selecting.
+   Alternatively, set **Group by** to **Current role**. The role view counts
+   distinct observed accounts, including scheduler
    accounts, against visible direct assignments today. Membership can overlap.
    It does not show permissions, directory groups or which role enabled a job.
    Unverified accounts are not assigned to a role. An incomplete directory
@@ -195,6 +201,25 @@ opening it does not load names.
 and activity. Back restores the non-identifying scope for the same scan;
 load again to see results. No export, saved review or score includes the
 named results. The existing operator and all-object access checks apply.
+
+### Account investigation (1.29.0)
+
+Read the three sources separately:
+
+- **Directory listing** shows whether the current read returned this exact name,
+  its lock flag and direct roles. A lock can be temporary. An absent record
+  does not establish account deletion. **Last successful login** is Splunk's
+  reported timestamp in UTC across the instance, not a history of logins or
+  evidence of use in these apps. Missing or invalid values stay **Not verified**.
+- **Owned at scan** counts shared app/global objects and enabled schedules
+  in the selected apps. Expand **Owned objects at scan** and open an object
+  in Explorer using the same scan. Ownership may have changed since that
+  scan. A schedule is configuration, not evidence that a job ran.
+- **Activity** reflects only the selected window and apps. Requests,
+  successful scheduled jobs and jobs of unverified origin stay separate.
+  An account need not own the objects it appears against. A dash means no
+  verified observation, not inactivity. Check source coverage and withheld
+  rows. The same account name may have belonged to different people over time.
 
 ## Usage by user
 
@@ -1473,9 +1498,12 @@ establish fingerprints; old scans remain readable but cannot verify new reviews.
 
 ## Ownership
 
-Use ownership summaries to find content associated with missing, disabled,
-shared, or unknown owners. Drill into an app or object in the other views before
-making a decision. Global or app sharing is not automatically an ownership
+Use the saved inventory to find owners listed or marked locked at scan time,
+unmatched owner names and unknown metadata. **Owner checks** includes objects
+whose named owner the scan did not return. Check directory visibility and
+scan coverage before concluding an owner is missing. A lock is not a disabled
+account. For a fresh check, open [User Activity](#account-investigation-1290).
+Global or app sharing is not automatically an ownership
 defect.
 
 ## Reporting

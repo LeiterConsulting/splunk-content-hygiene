@@ -233,7 +233,8 @@ beforeEach(() => {
             entries = [{ content: { capabilities: ['admin_all_objects'], roles: ['admin'] } }];
         }
         if (url.pathname.endsWith('/authentication/users')) {
-            entries = [{ name: 'operator', content: {} }];
+            entries = [{ name: 'operator', content: { last_successful_login: 1777777777 } },
+                { name: 'locked', content: { 'locked-out': true } }, { name: 'listed', content: { 'locked-out': false } }];
         }
         return reply({ entry: entries, paging: { total: entries.length } });
     }) as jest.Mock;
@@ -668,6 +669,23 @@ test('interrupted persistence and cancellation preserve the complete baseline; b
     expect(JSON.stringify(Array.from(collections.get('ch_objects')!.values()))).not.toContain(
         'secret-owner',
     );
+});
+
+test('saved owner metadata keeps lock evidence separate; old scans are never rewritten', async () => {
+    const first = await splunkInventoryClient.runFullScan();
+    const rows = [...collections.get('ch_owners')!.values()];
+    expect(JSON.stringify(rows)).not.toContain('last_successful_login');
+    expect(first.owners).toEqual(expect.arrayContaining([
+        expect.objectContaining({ owner: 'operator', status: 'lock_unknown' }),
+        expect.objectContaining({ owner: 'locked', status: 'locked' }),
+        expect.objectContaining({ owner: 'listed', status: 'not_locked' }),
+    ]));
+    rows.find(row => row.owner === 'operator')!.status = 'active';
+    rows.find(row => row.owner === 'locked')!.status = 'disabled';
+    requests = [];
+    const saved = await splunkInventoryClient.getLatestSnapshot('ownership');
+    expect(saved?.owners).toEqual(first.owners);
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
 });
 
 test('reads reject a corrupted published snapshot and summary pages skip graph and owner downloads', async () => {
