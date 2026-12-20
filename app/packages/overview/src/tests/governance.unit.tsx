@@ -6,6 +6,8 @@ import { governanceChanges, governanceReport, governanceScope } from '../service
 import { compareSnapshots } from '../services/snapshotChanges';
 import { OverviewPage } from '../pages/OverviewPage';
 import { GovernancePanel } from '../components/GovernancePanel';
+import { AppPolicyContext } from '../components/AppPolicyContext';
+import { appPolicyStore } from '../services/appPolicies';
 import { object, review, snapshot, now } from './milestoneFixtures';
 import { briefFixture } from './investigationBriefFixtures';
 import type { InventoryClient } from '../types';
@@ -24,6 +26,22 @@ const reviews = [saved, review('awaiting', { stage: 'awaiting_owner' }), review(
     review('absent'), review('healthy', { stage: 'investigating' }), review('foreign', { app: 'other' })];
 const evidence = new Map([[item.objectId, item.reviewEvidence]]);
 const scope = governanceScope(data, 'example', reviews)!;
+
+test('an unavailable policy store cannot look like a verified empty conflict list', async () => {
+    const api = client();
+    const ui = (verified: boolean) => <SplunkThemeProvider family="enterprise" colorScheme="light">
+        <AppPolicyContext.Provider value={{ store: { ...appPolicyStore([]), verified }, protection: new Map(),
+            loading: false, canManage: false, reviews, reviewsVerified: true }}>
+            <GovernancePanel initialApp="" start={{ app: 'example', view: 'governance', filter: 'conflict', order: 'priority' }}
+                snapshot={data} reviews={reviews} verified client={api} />
+        </AppPolicyContext.Provider>
+    </SplunkThemeProvider>;
+    const { rerender } = render(ui(false));
+    expect(await screen.findByText(/Retention conflicts cannot be verified/)).toBeVisible();
+    expect(screen.queryByText('No matching reviews or candidates.')).not.toBeInTheDocument();
+    rerender(ui(true));
+    expect(screen.getByText('No matching reviews or candidates.')).toBeVisible();
+});
 
 test('decision progress, active review coverage and retention are independent', () => {
     const original = JSON.stringify([data, reviews]);

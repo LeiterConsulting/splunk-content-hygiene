@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.35.0 — 2026-12-20 (build 158)
+
+- Open **My Investigations** on Overview to reuse a private view or start
+  from six built-in templates. Save, edit, duplicate and remove view settings
+  without changing the underlying evidence or decisions.
+- Recheck access and read current saved evidence when opening a view.
+  Exclude typed searches, account and role filters, review notes and results. Do not start
+  scans or named activity searches.
+- Show unavailable retention evidence in the Governance conflict filter
+  instead of suggesting there were no matches.
+
 ## 1.34.0 — 2026-12-20 (build 157)
 
 - **Governance & Progress:** see which candidates still need a decision,

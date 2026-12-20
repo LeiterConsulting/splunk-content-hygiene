@@ -15,6 +15,7 @@ import { PageHeader } from './PageHeader';
 import { ResultPagination } from './ResultPagination';
 import { ReviewStageBadge } from './ReviewStageBadge';
 import { useEvidenceClock } from './useEvidenceClock';
+import { Investigation, ordersFor } from '../services/investigations';
 
 const Choices = styled.div`
     display: grid;
@@ -112,18 +113,23 @@ interface Props {
     apps: string[];
     reviews: ReviewRecord[];
     reviewsVerified: boolean;
+    saveControl?: React.ReactNode;
     openExplorer?: (params: OverviewExplorerParams) => void;
 }
 
-export function usePerspective(snapshot: InventorySnapshot | null, appScope: string, allowActivity = false) {
+export function usePerspective(snapshot: InventorySnapshot | null, appScope: string, allowActivity = false, start?: Investigation) {
     // Native permissions arrive after Overview mounts on Back. Remember only
     // intent while pending; still gate the chooser and panel on current access.
-    const [requested, setActivity] = useState(() => readInvestigationHistory<{ open: boolean }>('activity').open === true);
+    const [requested, setActivity] = useState(() => !start && readInvestigationHistory<{ open: boolean }>('activity').open === true);
     const activity = requested && allowActivity;
     useInvestigationHistory('activity', { open: requested });
-    const [governance, setGovernance] = useState(() => readInvestigationHistory<{ open: boolean }>('governance').open === true);
+    const [governance, setGovernance] = useState(() => start ? start.view === 'governance' : readInvestigationHistory<{ open: boolean }>('governance').open === true);
     useInvestigationHistory('governance', { open: governance });
     const [scope, setScope] = useState<Scope>(() => {
+        if (start) {
+            if (start.view === 'governance' || !snapshot) { return initialScope; }
+            return { ...initialScope, ...start, view: start.view, scan: snapshot.scan.scanId, run: snapshot.usage?.runId ?? '' };
+        }
         const saved = readInvestigationHistory<Scope>('perspective');
         if (!saved.view || !perspectiveIds.includes(saved.view)) { return initialScope; }
         return { ...initialScope, ...saved, app: appScope || saved.app || '' };
@@ -171,7 +177,7 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
     return { scope, change, choose, chooser, visible, activity, governance };
 }
 
-export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer,
+export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer, saveControl,
     state }: Props & { state: ReturnType<typeof usePerspective> }): React.ReactElement {
     const { scope, choose, change, chooser } = state;
     const view = scope.view!;
@@ -205,7 +211,6 @@ export function InvestigationPerspective({ snapshot, appScope, apps, reviews, re
     const health = view === 'health';
     const impact = view === 'impact';
     const action = health ? 'Select an object to inspect the issue.' : 'Select an object to assess removal impact.';
-    const priority = health ? 'Repairs first' : 'Highest abandonment score';
     return <>
         {header}
         {chooser}
@@ -223,12 +228,10 @@ export function InvestigationPerspective({ snapshot, appScope, apps, reviews, re
             <FilterField>Object name or type<Input value={scope.query} onChange={event => change({ query: event.currentTarget.value })} /></FilterField>
             <FilterField>Sort results<Select value={scope.order}
                 onChange={event => change({ order: event.currentTarget.value as PerspectiveSort })}>
-                <option value="priority">{impact ? 'Most incoming links' : priority}</option>
-                <option value="name">Object name</option>
-                {!impact ? <option value="incoming">Most incoming links</option> : null}
-                <option value="outgoing">Most outgoing links</option>
+                {ordersFor(view).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select></FilterField>
             <StyledButton type="button" onClick={reset}>Reset filters</StyledButton>
+            {!missingApp ? saveControl : null}
         </Filters>
         <Card aria-label={`${definition.label} results`}>
             <CardHeader>

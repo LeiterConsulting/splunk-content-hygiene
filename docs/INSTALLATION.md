@@ -83,6 +83,14 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.35.0
+
+Keep existing KV Store data and local settings. No new scan or migration
+is needed. Check **Overview → My Investigations → Saved views & templates**.
+The upgrade adds one app-local collection for personal view definitions.
+If unavailable, check `ch_investigations` and its app permissions; do not
+grant inventory, review or source permissions to work around a settings error.
+
 ### Upgrading to 1.34.0
 
 Keep the current KV Store. No migration, new grant or fresh scan is required.

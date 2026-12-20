@@ -27,10 +27,28 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.34.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.34.0: Governance in build 157; dashboard use in build 156. Both themes. |
-| 10.4.4 | Representative modern navigation and theme host | 1.34.0: Governance in build 157; dashboard use in build 156. Both themes. |
-| 10.6 | Newer runtime | Not qualified for 1.34.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.35.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.35.0 build 158: Saved Investigations and Governance filter recovery. Both themes. |
+| 10.4.4 | Representative modern navigation and theme host | 1.35.0 build 158: Saved Investigations and Governance filter recovery. Both themes. |
+| 10.6 | Newer runtime | Not qualified for 1.35.0. |
+
+### 1.35.0 Saved Investigations (build 158)
+
+On Enterprise 10.2.8 and 10.4.4 in Light and Dark, the same package passed
+the weekly cleanup template, all four save points, fresh navigation, edit,
+duplicate, reopen, keyboard drill-through, one Back from Explorer and explicit
+removal. The template editor and populated list were checked at 390, 720
+and 1440 pixels. The account namespace contained only settings and native
+record metadata; the test keys were absent from the shared namespace.
+Switched accounts, role loss and invalid records were covered by local
+tests, not a live multi-account permission matrix.
+
+The browser test interrupted the policy read without changing server
+permissions. Governance displayed unknown conflicts, then a verified empty
+result after access was restored. No policies or decisions were created to
+force these cases. Both installations retained identical digests for all
+11 pre-existing collections. The personal test views were removed and
+the original themes restored. Neither server required a restart.
 
 ### 1.34.0 Governance & Progress (build 157)
 

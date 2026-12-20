@@ -167,6 +167,20 @@ process exits; do not delete it while saves are active.
   with server-attributed actor/time and recoverable disable/archive/reactivation
 - `ch_settings`: scan lock and verified inventory manifest
 - `ch_exemptions`: reserved app-owned configuration state
+- `ch_investigations`: optional personal investigation definitions. The UI
+  uses the signed-in user's data namespace, not the shared inventory namespace.
+  The existing hygiene audience, including viewers, can maintain personal
+  settings. No new source permissions, scan rights or review rights are needed.
+
+**Personal view storage.** This is an app-level collection with per-user
+data requests, not a separate collection or encryption boundary per person.
+Splunk administrators with broader access may be able to read user namespaces.
+Keep the collection private to this app and include it in normal backups.
+The UI checks the current account and role, rejects shared or unexpected
+records, and requests only a bounded list. Avoid concurrent edits in separate
+tabs. Readback and stale record checks are not a transactional lock.
+The app never uses these definitions to run SPL or change scan retention.
+See [Splunk KV Store namespaces](https://help.splunk.com/en/splunk-enterprise/rest-api-reference/10.6/kv-store-endpoints/kv-store-endpoint-descriptions).
 
 Every snapshot uses new storage keys. Counts and reference integrity are
 verified before an operational manifest is published. Failed or cancelled runs

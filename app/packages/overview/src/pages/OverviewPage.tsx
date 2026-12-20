@@ -2,6 +2,8 @@ import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { evidenceWindowFresh } from '../services/usage';
 import { candidateIndex } from '../services/candidateIndex';
 import { InvestigationPerspective, usePerspective } from '../components/InvestigationPerspective';
+import { MyInvestigations, SaveInvestigation } from '../components/MyInvestigations';
+import type { Investigation, InvestigationClient } from '../services/investigations';
 import {
     ButtonRow,
     Card,
@@ -71,6 +73,9 @@ type AppSortKey =
 type SortDirection = 'asc' | 'desc';
 
 interface OverviewPageProps {
+    investigations?: InvestigationClient;
+    initialInvestigation?: Investigation;
+    openInvestigation?: (value: Investigation) => void;
     snapshot: InventorySnapshot | null;
     isLoading: boolean;
     inventoryUnavailable?: boolean;
@@ -182,6 +187,7 @@ function sortDirectionLabel(sortKey: AppSortKey, direction: SortDirection): stri
 }
 
 export function OverviewPage({
+    investigations, initialInvestigation, openInvestigation,
     snapshot,
     isLoading,
     inventoryUnavailable = false,
@@ -204,7 +210,13 @@ export function OverviewPage({
     const [objectQuery, setObjectQuery] = useState(restored.objectQuery ?? '');
     const [inventoryPage, setInventoryPage] = useState(restored.inventoryPage ?? 0);
     const [appScope] = useState(() => readQueryParam('app'));
-    const investigation = usePerspective(snapshot, appScope, Boolean(canCollect && inventoryClient?.readActivity));
+    const investigation = usePerspective(snapshot, appScope, Boolean(canCollect && inventoryClient?.readActivity), initialInvestigation);
+    const [start, setStart] = useState(initialInvestigation);
+    React.useEffect(() => {
+        if (!investigation.governance) { setStart(undefined); }
+    }, [investigation.governance]);
+    const saveControl = (value: Investigation, query = '') => investigations ? <SaveInvestigation
+        key={JSON.stringify([value, Boolean(query.trim())])} client={investigations} value={value} query={query} /> : null;
     useInvestigationHistory('overview', { appQuery, appSortKey, appSortDirection, appPageSize, appPage,
         selectedAppName, showChanges, objectQuery, inventoryPage, showQueue, showUserUsage });
     const changesButton = useRef<HTMLSpanElement | null>(null);
@@ -307,6 +319,7 @@ export function OverviewPage({
             {investigation.chooser}
             <Suspense fallback={<SmallText role="status">Opening governance…</SmallText>}>
                 <GovernancePanel key={snapshot.scan.scanId} snapshot={snapshot} initialApp={appScope} reviews={reviews}
+                    start={start} saveControl={saveControl}
                     verified={reviewsVerified} client={inventoryClient} openExplorer={openComparisonExplorer} />
             </Suspense>
         </>;
@@ -324,7 +337,9 @@ export function OverviewPage({
         </>;
     }
     if (investigation.scope.view) {
+        const { view, app, filter, order, query } = investigation.scope;
         return <InvestigationPerspective state={investigation} snapshot={snapshot} appScope={appScope} apps={comparisonApps}
+            saveControl={saveControl({ view, app, filter, order }, query)}
             reviews={reviews} reviewsVerified={reviewsVerified} openExplorer={openComparisonExplorer} />;
     }
 
@@ -436,6 +451,7 @@ export function OverviewPage({
             />
 
             {investigation.chooser}
+            {investigations && openInvestigation ? <MyInvestigations client={investigations} apps={comparisonApps} open={openInvestigation} /> : null}
             <FilterBar aria-label="Find an inventory object" onSubmit={(event) => event.preventDefault()}>
                 <ObjectFinder label="Find an object" objects={objects} query={objectQuery} disabled={isLoading || !snapshot}
                     scopeHelp="Search all objects in the saved inventory, not just cleanup candidates." onQuery={setObjectQuery}

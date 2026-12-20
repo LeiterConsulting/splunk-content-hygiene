@@ -89,6 +89,18 @@ identifiers. Explorer opens the specified scan and warns on a changed usage
 run. Returning to an updated snapshot requires explicit confirmation before
 showing replacement results. No new collection, migration or write is needed.
 
+### Saved Investigations (1.35.0)
+
+My Investigations is opt-in on Overview. A fresh current-context check
+binds the account to the page's signed-in principal and an existing hygiene
+role. Only personal KV records with the expected owner and versioned field
+set are accepted. A save projects four allowlisted controls, with no free text.
+The client rereads a definition before editing, removing or opening it, and
+verifies writes by readback. Opening remounts the workspace to read current
+saved inventory, reviews and policies. Normal Back still restores the
+temporary investigation scope. These are different operations; a saved
+investigation never pins or preserves an evidence snapshot.
+
 ### Access & Entitlements (1.28.0)
 
 Explorer checks caller privileges, saved scope and exact live definition

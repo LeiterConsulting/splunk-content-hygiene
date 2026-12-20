@@ -376,6 +376,17 @@ does not erase an observation. The app does not persist these comparisons,
 account filters or imported-role paths. Ownership and review attribution
 remain separate, durable operational metadata.
 
+## Personal investigation definitions
+
+`ch_investigations` is independent of the inventory and decision journals.
+Version 1 contains only a random `inv1-` key, version, view, app, filter and
+order plus Splunk's native namespace metadata. An empty app is allowed only
+for the three all-inventory perspectives. Governance requires an exact app.
+Controls are validated per perspective. Templates are built into the UI.
+The client rejects unknown fields and limits its reads to 30 entries plus an
+overflow check. Results, scan IDs, free text and named activity are not part of
+this schema. Removing a view targets only its verified key.
+
 ## Reviews
 
 **Governance & Progress** is a read-only projection, not a new collection.

@@ -20,6 +20,13 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
+**[1.35.0 (build 158)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.35.0) · Repeat a check without saving its results**
+
+Open **Overview → My Investigations** to choose a template, or save filters
+from Environment Health, Content Optimization, Dependency & Impact or
+Governance & Progress. [Saved investigations](docs/USER_GUIDE.md#saved-investigations)
+reopen on current saved evidence without running a scan or fetching named activity.
+
 **[1.34.0 (build 157)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.34.0) · Which reviews need attention?**
 Open **Overview → [Governance & Progress](docs/USER_GUIDE.md#governance--progress)**
 and choose one app. Follow outstanding work to the exact candidate or review.
@@ -111,16 +118,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. See [the 1.34.0 validation matrix](docs/COMPATIBILITY.md#representative-runtime-matrix)
+head with healthy KV Store. See [the 1.35.0 validation matrix](docs/COMPATIBILITY.md#representative-runtime-matrix)
 for Enterprise **10.2.8 and 10.4.4**, including the limits of live dashboard comparisons.
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.34.0.
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.35.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.34.0. The gallery omits screens that
+The workflow is still available in 1.35.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)

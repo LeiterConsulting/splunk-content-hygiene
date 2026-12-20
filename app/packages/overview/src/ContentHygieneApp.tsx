@@ -8,6 +8,8 @@ import { ReviewWorkflowContext } from './components/ReviewWorkflowContext';
 import { ReviewNavigationProvider, useReviewNavigation } from './components/ReviewNavigationContext';
 import { AppPolicyProvider } from './components/AppPolicyContext';
 import { getHygieneAccess } from './services/access';
+import { investigationClient } from './services/investigationClient';
+import type { Investigation } from './services/investigations';
 import { splunkInventoryClient } from './services/inventory';
 import { splunkReviewClient } from './services/reviews';
 import { OverviewExplorerParams, navigateToView, readQueryParams, viewPath } from './utils/navigation';
@@ -74,6 +76,7 @@ const COMPARISON_ROUTE = 'contentHygieneComparisonExplorer';
 function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProps, 'page'> & { initialPage: AppPage }): React.ReactElement {
     const { navigate, hasPendingEdits } = useReviewNavigation();
     const [inExplorer, setInExplorer] = useState(false);
+    const [launch, setLaunch] = useState<{ value?: Investigation; sequence: number }>({ sequence: 0 });
     const active = useRef(false);
     const explorerEntry = useRef<{ url: string; state: Record<string, unknown> } | null>(null);
     const rememberExplorer = useCallback(() => {
@@ -85,6 +88,7 @@ function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProp
         try { window.history.pushState(state, '', href); }
         catch { navigateToView('dependencies', params); return; }
         explorerEntry.current = { url: window.location.href, state };
+        setLaunch(current => ({ sequence: current.sequence }));
         active.current = true;
         setInExplorer(true);
         window.scrollTo(0, 0);
@@ -111,7 +115,9 @@ function ComparisonRoute({ initialPage, ...clients }: Omit<ContentHygieneAppProp
         return () => window.removeEventListener('popstate', restore, true);
     }, [hasPendingEdits, initialPage, navigate]);
     const page = inExplorer ? 'dependency-explorer' : initialPage;
-    return <ContentHygieneWorkspace key={page} page={page} {...clients}
+    return <ContentHygieneWorkspace key={`${page}:${launch.sequence}`} page={page} {...clients}
+        initialInvestigation={launch.value}
+        openInvestigation={value => setLaunch(current => ({ value, sequence: current.sequence + 1 }))}
         openComparisonExplorer={initialPage === 'overview' ? open : undefined}
         onExplorerLocationChange={inExplorer ? rememberExplorer : undefined} />;
 }
@@ -122,7 +128,9 @@ function ContentHygieneWorkspace({
     reviewClient = splunkReviewClient,
     openComparisonExplorer,
     onExplorerLocationChange,
-}: ContentHygieneAppProps & { openComparisonExplorer?: (params: OverviewExplorerParams) => void; onExplorerLocationChange?: () => void }): React.ReactElement {
+    initialInvestigation, openInvestigation,
+}: ContentHygieneAppProps & { openComparisonExplorer?: (params: OverviewExplorerParams) => void; onExplorerLocationChange?: () => void;
+    initialInvestigation?: Investigation; openInvestigation: (value: Investigation) => void }): React.ReactElement {
     const [snapshot, setSnapshot] = useState<InventorySnapshot | null>(null);
     const snapshotObjects = useMemo(() => new Map(snapshot?.objects.map((object) => [object.objectId, object]) ?? []), [snapshot]);
     const [access, setAccess] = useState({
@@ -356,7 +364,9 @@ function ContentHygieneWorkspace({
         case 'overview':
         default:
             content = (
-                <OverviewPage snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
+                <OverviewPage key={initialInvestigation && snapshot ? 'loaded' : 'overview'} snapshot={snapshot} isLoading={isLoadingSnapshot} reviews={activeReviews}
+                    investigations={inventoryClient === splunkInventoryClient ? investigationClient : undefined}
+                    initialInvestigation={initialInvestigation} openInvestigation={openInvestigation}
                     inventoryUnavailable={Boolean(snapshotLoadError)} reviewsVerified={reviewClient.isAvailable() && !isLoadingReviews && !reviewLoadError}
                     inventoryClient={inventoryClient} canCollect={access.canCollect} openComparisonExplorer={openComparisonExplorer} />
             );

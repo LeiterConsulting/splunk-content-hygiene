@@ -15,23 +15,23 @@ import { ResultPagination } from './ResultPagination';
 import { reviewStageLabel } from './ReviewStageBadge';
 import { SnapshotChangesPanel } from './SnapshotChangesPanel';
 import { useEvidenceClock } from './useEvidenceClock';
+import { governanceFilters as filters, GovernanceFilter as Filter, Investigation } from '../services/investigations';
 
 const pageSize = 15;
-const filters = {
-    all: 'All candidates and reviews', unreviewed: 'Not started', open: 'In progress', blocked: 'Blocked',
-    decided: 'Decision recorded', uncertain: 'Check record', needs_review: 'Needs re-review',
-    cannot_verify: 'Cannot verify', conflict: 'Retention conflict', outside: 'Reviewed outside candidates',
-};
-type Filter = keyof typeof filters;
 type Settings = { app: string; filter: Filter; page: number; compare: boolean; scan: string };
 interface Props {
     initialApp: string; snapshot: InventorySnapshot; reviews: ReviewRecord[]; verified: boolean;
     client?: InventoryClient; openExplorer?: (params: OverviewExplorerParams) => void;
+    start?: Investigation;
+    saveControl?: (value: Investigation) => React.ReactNode;
 }
 
-export function GovernancePanel({ initialApp, snapshot, reviews, verified, client, openExplorer }: Props) {
+export function GovernancePanel({ initialApp, snapshot, reviews, verified, client, openExplorer, start, saveControl }: Props) {
     const { scan } = snapshot;
     const [state, setState] = useState<Settings>(() => {
+        if (start?.view === 'governance') {
+            return { app: start.app, filter: start.filter as Filter, page: 0, compare: false, scan: scan.scanId };
+        }
         const saved = readInvestigationHistory<Settings>('governanceScope');
         const app = initialApp || saved.app || '';
         return saved.scan === scan.scanId && saved.app === app ?
@@ -46,6 +46,7 @@ export function GovernancePanel({ initialApp, snapshot, reviews, verified, clien
         ...reviews.filter(item => verified && !item.removed).map(item => item.app)])].sort(), [reviews, snapshot, verified]);
     const scope = useMemo(() => app && verified ? governanceScope(snapshot, app, reviews) : null, [app, verified, snapshot, reviews]);
     const currentIds = useMemo(() => new Set(snapshot.objects.map(item => item.objectId)), [snapshot]);
+    const missing = Boolean(app && !apps.includes(app));
     const reviewed = useMemo(() => scope ? new Set([...scope.byId.values()].filter(item => !item.persistenceIssue)
         .map(item => item.objectId)) : null, [scope]);
     const close = () => { change({ compare: false, page: state.page }); compareButton.current?.focus(); };
@@ -54,9 +55,12 @@ export function GovernancePanel({ initialApp, snapshot, reviews, verified, clien
             {initialApp ? <strong>App: {app}</strong> :
                 <FilterField>App<Select value={app} onChange={e => change({ app: e.currentTarget.value, filter: 'all', compare: false })}>
                     <option value="">Choose an app</option>
+                    {missing ? <option value={app}>Previously selected app unavailable</option> : null}
                     {apps.map(name => <option key={name} value={name}>{name}</option>)}
                 </Select></FilterField>}
-            {app && client?.getChangeSnapshot && client.listChangeSnapshots ?
+            {app && !missing && verified && scope && snapshot.objects.some(o => o.app === app) ?
+                saveControl?.({ view: 'governance', app, filter: state.filter, order: 'priority' }) : null}
+            {app && !missing && client?.getChangeSnapshot && client.listChangeSnapshots ?
                 <StyledButton type="button" ref={compareButton} aria-expanded={compare}
                     onClick={() => change({ compare: !compare, page: state.page })}>Compare inventory changes</StyledButton> : null}
         </Filters>
@@ -65,7 +69,8 @@ export function GovernancePanel({ initialApp, snapshot, reviews, verified, clien
             governance={{ reviewed }} currentScanId={scan.scanId} currentIds={currentIds} onClose={close} openExplorer={openExplorer} /> : null}
         {app && !verified ? <InlineNotice role="status">Review Library is loading or unavailable. Progress is not verified.</InlineNotice> : null}
         {app && verified && !scope ? <InlineNotice role="alert">The review and inventory identities do not agree. Refresh before relying on these counts.</InlineNotice> : null}
-        {scope ? <Progress key={`progress:${app}`} scope={scope} snapshot={snapshot} state={state} change={change} read={client?.readReviewEvidence} /> : null}
+        {missing && verified ? <InlineNotice role="alert">The selected app is no longer available. Check the inventory and your access.</InlineNotice> : null}
+        {scope && !missing ? <Progress key={`progress:${app}`} scope={scope} snapshot={snapshot} state={state} change={change} read={client?.readReviewEvidence} /> : null}
     </StackedContent>;
 }
 
@@ -100,7 +105,11 @@ function Progress({ scope, snapshot, state, read, change }: {
         cannot_verify: rows.filter(row => row.validity === 'cannot_verify'),
         conflict: rows.filter(row => row.policyConflict), outside: rows.filter(row => !row.candidate),
     } as Record<Filter, typeof rows>;
-    const selected = groups[filter] ?? rows;
+    const policyKnown = policies.store.verified && !policies.loading;
+    const unavailable = filter === 'conflict' && !policyKnown;
+    const selected = unavailable ? [] : groups[filter] ?? rows;
+    const empty = rows.length ? 'No matching reviews or candidates.' :
+        'No active reviews or candidates were found for this app. This does not establish cleanup or removal.';
     const page = Math.max(0, Math.min(state.page, Math.ceil(selected.length / pageSize) - 1));
     const limited = scan.status !== 'succeeded' || scan.analysisStatus !== 'complete' || scan.scanType !== 'full' || scan.retainedBaseline;
     return <Card aria-label="Review progress">
@@ -123,13 +132,13 @@ function Progress({ scope, snapshot, state, read, change }: {
             <section aria-label="Review evidence">
                 <strong>Active reviews: {active} · Outside the candidate list: {groups.outside.length}</strong>
                 <SmallText>Needs re-review: {groups.needs_review.length} · Cannot verify: {groups.cannot_verify.length}
-                    {' · '}Retention conflicts: {policies.store.verified ? groups.conflict.length : 'Unknown'}</SmallText>
+                    {' · '}Retention conflicts: {policyKnown ? groups.conflict.length : 'Unknown'}</SmallText>
                 <SmallText>These checks cover all active reviews and can overlap the candidate counts. A retention policy is not an individual review.</SmallText>
             </section>
             {rows.length ? <Filters aria-label="Review worklist filters" onSubmit={e => e.preventDefault()}>
                 <FilterField>Show<Select value={filter} onChange={e => change({ filter: e.currentTarget.value as Filter })}>
                     {(Object.keys(filters) as Filter[]).map(key =>
-                        <option key={key} value={key}>{filters[key]} ({key === 'conflict' && !policies.store.verified ? '?' : groups[key].length})</option>)}
+                        <option key={key} value={key}>{filters[key]} ({key === 'conflict' && !policyKnown ? '?' : groups[key].length})</option>)}
                 </Select></FilterField>
                 {selected.length > pageSize ? <ResultPagination page={page} total={selected.length} pageSize={pageSize}
                     onChange={value => change({ page: value })} /> : null}
@@ -153,8 +162,8 @@ function Progress({ scope, snapshot, state, read, change }: {
                         <SmallText>{row.reason}</SmallText>
                     </td>
                 </tr>)}</tbody>
-            </Table></Results> : <SmallText role="status">{rows.length ? 'No matching reviews or candidates.' :
-                'No active reviews or candidates were found for this app. This does not establish cleanup or removal.'}</SmallText>}
+            </Table></Results> : <SmallText role="status">{unavailable ?
+                'Retention conflicts cannot be verified. Check app-wide policies in Review Library, then reopen this investigation.' : empty}</SmallText>}
         </StackedContent></CardBody>
     </Card>;
 }

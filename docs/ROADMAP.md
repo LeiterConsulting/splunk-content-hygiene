@@ -3,8 +3,13 @@
 The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
-[Milestone 5](#subsequent-slices-in-order) shipped in 1.34.0. Custom
-perspectives are planned for milestone 6.
+[Milestone 5](#subsequent-slices-in-order) shipped in 1.34.0.
+
+**Saved Investigations — [1.35.0](../CHANGELOG.md), milestone 6.** [Reuse an investigation](USER_GUIDE.md#saved-investigations)
+by saving the approved app scope, filter and ordering for one of four
+existing views. Start from six templates or your own settings. This first
+slice uses each view's responsive layout. It does not implement a layout
+editor, historical result tracking, shared definitions or scheduled queries.
 
 **Application Adoption & Governance — 1.34.0.** Compare
 [dashboard use in one app](USER_GUIDE.md#is-dashboard-use-changing) using

@@ -5,6 +5,8 @@
 - To investigate a known object, start at **Overview → Find an object**.
   This searches all inventory, not just cleanup candidates. Select an app to
   browse its inventoried objects and find its candidate or comparison views.
+- To repeat a check, open **Overview → My Investigations → Saved views & templates**.
+  [Save your settings](#saved-investigations) once, then reopen them on the current inventory.
 - To see what changed, open **Overview → Review changes** and compare two scans.
 - To check an account’s directory details, ownership and activity, open
   **Overview → [User Activity](#account-investigation-1290)** and select up to three apps.
@@ -79,6 +81,34 @@ If the saved scan or usage check changed, check the warning before choosing
 **Use updated evidence**. An older scan may no longer have the same usage
 window available in Explorer. These views do not start scans, change decisions
 or load named account activity.
+
+## Saved investigations
+
+**My Investigations** on Overview saves how to ask a question, not the
+answer. Open **Saved views & templates**. Choose one of six starting points
+and select **Use template**. For example, choose **Decisions to revisit**,
+pick an app and select **Open investigation**. This shows reviews that need
+another look, not all unfinished work. **Weekly cleanup review** finds
+candidates that have not been started. The other templates cover broken
+references, ownership gaps, retention conflicts and job problems.
+
+- **Save investigation** keeps the app scope, view, Show filter and sort order.
+  You can save directly from Environment Health, Content Optimization,
+  Dependency & Impact or Governance & Progress. Governance needs one app and
+  uses review priority. Clear any free-text object search before saving.
+- **Open** checks your access and reloads saved evidence. The results can
+  change. No scan or activity search runs. The inventory date and coverage
+  notices matter: a retained scan can be older than the last collection attempt.
+  An unavailable app does not silently become All apps.
+- **Edit** changes your settings. **Duplicate** starts a copy; change at least
+  one setting before saving. **Remove** asks before removing only that view.
+  It does not archive a review, delete a scan or change a Splunk object.
+
+Up to 30 personal views are available per account on this installation.
+Their labels come from the filters. No results, typed searches, scan pairs,
+accounts, roles, notes or activity histories are part of a definition.
+If a save cannot be verified, reload Overview and check the list before
+trying again. A failed read does not mean your list is empty.
 
 ## Choose an activity view
 
@@ -584,6 +614,10 @@ search for user activity.
 A change is not evidence that a review caused it. A missing object may
 reflect visibility or a rename. Neither a decision nor an absence establishes
 removal. No stage or evidence baseline is updated here.
+
+If retention policies are loading or unavailable, **Retention conflicts**
+is unknown. Check the policy status in Review Library before interpreting
+this filter. Unknown does not mean zero conflicts.
 
 ### Review changes
 
