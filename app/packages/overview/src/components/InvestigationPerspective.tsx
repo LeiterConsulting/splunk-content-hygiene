@@ -121,6 +121,8 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
     const [requested, setActivity] = useState(() => readInvestigationHistory<{ open: boolean }>('activity').open === true);
     const activity = requested && allowActivity;
     useInvestigationHistory('activity', { open: requested });
+    const [governance, setGovernance] = useState(() => readInvestigationHistory<{ open: boolean }>('governance').open === true);
+    useInvestigationHistory('governance', { open: governance });
     const [scope, setScope] = useState<Scope>(() => {
         const saved = readInvestigationHistory<Scope>('perspective');
         if (!saved.view || !perspectiveIds.includes(saved.view)) { return initialScope; }
@@ -128,21 +130,23 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
     });
     useInvestigationHistory('perspective', scope.view ? scope : initialScope);
     const choices = useRef<HTMLDivElement>(null);
-    const previous = useRef<Perspective | 'activity' | null>(null);
+    const previous = useRef<Perspective | 'activity' | 'governance' | null>(null);
     const visible = Boolean(snapshot && scope.scan === snapshot.scan.scanId && scope.run === (snapshot.usage?.runId ?? ''));
     useEffect(() => {
         // Switching the page body remounts the controls. Keep the keyboard on the same question.
-        const current = activity ? 'activity' : scope.view;
+        const primary = activity ? 'activity' : scope.view;
+        const current = governance ? 'governance' : primary;
         const target = current || previous.current;
         if (target && choices.current) {
             choices.current.querySelector<HTMLButtonElement>(`[data-choice="${target}"] button`)?.focus();
         }
         previous.current = current;
-    }, [scope.view, visible, activity]);
+    }, [scope.view, visible, activity, governance]);
     const change = (patch: Partial<Scope>) => setScope(current => ({ ...current, page: 0, ...patch }));
     const choose = (view: Perspective | null) => {
         if (!snapshot) { return; }
         setActivity(false);
+        setGovernance(false);
         if (!view) { setScope(initialScope); return; }
         change({ view, app: appScope || scope.app, filter: perspectives[view].filters[0][0],
             order: 'priority', scan: snapshot.scan.scanId, run: snapshot.usage?.runId ?? '' });
@@ -151,15 +155,20 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
         {perspectiveIds.map(id => <div key={id} data-choice={id}>
             <StyledButton type="button" aria-pressed={scope.view === id} $primary={scope.view === id}
                 onClick={() => choose(id)}>{perspectives[id].label}</StyledButton>
-            {!scope.view && !activity ? <SmallText>{perspectives[id].question}</SmallText> : null}
+            {!scope.view && !activity && !governance ? <SmallText>{perspectives[id].question}</SmallText> : null}
         </div>)}
         {allowActivity ? <div data-choice="activity">
             <StyledButton type="button" aria-pressed={activity} $primary={activity}
-                onClick={() => { setScope(initialScope); setActivity(true); }}>User Activity</StyledButton>
-            {!scope.view && !activity ? <SmallText>What does an account own or use? Compare activity by role.</SmallText> : null}
+                onClick={() => { choose(null); setActivity(true); }}>User Activity</StyledButton>
+            {!scope.view && !activity && !governance ? <SmallText>What does an account own or use? Compare activity by role.</SmallText> : null}
         </div> : null}
+        <div data-choice="governance">
+            <StyledButton type="button" aria-pressed={governance} $primary={governance}
+                onClick={() => { choose(null); setGovernance(true); }}>Governance &amp; Progress</StyledButton>
+            {!scope.view && !activity && !governance ? <SmallText>Which reviews need attention? What changed between scans?</SmallText> : null}
+        </div>
     </Choices>;
-    return { scope, change, choose, chooser, visible, activity };
+    return { scope, change, choose, chooser, visible, activity, governance };
 }
 
 export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer,

@@ -5,6 +5,7 @@ import { usageIdentities, USER_USAGE_APP, USER_USAGE_ROW_CAP } from './userUsage
 import type { UsageCatalog, UsageTelemetry } from './userUsage';
 import { indexOwnership, type DirectoryEvidence, type OwnedObject } from './accountEvidence';
 import { roleImportGraph, type RoleImports } from './entitlements';
+import { compareDashboardUse, type AppAdoption } from './appAdoption';
 
 export const APP_LIMIT = 3;
 export const validApps = (apps: string[]) => Array.isArray(apps) && apps.length > 0 && apps.length <= APP_LIMIT &&
@@ -42,8 +43,10 @@ interface ActivityRow {
 }
 interface ActivityInput {
     kind: UsageActivityKind; catalogs: Map<string, UsageCatalog | null>; telemetry: UsageTelemetry | null;
+    dashboardInventoryVerified?: boolean;
 }
 export interface ActivityReport {
+    adoption?: AppAdoption;
     apps: string[]; scanId: string; days: UsageWindowDays; start: number; end: number;
     rows: ActivityRow[]; assignments: Map<string, string[]>; members: Map<string, number>;
     rolesReadAt: string | null; incompleteDirectory: boolean;
@@ -74,7 +77,8 @@ export function buildActivity(apps: string[], scanId: string, days: UsageWindowD
         result.assignments.set(account, direct);
         direct.forEach(role => result.members.set(role, (result.members.get(role) ?? 0) + 1));
     });
-    inputs.forEach(({ kind, catalogs, telemetry }) => {
+    inputs.forEach(({ kind, catalogs, telemetry, dashboardInventoryVerified }) => {
+        const priorOmissions = result.omitted;
         const raw = telemetry?.results ?? [];
         const rows = raw.filter(row => row.kind !== 'coverage');
         const limited = rows.length > USER_USAGE_ROW_CAP || Boolean(telemetry?.messages?.some(m => ['WARN', 'ERROR', 'FATAL'].includes(m.type?.toUpperCase() ?? '')));
@@ -125,6 +129,10 @@ export function buildActivity(apps: string[], scanId: string, days: UsageWindowD
             batch.set(key, { objectId, name, app, type, account, kind: evidence as ObjectUsageKind, day, hits, first, last });
         });
         batch.forEach(row => { if (row) { result.rows.push(row); } });
+        if (kind === 'dashboard_view' && apps.length === 1) {
+            result.adoption = compareDashboardUse(result, catalogs.get(apps[0]), index, result.omitted - priorOmissions,
+                dashboardInventoryVerified === true);
+        }
     });
     return result;
 }

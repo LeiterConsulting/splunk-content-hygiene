@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.34.0 — 2026-12-20 (build 157)
+
+- **Governance & Progress:** see which candidates still need a decision,
+  which saved reviews need another look and which conflict with retention.
+  Open the exact review or candidate. Archived records and decisions on
+  other objects do not inflate progress.
+- Compare two retained full inventories separately. Count observed settings,
+  access and state changes only with matching scan scope and collectors.
+  A missing object or recorded decision never counts as a removal.
+- **Dashboard use:** load one app in User Activity to compare distinct
+  accounts, dashboards requested and request counts over two equal periods
+  of complete UTC days. See how many accounts appeared in both.
+- If dashboard identity, modification dates or web coverage cannot support a
+  comparison, explain why and show only matched observations for the loaded
+  window. Missing activity is not evidence of inactivity.
+- Uses the existing permission-checked live read. No extra searches on
+  expansion, named history, saved scan changes or review writes.
+
 ## 1.33.0 — 2026-12-20 (build 155)
 
 - **[MCP Foundation](docs/MCP.md):** three optional read-only tools for

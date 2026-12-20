@@ -11,6 +11,7 @@ import { UsageExplorerParams, viewPath } from '../utils/navigation';
 import { CellLabel, Filters, Results } from './InvestigationPerspective';
 import { ResultPagination } from './ResultPagination';
 import { RoleActivity } from './RoleActivity';
+import { DashboardAdoption } from './AppAdoption';
 import { RoleImpactPanel } from './RoleImpactPanel';
 import { ContinuityPanel } from './ContinuityPanel';
 import { useEphemeralUsage } from './useEphemeralUsage';
@@ -146,6 +147,7 @@ function ActivityResults({ report, openExplorer, readContinuity, readRoleImpact 
         </SmallText></CardHeader>
         <CardBody>
             <Evidence report={report} />
+            <DashboardAdoption report={report} />
             <p>Dashboard requests don’t prove readership. Scheduled jobs show successful automation. Other named jobs may be automated or incomplete.
                 A dash means no verified observation, not zero use.</p>
             {!names.length && !roles.length ? <InlineNotice>No directory accounts, roles, shared owners or verified activity returned. Check coverage or change the scope.</InlineNotice> : <>
@@ -271,7 +273,7 @@ export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer, re
         }
     };
     return <>
-        <SmallText>Choose one app to investigate a role and its members, or up to {APP_LIMIT} to compare accounts and direct roles.
+        <SmallText>Choose one app to compare dashboard use or investigate a role and its members. Choose up to {APP_LIMIT} to compare accounts and direct roles.
             Named results stay in this panel. Returning from Explorer requires a new read.</SmallText>
         <Filters aria-label="Activity scope" onSubmit={event => { event.preventDefault(); load(); }}>
             {Array.from({ length: Math.min(supported.length, APP_LIMIT, selected.length + 1) }, (_, index) =>

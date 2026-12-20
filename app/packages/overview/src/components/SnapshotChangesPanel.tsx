@@ -2,11 +2,13 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from '@splunk/react-ui/Link';
 import CollapsiblePanel from '@splunk/react-ui/CollapsiblePanel';
 import {
-    ButtonRow, Card, CardBody, CardHeader, CardTitle, DefinitionList, FilterBar, FilterField,
-    InlineNotice, RowButton, Select, SmallText, StackedContent, StyledButton, Table, TableScroller,
+    ButtonRow, Card, CardBody, CardHeader, CardTitle, DefinitionList, FilterField,
+    InlineNotice, RowButton, Select, SmallText, StackedContent, StyledButton, Table,
 } from '../AppStyles';
+import { CellLabel, Filters, Results } from './InvestigationPerspective';
 import { ChangeSnapshotInfo, InventoryClient } from '../types';
 import { compareSnapshots, sameChangeCollectorVersions, SnapshotChange } from '../services/snapshotChanges';
+import { governanceChanges } from '../services/governance';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
 import { ComparisonExplorerParams, navigateToView, viewPath } from '../utils/navigation';
@@ -27,6 +29,7 @@ const present = (value: string | null | undefined): string => value || 'Not reco
 type ComparisonHistory = { earlier: string; later: string; app: string; page: number; expanded: string; compared: boolean };
 type ComparisonResult = ReturnType<typeof compareSnapshots> & {
     app: string; earlier: string; later: string; earlierCompletedAt: string; laterCompletedAt: string;
+    comparableScope: boolean;
 };
 
 async function readComparison(client: InventoryClient, app: string, earlier: string, later: string): Promise<ComparisonResult> {
@@ -35,7 +38,20 @@ async function readComparison(client: InventoryClient, app: string, earlier: str
     if (a.info.scanId !== earlier || b.info.scanId !== later) {
         throw new Error('The results do not match the selected scans. Reload the scan list and try again.');
     }
-    return { app, earlier, later, earlierCompletedAt: a.info.completedAt, laterCompletedAt: b.info.completedAt, ...compareSnapshots(app, a, b) };
+    const comparableScope = Boolean(a.info.scopeDigest && a.info.scopeDigest === b.info.scopeDigest && sameChangeCollectorVersions(a.info, b.info));
+    return { app, earlier, later, earlierCompletedAt: a.info.completedAt, laterCompletedAt: b.info.completedAt,
+        comparableScope, ...compareSnapshots(app, a, b) };
+}
+
+function InventoryChanges({ result, reviewed }: { result: ComparisonResult; reviewed: ReadonlySet<string> | null }) {
+    const counts = governanceChanges(result.rows, result.comparableScope, reviewed ?? new Set());
+    return <section aria-label="Inventory change summary">
+        <strong>{result.comparableScope ? `Recorded settings, access or state changed: ${counts.edits.toLocaleString()}`
+            : 'Change count unavailable: scan scope or collector versions could not be matched.'}</strong>
+        {result.comparableScope && reviewed ? <SmallText>With an active review now: {counts.reviewed}. Reviews may predate or follow these scans.</SmallText> : null}
+        <SmallText>Newly observed: {counts.added} · No longer observed: {counts.missing}. Neither absence nor a review proves removal.
+            Link differences are listed separately below.</SmallText>
+    </section>;
 }
 
 function changeLabels(row: SnapshotChange): string {
@@ -100,7 +116,7 @@ function ChangeDetails({ row, scanId, currentIds, openExplorer }: {
     </StackedContent>;
 }
 
-export function SnapshotChangesPanel({ client, apps, initialApp = '', currentScanId, currentIds, onClose, openExplorer }: {
+export function SnapshotChangesPanel({ client, apps, initialApp = '', currentScanId, currentIds, onClose, openExplorer, governance }: {
     client: InventoryClient;
     apps: string[];
     initialApp?: string;
@@ -108,11 +124,16 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
     currentIds: Set<string>;
     onClose: () => void;
     openExplorer?: OpenComparisonExplorer;
+    governance?: { reviewed: ReadonlySet<string> | null };
 }): React.ReactElement {
     const headingId = useId();
     const heading = useRef<HTMLHeadingElement | null>(null);
     const detailHeading = useRef<HTMLHeadingElement | null>(null);
-    const [restored] = useState(() => readInvestigationHistory<ComparisonHistory>('comparison'));
+    const historyKey = governance ? 'governanceComparison' : 'comparison';
+    const [restored] = useState<Partial<ComparisonHistory>>(() => {
+        const prior = readInvestigationHistory<ComparisonHistory>(historyKey);
+        return governance && prior.app !== initialApp ? {} : prior;
+    });
     const [snapshots, setSnapshots] = useState<ChangeSnapshotInfo[] | null>(null);
     const [earlier, setEarlier] = useState('');
     const [later, setLater] = useState('');
@@ -127,7 +148,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
     const laterScan = snapshots?.find((scan) => scan.scanId === later);
     const expandedRow = result?.rows.find((row) => row.object.objectId === expanded);
     const unavailableCount = result?.rows.reduce((count, row) => count + Number(row.kind === 'not_comparable'), 0) ?? 0;
-    useInvestigationHistory('comparison', !snapshots || busy ? null : { earlier, later, app, page, expanded, compared: Boolean(result) });
+    useInvestigationHistory(historyKey, !snapshots || busy ? null : { earlier, later, app, page, expanded, compared: Boolean(result) });
     useEffect(() => { heading.current?.focus(); }, []);
     useEffect(() => { if (expanded) { detailHeading.current?.focus(); } }, [expanded]);
 
@@ -188,7 +209,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
     return <Card as="section" aria-labelledby={headingId}>
         <CardHeader>
             <div><CardTitle id={headingId} ref={heading} tabIndex={-1}>Review changes</CardTitle>
-                <SmallText>Choose one app and two saved scans. Compare results without running a new scan or changing any review.</SmallText>
+                <SmallText>{governance ? `Choose two saved scans for ${app}.` : 'Choose one app and two saved scans.'} Compare results without running a new scan or changing any review.</SmallText>
             </div>
             <StyledButton onClick={onClose}>Close comparison</StyledButton>
         </CardHeader>
@@ -202,11 +223,11 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                         {snapshots ? 'Refresh scan list' : 'Load saved scans'}
                     </StyledButton></ButtonRow> : null}
                 </> : <>
-                    <FilterBar aria-label="Snapshot comparison options" onSubmit={(event) => event.preventDefault()}>
-                        <FilterField>App<Select value={app} disabled={busy} onChange={(event) => { resetResults(); setApp(event.currentTarget.value); }}>
+                    <Filters aria-label="Snapshot comparison options" onSubmit={(event) => event.preventDefault()}>
+                        {!governance ? <FilterField>App<Select value={app} disabled={busy} onChange={(event) => { resetResults(); setApp(event.currentTarget.value); }}>
                             <option value="" disabled>Choose an app</option>
                             {apps.map((name) => <option key={name} value={name}>{name}</option>)}
-                        </Select></FilterField>
+                        </Select></FilterField> : null}
                         <FilterField>Earlier scan<Select value={earlier} disabled={busy} onChange={(event) => { resetResults(); setEarlier(event.currentTarget.value); }}>
                             {snapshots.map((scan) => <option key={scan.scanId} value={scan.scanId} data-description={scan.scanId}>{displayDate(scan)}</option>)}
                         </Select></FilterField>
@@ -217,7 +238,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                             Compare scans
                         </StyledButton>
                         {error ? <StyledButton disabled={busy} onClick={load}>Refresh scan list</StyledButton> : null}
-                    </FilterBar>
+                    </Filters>
                     {earlierScan && laterScan && earlierScan.completedAt >= laterScan.completedAt ?
                         <InlineNotice>Choose two different scans, with the older scan first.</InlineNotice> : null}
                     {!result && earlierScan && laterScan && earlierScan.completedAt < laterScan.completedAt &&
@@ -225,6 +246,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                         <SmallText>These scans have limited or unmatched coverage. You can compare returned evidence, but missing objects or links might not be actual changes.</SmallText> : null}
                 </>}
                 {result ? <>
+                    {governance ? <InventoryChanges result={result} reviewed={governance.reviewed} /> : null}
                     <SmallText role="status">{result.rows.length - unavailableCount} observed differences · {unavailableCount} cannot be compared · {result.matchingCount} with matching returned evidence</SmallText>
                     <InlineNotice>{result.limitations.map((line) => <p key={line}>{line}</p>)}</InlineNotice>
                     <ButtonRow><ExportMenu label="Export change evidence" items={[
@@ -241,7 +263,7 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                                 [...result.limitations, ...(row?.limitations ?? [])].join(' ') ])) },
                     ]} /></ButtonRow>
                     {result.rows.length ? <>
-                        <TableScroller role="region" aria-label="Snapshot change findings"><Table>
+                        <Results role="region" aria-label="Snapshot change findings"><Table>
                             <thead><tr><th scope="col">Object</th><th scope="col">Finding</th><th scope="col">Changes</th><th scope="col">Direct consumers</th></tr></thead>
                             <tbody>{result.rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row) => {
                                 const open = expanded === row.object.objectId;
@@ -249,10 +271,12 @@ export function SnapshotChangesPanel({ client, apps, initialApp = '', currentSca
                                     <td><RowButton id={`${headingId}-row-${row.object.objectId}`} aria-expanded={open}
                                         onClick={() => setExpanded(open ? '' : row.object.objectId)}>{row.object.name}</RowButton>
                                         <SmallText>{row.object.objectType}</SmallText></td>
-                                    <td>{kindLabels[row.kind]}</td><td>{changeLabels(row)}</td><td>{row.consumerCount}</td>
+                                    <td><CellLabel aria-hidden="true">Finding</CellLabel>{kindLabels[row.kind]}</td>
+                                    <td><CellLabel aria-hidden="true">Changes</CellLabel>{changeLabels(row)}</td>
+                                    <td><CellLabel aria-hidden="true">Direct consumers</CellLabel>{row.consumerCount}</td>
                                 </tr>;
                             })}</tbody>
-                        </Table></TableScroller>
+                        </Table></Results>
                         {expandedRow ? <Card as="section" aria-label={`Change evidence for ${expandedRow.object.name}`}>
                                 <CardHeader><CardTitle ref={detailHeading} tabIndex={-1}>{expandedRow.object.name}</CardTitle>
                                     <StyledButton onClick={() => {

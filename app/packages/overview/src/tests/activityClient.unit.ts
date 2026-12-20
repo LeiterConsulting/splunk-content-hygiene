@@ -26,6 +26,36 @@ test('no directory or telemetry read before the caller and saved scope are verif
     expect(readUsageTelemetry).not.toHaveBeenCalled();
 });
 
+test('a verified dashboard comparison is independent of other scan or job warnings and does not read twice', async () => {
+    const updated = '2021-01-01T00:00:00Z';
+    const view = { ...object('view', 'Dashboard'), updated };
+    const source = snapshot([view]);
+    Object.assign(source.scan, { status: 'partial', analysisStatus: 'partial', warningCount: 1,
+        warnings: ['Owners: unavailable'], collectorCounts: { dashboards: 1 },
+        collectorNativeCounts: { dashboards: 1 }, collectorTotals: { dashboards: 1 } });
+    jest.mocked(readEntries).mockResolvedValue([]);
+    jest.mocked(readUsageCatalog).mockImplementation(async kind => kind === 'dashboard_view' ?
+        [{ app: view.app, name: view.name, owner: view.owner, sharing: 'app', updated }] : []);
+    jest.mocked(readUsageTelemetry).mockImplementation(async (query, start, end) => {
+        if (!query.includes('splunk_web_access')) { return { messages: [{ type: 'WARN' }], results: [] }; }
+        const day = (Math.floor(end / 86400) - 1) * 86400;
+        return { results: [
+            { kind: 'coverage', stream: 'dashboard_view', first: start, last: end - 1, events: 2000,
+                hours: Math.floor(end / 3600) - Math.ceil(start / 3600) },
+            { kind: 'dashboard_requests', seen_app: view.app, content_name: view.name,
+                account: 'fixture-account', day, hits: 4, first_seen: day, last_seen: day + 5 },
+        ] };
+    });
+    const read = jest.fn(async () => source);
+    const result = await readActivity(read, [view.app], source.scan.scanId, 30, new AbortController().signal);
+    expect(result.scanLimited).toBe(true);
+    expect(result.limited).toBe(true);
+    expect(result.adoption).toMatchObject({ recent: { accounts: 1, dashboards: 1, requests: 4 } });
+    expect(JSON.stringify(result.adoption)).not.toContain('fixture-account');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(readUsageTelemetry).toHaveBeenCalledTimes(2);
+});
+
 test('visible accounts without observations remain independent of scheduled ownership and role membership', async () => {
     const { signal } = new AbortController();
     jest.mocked(readEntries).mockImplementation(async endpoint => endpoint === 'authorization/roles' ?

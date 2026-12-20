@@ -1,0 +1,160 @@
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import Link from '@splunk/react-ui/Link';
+import {
+    Card, CardBody, CardHeader, CardTitle, FilterField, InlineNotice, Select,
+    SmallText, StackedContent, StyledButton, Table,
+} from '../AppStyles';
+import type { InventoryClient, InventorySnapshot, ReviewRecord } from '../types';
+import { governanceReport, governanceScope, workLabels, type EvidenceMap, type GovernanceScope } from '../services/governance';
+import { reviewValidityLabels } from '../services/reviewEvidence';
+import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
+import { viewPath, type OverviewExplorerParams } from '../utils/navigation';
+import { AppPolicyContext, AppRetentionLabel } from './AppPolicyContext';
+import { CellLabel, Filters, Results } from './InvestigationPerspective';
+import { ResultPagination } from './ResultPagination';
+import { reviewStageLabel } from './ReviewStageBadge';
+import { SnapshotChangesPanel } from './SnapshotChangesPanel';
+import { useEvidenceClock } from './useEvidenceClock';
+
+const pageSize = 15;
+const filters = {
+    all: 'All candidates and reviews', unreviewed: 'Not started', open: 'In progress', blocked: 'Blocked',
+    decided: 'Decision recorded', uncertain: 'Check record', needs_review: 'Needs re-review',
+    cannot_verify: 'Cannot verify', conflict: 'Retention conflict', outside: 'Reviewed outside candidates',
+};
+type Filter = keyof typeof filters;
+type Settings = { app: string; filter: Filter; page: number; compare: boolean; scan: string };
+interface Props {
+    initialApp: string; snapshot: InventorySnapshot; reviews: ReviewRecord[]; verified: boolean;
+    client?: InventoryClient; openExplorer?: (params: OverviewExplorerParams) => void;
+}
+
+export function GovernancePanel({ initialApp, snapshot, reviews, verified, client, openExplorer }: Props) {
+    const { scan } = snapshot;
+    const [state, setState] = useState<Settings>(() => {
+        const saved = readInvestigationHistory<Settings>('governanceScope');
+        const app = initialApp || saved.app || '';
+        return saved.scan === scan.scanId && saved.app === app ?
+            { app, scan: scan.scanId, filter: saved.filter ?? 'all', page: saved.page ?? 0, compare: Boolean(saved.compare) } :
+            { app, scan: scan.scanId, filter: 'all', page: 0, compare: false };
+    });
+    const { app, compare } = state;
+    const change = (patch: Partial<Settings>) => setState(current => ({ ...current, page: 0, ...patch }));
+    useInvestigationHistory('governanceScope', state);
+    const compareButton = useRef<HTMLButtonElement>(null);
+    const apps = useMemo(() => [...new Set([...snapshot.objects.map(item => item.app),
+        ...reviews.filter(item => verified && !item.removed).map(item => item.app)])].sort(), [reviews, snapshot, verified]);
+    const scope = useMemo(() => app && verified ? governanceScope(snapshot, app, reviews) : null, [app, verified, snapshot, reviews]);
+    const currentIds = useMemo(() => new Set(snapshot.objects.map(item => item.objectId)), [snapshot]);
+    const reviewed = useMemo(() => scope ? new Set([...scope.byId.values()].filter(item => !item.persistenceIssue)
+        .map(item => item.objectId)) : null, [scope]);
+    const close = () => { change({ compare: false, page: state.page }); compareButton.current?.focus(); };
+    return <StackedContent>
+        <Filters aria-label="Governance scope" onSubmit={e => e.preventDefault()}>
+            {initialApp ? <strong>App: {app}</strong> :
+                <FilterField>App<Select value={app} onChange={e => change({ app: e.currentTarget.value, filter: 'all', compare: false })}>
+                    <option value="">Choose an app</option>
+                    {apps.map(name => <option key={name} value={name}>{name}</option>)}
+                </Select></FilterField>}
+            {app && client?.getChangeSnapshot && client.listChangeSnapshots ?
+                <StyledButton type="button" ref={compareButton} aria-expanded={compare}
+                    onClick={() => change({ compare: !compare, page: state.page })}>Compare inventory changes</StyledButton> : null}
+        </Filters>
+        {!app ? <SmallText>Choose one app to see open work, recorded decisions and reviews that need another look.</SmallText> : null}
+        {compare && app && client ? <SnapshotChangesPanel key={`compare:${app}`} client={client} apps={[app]} initialApp={app}
+            governance={{ reviewed }} currentScanId={scan.scanId} currentIds={currentIds} onClose={close} openExplorer={openExplorer} /> : null}
+        {app && !verified ? <InlineNotice role="status">Review Library is loading or unavailable. Progress is not verified.</InlineNotice> : null}
+        {app && verified && !scope ? <InlineNotice role="alert">The review and inventory identities do not agree. Refresh before relying on these counts.</InlineNotice> : null}
+        {scope ? <Progress key={`progress:${app}`} scope={scope} snapshot={snapshot} state={state} change={change} read={client?.readReviewEvidence} /> : null}
+    </StackedContent>;
+}
+
+function Progress({ scope, snapshot, state, read, change }: {
+    scope: GovernanceScope; snapshot: InventorySnapshot; state: Settings;
+    read?: InventoryClient['readReviewEvidence']; change: (patch: Partial<Settings>) => void;
+}) {
+    const { app, filter } = state;
+    const { scan } = snapshot;
+    const now = useEvidenceClock();
+    const policies = useContext(AppPolicyContext);
+    const [loaded, setLoaded] = useState<{ scope: GovernanceScope; evidence: EvidenceMap | null }>();
+    useEffect(() => {
+        if (!scope.toCheck.length || !read) { return undefined; }
+        const controller = new AbortController();
+        const { signal } = controller;
+        read(scan.scanId, app, scope.toCheck, signal).then(evidence => {
+            if (!signal.aborted) { setLoaded({ scope, evidence }); }
+        }).catch(() => { if (!signal.aborted) { setLoaded({ scope, evidence: null }); } });
+        return () => controller.abort();
+    }, [scope, read, scan.scanId, app]);
+    const pending = Boolean(scope.toCheck.length && read && loaded?.scope !== scope);
+    const failed = scope.toCheck.length && (!read || loaded?.evidence === null);
+    const report = useMemo(() => pending ? null : governanceReport(scope, scan,
+        loaded?.scope === scope && loaded.evidence ? loaded.evidence : new Map(), policies.protection, now),
+    [scope, scan, pending, loaded, policies.protection, now]);
+    if (!report) { return <SmallText role="status">Checking the saved evidence for this app’s reviews…</SmallText>; }
+    const { total, counts, active, rows } = report;
+    const groups = {
+        all: rows, ...Object.fromEntries(Object.keys(workLabels).map(key => [key, rows.filter(row => row.candidate && row.work === key)])),
+        needs_review: rows.filter(row => row.validity === 'needs_review'),
+        cannot_verify: rows.filter(row => row.validity === 'cannot_verify'),
+        conflict: rows.filter(row => row.policyConflict), outside: rows.filter(row => !row.candidate),
+    } as Record<Filter, typeof rows>;
+    const selected = groups[filter] ?? rows;
+    const page = Math.max(0, Math.min(state.page, Math.ceil(selected.length / pageSize) - 1));
+    const limited = scan.status !== 'succeeded' || scan.analysisStatus !== 'complete' || scan.scanType !== 'full' || scan.retainedBaseline;
+    return <Card aria-label="Review progress">
+        <CardHeader>
+            <div>
+                <CardTitle>{total ? `${counts.decided} of ${total} candidates with a recorded decision` : 'No candidates observed'}</CardTitle>
+                <SmallText>{app} · Saved inventory: {scan.completedAt ? new Date(scan.completedAt).toLocaleString() : 'Date unavailable'}</SmallText>
+                <SmallText>Retain and Confirmed eligible count as decisions, not approval or proof of removal. Archived reviews do not count.</SmallText>
+            </div>
+        </CardHeader>
+        <CardBody><StackedContent>
+            {limited ? <InlineNotice>Limited inventory. Counts cover only the displayed scan. A missing object may still exist.</InlineNotice> : null}
+            {failed ? <InlineNotice role="alert">Detailed review evidence is unavailable. Open Review Library to verify the saved reviews.</InlineNotice> : null}
+            {total ? <section aria-label="Candidate progress">
+                <strong>Outstanding or unverified: {total - counts.decided}</strong>
+                <SmallText>Not started: {counts.unreviewed} · In progress: {counts.open} · Blocked: {counts.blocked} · Check record: {counts.uncertain}</SmallText>
+                <SmallText>Recorded decisions: {groups.decided.filter(row => row.stage === 'retain').length} Retain · {groups.decided.filter(row => row.stage === 'confirmed_eligible').length} Confirmed eligible</SmallText>
+                <SmallText>In progress includes Triage, Investigating and Awaiting owner. Check record means we could not verify the review history.</SmallText>
+            </section> : null}
+            <section aria-label="Review evidence">
+                <strong>Active reviews: {active} · Outside the candidate list: {groups.outside.length}</strong>
+                <SmallText>Needs re-review: {groups.needs_review.length} · Cannot verify: {groups.cannot_verify.length}
+                    {' · '}Retention conflicts: {policies.store.verified ? groups.conflict.length : 'Unknown'}</SmallText>
+                <SmallText>These checks cover all active reviews and can overlap the candidate counts. A retention policy is not an individual review.</SmallText>
+            </section>
+            {rows.length ? <Filters aria-label="Review worklist filters" onSubmit={e => e.preventDefault()}>
+                <FilterField>Show<Select value={filter} onChange={e => change({ filter: e.currentTarget.value as Filter })}>
+                    {(Object.keys(filters) as Filter[]).map(key =>
+                        <option key={key} value={key}>{filters[key]} ({key === 'conflict' && !policies.store.verified ? '?' : groups[key].length})</option>)}
+                </Select></FilterField>
+                {selected.length > pageSize ? <ResultPagination page={page} total={selected.length} pageSize={pageSize}
+                    onChange={value => change({ page: value })} /> : null}
+            </Filters> : null}
+            {selected.length ? <Results role="region" aria-label="Review worklist"><Table>
+                <thead><tr><th scope="col">Object</th><th scope="col">Review stage</th><th scope="col">Evidence and next step</th></tr></thead>
+                <tbody>{selected.slice(page * pageSize, (page + 1) * pageSize).map(row => <tr key={row.id}>
+                    <td><CellLabel aria-hidden="true">Object</CellLabel>
+                        <Link to={row.work === 'unreviewed' ? viewPath('candidates', { app, object: row.id }) : viewPath('reviews', { object: row.id })}>
+                            {row.name || row.id}
+                        </Link>
+                        <SmallText>{row.type} · {row.candidate ? 'Candidate' : 'Outside candidates'}
+                            {!row.present ? ' · Not observed in this scan' : null}</SmallText>
+                    </td>
+                    <td><CellLabel aria-hidden="true">Review stage</CellLabel>
+                        {row.stage ? reviewStageLabel(row.stage) : workLabels[row.work]}
+                        {policies.protection.get(row.id)?.blocksCleanup ? <SmallText><AppRetentionLabel objectId={row.id} /></SmallText> : null}
+                    </td>
+                    <td><CellLabel aria-hidden="true">Evidence and next step</CellLabel>
+                        <strong>{reviewValidityLabels[row.validity]}</strong>
+                        <SmallText>{row.reason}</SmallText>
+                    </td>
+                </tr>)}</tbody>
+            </Table></Results> : <SmallText role="status">{rows.length ? 'No matching reviews or candidates.' :
+                'No active reviews or candidates were found for this app. This does not establish cleanup or removal.'}</SmallText>}
+        </StackedContent></CardBody>
+    </Card>;
+}

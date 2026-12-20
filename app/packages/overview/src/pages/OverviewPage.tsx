@@ -46,6 +46,8 @@ import { OverviewExplorerParams, navigateToView, readQueryParam, viewPath } from
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
+const GovernancePanel = lazy(() => import('../components/GovernancePanel')
+    .then(module => ({ default: module.GovernancePanel })));
 const appPageSizeOptions = [5, 10, 25];
 const SnapshotChangesPanel = lazy(() => import('../components/SnapshotChangesPanel')
     .then((module) => ({ default: module.SnapshotChangesPanel })));
@@ -298,6 +300,17 @@ export function OverviewPage({
         </>;
     }
 
+    if (investigation.governance) {
+        return <>
+            <PageHeader title="Governance & Progress" subtitle="Check review progress for one app. Compare inventory changes separately."
+                actions={<StyledButton onClick={() => investigation.choose(null)}>{appScope ? 'Back to app inventory' : 'Back to overview'}</StyledButton>} />
+            {investigation.chooser}
+            <Suspense fallback={<SmallText role="status">Opening governance…</SmallText>}>
+                <GovernancePanel key={snapshot.scan.scanId} snapshot={snapshot} initialApp={appScope} reviews={reviews}
+                    verified={reviewsVerified} client={inventoryClient} openExplorer={openComparisonExplorer} />
+            </Suspense>
+        </>;
+    }
     if (investigation.activity && inventoryClient?.readActivity) {
         return <>
             <PageHeader title="User Activity" subtitle="Investigate accounts and current roles. Choose one app to include role imports."

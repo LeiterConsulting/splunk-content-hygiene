@@ -4,6 +4,7 @@ import { userUsageKinds } from './userUsage';
 import { readEntries, readUsageCatalog, readUsageTelemetry, requireNamedUsageAccess } from './userUsageClient';
 import { accountEvidence } from './accountEvidence';
 import { roleNames } from './entitlements';
+import { dashboardInventoryVerified } from './appAdoption';
 
 async function readRoleCatalog(signal: AbortSignal) {
     const entries = await readEntries('authorization/roles', {}, entry => entry.name ?? '',
@@ -48,9 +49,11 @@ export async function readActivity(readInventory: InventoryClient['getLatestSnap
         const eligible = apps.filter(app => catalogs.get(app));
         const telemetry = !signal.aborted && eligible.length ?
             await readUsageTelemetry(activityQuery(kind, eligible, start, end), start, end, signal).catch(() => null) : null;
-        return { kind, catalogs, telemetry };
+        return { kind, catalogs, telemetry, dashboardInventoryVerified: kind === 'dashboard_view' && apps.length === 1 &&
+            dashboardInventoryVerified(snapshot.scan, snapshot.objects) };
     }))]);
     if (signal.aborted) { throw new Error('Activity read cancelled.'); }
     return buildActivity(apps, scanId, days, end, snapshot.objects, snapshot.scan.completedAt, inputs, directory,
-        snapshot.scan.analysisStatus !== 'complete' || snapshot.scan.scanType === 'bounded' || snapshot.scan.warningCount > 0, roles);
+        snapshot.scan.analysisStatus !== 'complete' || snapshot.scan.scanType !== 'full' ||
+        snapshot.scan.status !== 'succeeded' || snapshot.scan.warningCount > 0, roles);
 }

@@ -27,10 +27,41 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.33.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.33.0](#1330-mcp-foundation): build 155 disabled settings and build 154 restricted queries. |
-| 10.4.4 | Representative modern navigation and theme host | [1.33.0](#1330-mcp-foundation): build 155 disabled settings and build 154 restricted queries. |
-| 10.6 | Newer runtime | Not qualified for 1.33.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.34.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.34.0: Governance in build 157; dashboard use in build 156. Both themes. |
+| 10.4.4 | Representative modern navigation and theme host | 1.34.0: Governance in build 157; dashboard use in build 156. Both themes. |
+| 10.6 | Newer runtime | Not qualified for 1.34.0. |
+
+### 1.34.0 Governance & Progress (build 157)
+
+The release archive ran on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+Live checks covered active reviews inside and outside the candidate list,
+an absent object, a legacy decision, re-review and unverifiable evidence.
+The inventory comparison agreed with a separate check of recorded changes
+on a matched pair and withheld the count for unmatched scope. These are
+observations across the two environments, not complete histories of edits.
+
+Keyboard links opened the selected review or candidate and one Back
+restored Governance. The worklist and comparison summary were checked at
+390, 720 and 1440 pixels. Archived, blocked and decided records and
+retention conflicts were checked with local fixtures, not created in Splunk.
+All 11 saved collections matched before and after validation on both
+runtimes. No user activity searches were needed. The dashboard checks below describe
+the preceding development build, not a repeat of the live adoption matrix.
+
+### 1.34.0 dashboard use (development build 156)
+
+The same archive ran on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+In each theme, the observed account, dashboard and request counts and
+hourly coverage agreed with independent aggregate searches for 30, 90 and
+180 days. Web gaps and unverified dashboard history correctly prevented
+a trend. The live checks covered keyboard operation, clearing results
+and layouts at 390, 720 and 1440 pixels. On each runtime, the contents of
+all 11 app collections matched before and after installation and testing.
+
+The populated two-period table was checked **locally with test fixtures**,
+not qualified against complete live logs. Both themes covered all three
+windows and widths of 390, 720, 820 and 1440 pixels.
 
 ### 1.33.0 MCP Foundation
 

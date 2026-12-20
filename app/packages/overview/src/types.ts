@@ -581,6 +581,8 @@ export interface InventoryClient {
     getSavedDependencySnapshot?: (scanId: string, purpose?: 'explorer' | 'queue') => Promise<InventorySnapshot>;
     listChangeSnapshots?: () => Promise<ChangeSnapshotInfo[]>;
     getChangeSnapshot?: (scanId: string, app: string) => Promise<ChangeSnapshot>;
+    readReviewEvidence?: (scanId: string, app: string, objectIds: string[], signal: AbortSignal) =>
+        Promise<Map<string, ContentObject['reviewEvidence']>>;
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     readActivity?: (apps: string[], scanId: string, days: UsageWindowDays, signal: AbortSignal) => Promise<ActivityReport>;
     readContinuity?: (scope: ContinuityScope, signal: AbortSignal) => Promise<ContinuityReport>;

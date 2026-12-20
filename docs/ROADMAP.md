@@ -3,8 +3,14 @@
 The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
-[Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
-in 1.33.0.
+[Milestone 5](#subsequent-slices-in-order) shipped in 1.34.0. Custom
+perspectives are planned for milestone 6.
+
+**Application Adoption & Governance — 1.34.0.** Compare
+[dashboard use in one app](USER_GUIDE.md#is-dashboard-use-changing) using
+the existing live read. [Governance & Progress](USER_GUIDE.md#governance--progress)
+uses saved evidence only. It separates outstanding work and reassessment
+from observed inventory changes. Neither workflow stores account history.
 
 **MCP Foundation — 1.33.0.** [Optional read-only tools](MCP.md)
 expose published full-scan status, object discovery and direct relationships.
@@ -117,9 +123,9 @@ Offer a few question-led entry points at a time. Group **Environment Health**,
 **Dependency Analysis**, **Change Planning** and **Operational Efficiency**
 around impact; and **User Activity**, **Access & Entitlements**, **Application
 Adoption** and **Ownership & Offboarding** around people and applications.
-These groupings are a proposal, not ten navigation tabs. Today the three
-saved-evidence perspectives and **User Activity** start in Overview or an
-app inventory. **Access & Entitlements** is part of Explorer’s **Removal
+These groupings are a proposal, not ten navigation tabs. The three Explorer
+perspectives, **Governance & Progress** and **User Activity** start in
+Overview or an app inventory. **Access & Entitlements** is part of Explorer’s **Removal
 impact** tab. Keep one Explorer and one Review Library.
 
 ## Guardrails for every slice

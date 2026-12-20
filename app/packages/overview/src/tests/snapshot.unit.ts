@@ -313,6 +313,31 @@ test('detail pages bound evidence-heavy KV reads without changing snapshot ident
     expect(summaryReads[0]).toMatchObject({ limit: '1000', fields: 'source:0,configuration_fingerprint.fields:0,review_evidence:0,caller_context:0' });
 });
 
+test('governance fetches only the exact saved review manifests and rejects incomplete or mismatched reads', async () => {
+    interactionEntries = { 'data/ui/nav': Array.from({ length: 30 }, (_, index) => ({
+        name: `menu-${index}`, acl: { app: 'example', owner: 'nobody', sharing: 'app' },
+        content: { disabled: false, 'eai:data': '<nav/>' },
+    })) };
+    const original = await splunkInventoryClient.runFullScan();
+    const ids = original.objects.filter(item => item.objectType === 'Navigation Menu').map(item => item.objectId);
+    const read = (keys: string[], app = 'example') =>
+        splunkInventoryClient.readReviewEvidence!(original.scan.scanId, app, keys, new AbortController().signal);
+    requests = [];
+    const details = await read(ids);
+    expect(details.size).toBe(30);
+    expect(details.get(ids[0])?.objectId).toBe(ids[0]);
+    expect(requests).toHaveLength(2);
+    expect(requests.every(r => r.method === 'GET' && r.path.endsWith('/ch_objects') &&
+        r.fields === 'scan_id:1,app:1,object_id:1,review_evidence:1' && Number(r.limit) <= 26)).toBe(true);
+    await expect(read([...ids, 'absent'])).rejects.toThrow('verify');
+    await expect(read(ids, 'different')).rejects.toThrow('verify');
+    await expect(read([ids[0], ids[0]])).rejects.toThrow('verify');
+    const bad = [...collections.get('ch_objects')!.values()].find(row => row.object_id === ids[0])!;
+    const [, differentId] = ids;
+    bad.review_evidence.objectId = differentId;
+    await expect(read(ids)).rejects.toThrow('verify');
+});
+
 test('hourly coverage round-trips; reading an old usage check never upgrades zeros or rewrites the scan', async () => {
     await splunkInventoryClient.runFullScan();
     const checked = await splunkInventoryClient.runUsageScan(30);

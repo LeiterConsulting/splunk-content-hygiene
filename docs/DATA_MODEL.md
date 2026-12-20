@@ -361,6 +361,13 @@ inventory identity, not a saved list of users. They read fresh telemetry
 and do not append to `ch_usage_evidence` or review baselines. An older
 scan does not reconstruct permissions or roles as of its capture date.
 
+**Dashboard use** reuses one app's matched daily dashboard requests in
+User Activity. It counts distinct accounts and dashboard identities within
+each period, sums requests and counts the intersection of the account sets.
+Only counts and period bounds or reasons for withholding the comparison
+are returned by the calculation. No additional search, KV record, saved
+trend, score, review field or named export is created.
+
 **Access & Entitlements** combines visible directory accounts and observed
 account names in memory. It compares a current object grant and app grant
 with per-account counts and a last observation. A role can have a path
@@ -370,6 +377,20 @@ account filters or imported-role paths. Ownership and review attribution
 remain separate, durable operational metadata.
 
 ## Reviews
+
+**Governance & Progress** is a read-only projection, not a new collection.
+It joins distinct current candidate IDs to active review heads for one app,
+reuses the library's baseline comparison and reads only matching saved
+review manifests. Detail reads are limited to 25 IDs per batch and 1,000
+in-scope identities. Unavailable or inconsistent batches cannot mark a
+review current. The progress denominator includes candidates only. A
+retention policy never supplies an individual decision.
+
+The optional inventory comparison uses two retained full scans independently
+of the review timestamps. Scope and collector versions must match for the
+governance edit count. The count excludes the app container, one-sided
+observations and link-only changes. A decision, matching ID or difference
+does not establish causation or completed remediation.
 
 A review is durable, app-local workflow state associated with object identity. It contains
 an identity snapshot, health status at review, workflow stage, note, optional

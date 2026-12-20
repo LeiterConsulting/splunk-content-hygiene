@@ -83,6 +83,15 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.34.0
+
+Keep the current KV Store. No migration, new grant or fresh scan is required.
+Open **Overview → [Governance & Progress](USER_GUIDE.md#governance--progress)**
+and choose one app to check the saved worklist. Inventory comparisons
+require two retained full scans. Older scans can lack matching scope or
+collector evidence. **[Dashboard use](USER_GUIDE.md#is-dashboard-use-changing)**
+uses the existing one-app User Activity permissions and live read.
+
 ### Upgrading to 1.33.0
 
 No scan, review or KV migration is required. [MCP Foundation](MCP.md) is

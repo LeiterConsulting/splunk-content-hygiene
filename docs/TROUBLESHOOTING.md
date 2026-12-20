@@ -115,6 +115,36 @@ short log window can leave activity unverified. Review **What this checks**
 and follow the object into Explorer. The check excludes private and cross-app
 paths and cannot establish that an account is safe to retire.
 
+## Why do the progress and review totals differ?
+
+[Governance & Progress](USER_GUIDE.md#governance--progress) counts one
+decision per current candidate. Reviews outside that list still appear in
+the evidence checks. Archived records are not active decisions. Select
+**Cannot verify** for missing objects, older baselines or insufficient
+coverage. If the library did not load, progress is unavailable, not zero.
+If a detailed read fails or exceeds 1,000 identities, open the original
+review in Review Library to check its evidence.
+
+If **Compare inventory changes** shows findings but no verified count,
+the scans lack matching scope or collector versions. Inspect the returned
+fields and the limits for that pair. Missing objects, changed links and
+saved decisions do not prove removal.
+
+## Why can I see dashboard requests but not a comparison?
+
+In **User Activity**, choose just one app and select **Load activity**.
+Expand [Dashboard use](USER_GUIDE.md#is-dashboard-use-changing) for the
+specific checks that failed. A request can match a dashboard name today
+without proving that the same version existed across both periods.
+Check the scan and live dashboard listing for private copies, changed
+owners and missing or placeholder modification dates.
+
+**Check coverage** shows how many complete hours in the loaded window
+contained web events. A shorter window may help if retention or a row
+limit is the problem. Counts can also change between reads as recent web
+requests reach the index. Neither missing hours nor withheld matches
+establish that usage declined.
+
 ## User Activity has no roles or shows different counts from Usage by user
 
 In **Overview → User Activity**, select one to three apps and choose

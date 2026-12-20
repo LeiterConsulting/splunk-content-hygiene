@@ -52,7 +52,9 @@ Review Library exports and protect those files accordingly.
 Once you have a saved inventory, start in **Overview** for all visible apps
 or open one app inventory. Operators can also choose [User Activity](#user-activity)
 to load live observations by account or current role across selected apps.
-The three perspectives below use saved evidence only.
+The three Explorer perspectives below use saved evidence only.
+[Governance & Progress](#governance--progress) also uses saved evidence,
+but opens the exact review or candidate instead of Explorer.
 
 | Choose | Start here | Select an object to see |
 | --- | --- | --- |
@@ -201,6 +203,35 @@ opening it does not load names.
 and activity. Back restores the non-identifying scope for the same scan;
 load again to see results. No export, saved review or score includes the
 named results. The existing operator and all-object access checks apply.
+
+### Is dashboard use changing?
+
+Load **one app** and expand **Dashboard use**. This compares the app as a
+whole, before any account or role filter. The 30, 90 and 180-day windows
+compare the last 14, 42 and 84 complete UTC days respectively with the
+preceding period of the same length. Today and spare days at the start
+are excluded so the periods contain the same number of each weekday.
+
+Compare distinct account names, shared dashboards requested and requests.
+The same account can appear in both periods. A request is not proof of
+readership, an account is not necessarily a person, and scheduled jobs are
+not counted. These are observed events, not a measure of licensed seats.
+
+**Comparison unavailable** explains why a trend would be misleading:
+
+- Check **coverage** for web source hours, the start and end of the loaded
+  window, search limits and withheld rows. A quiet hour can look like a gap.
+- The saved full scan must account for every native dashboard entry, including
+  excluded private views. A warning about a different collector does not by
+  itself rule out a comparison. Older scans may lack the counts to verify this.
+- All shared dashboards must match the live catalog, including dashboards
+  without requests. A private copy with the same name, a changed dashboard
+  or a missing modification date can prevent a fair comparison.
+
+Where available, the panel still shows matched accounts, dashboards and
+requests for the **entire loaded window**, not two partial periods. These
+are incomplete observations, not an estimate or proof of inactivity.
+Opening the section runs no extra search and saves no history.
 
 ### Role activity (1.30.0)
 
@@ -522,6 +553,37 @@ namespaces are separate. If the saved record has no namespace or conflicts with
 another record, it stays separate rather than implying a verified match.
 Limited or unavailable evidence is not a clean result. No other scan is
 substituted, and loading the queue does not run a scan or save a decision.
+
+### Governance & Progress
+
+Choose **Governance & Progress** in Overview, then select one app. From
+app inventory the app is already selected. This view reads the displayed
+inventory and active Review Library records. It does not run a scan or
+search for user activity.
+
+1. **Check candidate progress.** Each object flagged by Cleanup Candidates
+   counts once. **Retain** and **Confirmed eligible** are recorded decisions.
+   The rest are **Not started** (no active review), **In progress** (Triage,
+   Investigating or Awaiting owner), **Blocked** or **Check record** (the
+   decision history needs attention). Archived reviews do not count.
+2. **Choose what to check next.** Use **Show** to find work by stage group,
+   reviews needing re-review, unverifiable reviews, retention conflicts or
+   reviews outside the candidate list. These evidence checks can overlap
+   the stage counts. They cover every active review for the app, even if
+   the object is not in this inventory. Select a name to open its review
+   or, for a new item, its candidate evidence.
+3. **Check actual inventory observations separately.** Choose **Compare
+   inventory changes**, check the two saved full scans and select **Compare
+   scans**. The summary counts settings, access or state differences once
+   per shared object seen on both sides with matching scan scope and
+   collector versions. It also shows how many of those objects have an
+   active review **now**, not which decisions existed on either scan date.
+   Link-only differences, newly observed and no-longer-observed objects are
+   not counted as edits. Check the individual findings and scan limits.
+
+A change is not evidence that a review caused it. A missing object may
+reflect visibility or a rename. Neither a decision nor an absence establishes
+removal. No stage or evidence baseline is updated here.
 
 ### Review changes
 

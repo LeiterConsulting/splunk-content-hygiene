@@ -1569,6 +1569,36 @@ async function listChangeSnapshots(): Promise<ChangeSnapshotInfo[]> {
     return records.map(record => changeSnapshotInfo(record)).filter((info): info is ChangeSnapshotInfo => info !== null);
 }
 
+// Overview omits detailed review manifests. Read only the identities being
+// reassessed, pinned to the displayed app and scan. Reject partial batches.
+const readReviewEvidence: NonNullable<InventoryClient['readReviewEvidence']> = async (scanId, app, objectIds, signal) => {
+    const result = new Map<string, ContentObject['reviewEvidence']>();
+    const invalid = () => new Error('Could not verify all selected review evidence. Check the saved inventory in Review Library.');
+    if (!/^scan-[A-Za-z0-9-]+$/.test(scanId) || !app.trim() || objectIds.length > 1000 ||
+        objectIds.some(id => !id) || new Set(objectIds).size !== objectIds.length) { throw invalid(); }
+    let offset = 0;
+    while (offset < objectIds.length) {
+        const batch = objectIds.slice(offset, offset + 25);
+        const url = () => withQuery(collectionUrl('ch_objects'), {
+            query: JSON.stringify({ scan_id: scanId, app, object_id: { $in: batch } }),
+            fields: 'scan_id:1,app:1,object_id:1,review_evidence:1', limit: batch.length + 1,
+        });
+        while (batch.length > 1 && url().length > 6300) { batch.pop(); }
+        if (url().length > 6300 || signal.aborted) { throw invalid(); }
+        // eslint-disable-next-line no-await-in-loop -- Limit memory and concurrent KV reads.
+        const page = await splunkRequest<KvObjectRecord[]>(url(), { signal, cache: 'no-store' }, [200], 20000, 4 * 1024 * 1024);
+        if (!Array.isArray(page) || page.length !== batch.length) { throw invalid(); }
+        page.forEach(row => {
+            const evidence = row.review_evidence as ContentObject['reviewEvidence'];
+            if (row.scan_id !== scanId || row.app !== app || !batch.includes(row.object_id) || result.has(row.object_id) ||
+                (evidence && (evidence.scanId !== scanId || evidence.objectId !== row.object_id))) { throw invalid(); }
+            result.set(row.object_id, evidence);
+        });
+        offset += batch.length;
+    }
+    return result;
+};
+
 async function getChangeSnapshot(scanId: string, app: string): Promise<ChangeSnapshot> {
     if (!/^scan-[A-Za-z0-9-]+$/.test(scanId) || !app.trim()) {
         throw new Error('Choose a retained snapshot and an app.');
@@ -2671,6 +2701,7 @@ export const splunkInventoryClient: InventoryClient = {
     getSavedDependencySnapshot,
     listChangeSnapshots,
     getChangeSnapshot,
+    readReviewEvidence,
     readUserUsage: (app, scanId, days, signal) => readUserUsage(getLatestSnapshot, app, scanId, days, signal),
     readActivity: (apps, scanId, days, signal) => readActivity(getLatestSnapshot, apps, scanId, days, signal),
     readRoleImpact: (report, selected, signal) => import('./roleImpactClient').then(module =>

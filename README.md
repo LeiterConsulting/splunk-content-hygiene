@@ -20,6 +20,18 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
+**[1.34.0 (build 157)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.34.0) · Which reviews need attention?**
+Open **Overview → [Governance & Progress](docs/USER_GUIDE.md#governance--progress)**
+and choose one app. Follow outstanding work to the exact candidate or review.
+Compare two saved scans separately to check what changed. A decision in
+Content Hygiene is not a change to a Splunk object.
+
+**Also in 1.34.0 · Is dashboard use changing?**
+In **Overview → User Activity**, load one app and expand
+**[Dashboard use](docs/USER_GUIDE.md#is-dashboard-use-changing)**.
+Compare two equal periods or see why the available evidence cannot support
+a trend. The comparison uses the same live read and saves no named activity.
+
 **[1.33.0 (build 155)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.33.0) · Optional agent investigations**
 [Connect Content Hygiene to Splunk MCP Server](docs/MCP.md) to check the
 saved inventory baseline, find shared objects and follow direct dependencies.
@@ -70,6 +82,7 @@ once to return to your filters and results page.
 
 | What do you want to know? | Where to start |
 | --- | --- |
+| Which decisions still need attention? | Choose one app in **Overview → [Governance & Progress](docs/USER_GUIDE.md#governance--progress)**. Use **Show** to check blocked items, changed evidence and policy conflicts. |
 | Who has a read path today, and who was observed? | **Removal impact → [Access & Entitlements](docs/USER_GUIDE.md#access-and-entitlements)**. Compare current app and object grants with activity. A missing current path is not evidence of unauthorized use. |
 | What might removal affect? | **Overview → Find an object**. Open it in **Dependency Explorer**, then select **Assess removal impact**. Authorized operators can check direct activity in **Who uses this?** and activity on dependents in **Observed downstream usage**. |
 | Which unresolved references affect the most objects? | Open an app in **Overview → App inventory → Unresolved references**. Choose a retained full scan. Start **By reason**, or switch to **By target** to see repeated targets, affected sources, and exact references. |
@@ -98,16 +111,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. See [the 1.33.0 validation matrix](docs/COMPATIBILITY.md#1330-mcp-foundation)
-for Enterprise **10.2.8 and 10.4.4**, including restricted MCP queries and Light/Dark Settings.
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.33.0.
+head with healthy KV Store. See [the 1.34.0 validation matrix](docs/COMPATIBILITY.md#representative-runtime-matrix)
+for Enterprise **10.2.8 and 10.4.4**, including the limits of live dashboard comparisons.
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.34.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.33.0. The gallery omits screens that
+The workflow is still available in 1.34.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)
