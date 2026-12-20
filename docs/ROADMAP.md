@@ -4,7 +4,12 @@ The goal is to answer an administrator's question from several starting points
 without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
 [Milestones 5 and 6](#subsequent-slices-in-order) are planned, not available
-in 1.31.0.
+in 1.33.0.
+
+**MCP Foundation — 1.33.0.** [Optional read-only tools](MCP.md)
+expose published full-scan status, object discovery and direct relationships.
+Higher-level impact conclusions and identity investigations are outside this
+interface. Keep live client qualification separate from registration checks.
 
 ## 1. Evidence Integrity — 1.25.0
 
@@ -90,6 +95,13 @@ Start [a retirement check](USER_GUIDE.md#ownership-continuity-1310) from
 one account in one app. Compare shared scan ownership with current schedules,
 then check saved dependents for observed use across accounts. Distinguish
 configuration, execution and paths. No account changes or automatic verdicts.
+
+## Role dependency and change impact — 1.32.0
+
+First released in 1.33.0. From a single app and current role, [compare read paths](USER_GUIDE.md#role-change-impact-1320)
+with and without that role. Keep current grants distinct from past observations.
+Show independent routes, uncertain cases and possible disruption without
+changing assignments, modifying role imports or predicting effective access.
 
 ## Subsequent slices, in order
 

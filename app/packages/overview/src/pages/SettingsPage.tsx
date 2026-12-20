@@ -23,6 +23,7 @@ import {
     TwoColumnGrid,
 } from '../AppStyles';
 import { PageHeader } from '../components/PageHeader';
+import { McpSettings } from '../components/McpSettings';
 import { ExportMenu } from '../components/ExportMenu';
 import { evidenceWindowFresh, usageCoverageLabel } from '../services/usage';
 import {
@@ -494,6 +495,8 @@ export function SettingsPage({
                     </Card>
                 </TwoColumnGrid>
             </SpacedBlock>
+
+            {canCollect && inventoryClient.isAvailable() ? <McpSettings /> : null}
 
             {displayedScan && Object.keys(displayedScan.collectorCounts).length > 0 ? (
                 <SpacedBlock>

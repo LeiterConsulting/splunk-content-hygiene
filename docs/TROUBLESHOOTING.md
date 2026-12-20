@@ -85,6 +85,21 @@ target. **Export selected target** includes every captured reference for it;
 can have several references. Use **Show other references** in Explorer to
 remove the exact-reference filter while staying on the saved scan.
 
+## Why does role impact show activity withheld or no alternative?
+
+Load one app, switch to **Current role**, choose a role and select
+**Investigate role impact**. This check reads current grants again, so the
+membership may have changed since **Load activity**. Refresh the activity
+if the saved scan changed. Different accounts can have different paths to
+the same object, and the same account can appear in multiple result counts.
+
+A unique live listing can have readable permissions but a missing, placeholder
+or changed update time. In this case the check withholds historical activity.
+Conflicting listings also prevent grant comparisons. Expand **Why this result?**
+to check the app and object separately. A missing alternative is not proof
+of access loss or inactivity. Visibility limits and missing imports can hide
+members, grants or other routes.
+
 ## Retirement impact is missing or the schedule counts differ
 
 Select one app in **User Activity**, load activity and choose an account.

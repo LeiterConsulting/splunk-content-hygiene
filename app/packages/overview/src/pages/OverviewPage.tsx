@@ -305,7 +305,8 @@ export function OverviewPage({
             {investigation.chooser}
             <Suspense fallback={<SmallText role="status">Opening User Activity…</SmallText>}>
                 <ActivityPanel key={snapshot.scan.scanId} apps={comparisonApps} initialApp={appScope} scanId={snapshot.scan.scanId}
-                    read={inventoryClient.readActivity} readContinuity={inventoryClient.readContinuity} openExplorer={openComparisonExplorer} />
+                    read={inventoryClient.readActivity} readContinuity={inventoryClient.readContinuity}
+                    readRoleImpact={inventoryClient.readRoleImpact} openExplorer={openComparisonExplorer} />
             </Suspense>
         </>;
     }

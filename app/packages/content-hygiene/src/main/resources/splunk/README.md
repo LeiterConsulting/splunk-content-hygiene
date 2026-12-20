@@ -25,6 +25,17 @@ data services or scheduled jobs are required.
    A quick scan checks up to 100 entries per source; a full scan checks up to
    10,000. Confirm the scan time, coverage and counts before acting on results.
 
+## Optional Splunk MCP Server integration
+
+Disabled by default. No MCP installation or configuration is required for the UI.
+Operators can check the local gate in Settings. The three GET tools check a saved
+full inventory baseline, find visible objects in one approved app, and inspect
+resolved direct links. They never run scans or return activity, owners or notes.
+Splunk MCP Server controls tool registration and enablement separately. Never
+use an inventory operator's token to answer another user's questions.
+See the [administrator guide](https://github.com/LeiterConsulting/splunk-content-hygiene/blob/main/docs/MCP.md)
+for local configuration, caller permissions and manual registration.
+
 ## Start an investigation
 
 - **Overview → Find an object:** find an inventoried object even if it was not

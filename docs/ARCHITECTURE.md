@@ -28,8 +28,13 @@ Live account, role and activity reads → open panel only (no KV Store write)
 ## Runtime boundaries
 
 - Scans are explicit and run in the initiating browser session.
-- Inventory and usage remain browser-driven. One authenticated app-local Python
-  endpoint coordinates review and app-policy revision inserts; there is no external service.
+- Inventory and usage remain browser-driven. The authenticated app-local Python
+  coordinator handles review and app-policy revision inserts. Separate GET handlers
+  expose the [optional MCP Foundation](MCP.md) and a local status check. Only
+  the status check is exposed through Splunk Web. No external service is required.
+  Each tool reuses saved identities and direct edge facts, validates current
+  native visibility with the caller's session, and returns a bounded projection.
+  It does not rerun analysis or apply a second removal-readiness algorithm.
 - Default views read the latest verified inventory baseline. The unresolved
   queue, comparison, and pinned Explorer investigations can read exact retained
   snapshots without substituting newer evidence for an unavailable scan.
@@ -159,6 +164,23 @@ downstream queries for up to 24 unique verified objects, schedules first.
 At most two aggregate searches reuse the parent window end; no account filter
 is applied. Neither paths nor aggregate results enter review or scan storage.
 The check is cancelled on exit. Changing the account discards its results.
+
+### Role dependency and change impact (1.32.0)
+
+One explicit action rechecks operator access, the current baseline ID and
+completion time. The client refreshes the visible role, directory, app
+and object catalogs, using the same access reader as Explorer. It reuses
+the activity window in memory without issuing another telemetry query.
+An exact current listing may expose its read rules even if a missing or
+changed definition date prevents historical attribution.
+
+The original graph supplies membership and grants. A second graph drops
+the role from assignments, import edges and read lists before recomputing
+app and object grants separately. It never subtracts one displayed path
+from a list of proofs. The check is bounded to 32 roles per path, 50,000
+import edges, 200 members, 250 objects, 10,000 pairs and a traversal work
+budget. Only whole object comparisons enter the table. Unsupported or
+private content is outside scope. Neither graph is persisted.
 
 ## Dependency analysis
 

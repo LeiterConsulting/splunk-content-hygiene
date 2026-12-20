@@ -20,7 +20,21 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
-**New in [1.31.0 (build 149)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.31.0): What could stop working if an account is retired?**
+**[1.33.0 (build 155)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.33.0) · Optional agent investigations**
+[Connect Content Hygiene to Splunk MCP Server](docs/MCP.md) to check the
+saved inventory baseline, find shared objects and follow direct dependencies.
+Off by default. Agents only receive results within the approved apps and
+the caller's current visibility. No named activity or review notes are returned.
+Operators can check local access in **Settings & Scan Status**.
+
+**Also in 1.33.0 · What could change if a role went away?**
+In **Overview → User Activity**, load one app, group by **Current role**,
+choose a role and select **[Investigate role impact](docs/USER_GUIDE.md#role-change-impact-1320)**.
+Start from accounts or objects. See which read paths have alternatives,
+which may depend on the role and which cannot be verified. The comparison
+changes no permissions and cannot certify that a role is safe to remove.
+
+**Available since [1.31.0 (build 149)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.31.0): What could stop working if an account is retired?**
 In **Overview → User Activity**, load one app, choose an account and select
 **[Check retirement impact](docs/USER_GUIDE.md#ownership-continuity-1310)**.
 Start with enabled schedules, then inspect dashboards and searches that
@@ -84,16 +98,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. **1.31.0 build 149** was tested on Enterprise
-**10.2.8 and 10.4.4** in Light and Dark, including [ownership continuity](docs/COMPATIBILITY.md#1310-ownership-continuity).
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.31.0.
+head with healthy KV Store. See [the 1.33.0 validation matrix](docs/COMPATIBILITY.md#1330-mcp-foundation)
+for Enterprise **10.2.8 and 10.4.4**, including restricted MCP queries and Light/Dark Settings.
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.33.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.31.0. The gallery omits screens that
+The workflow is still available in 1.33.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)

@@ -27,10 +27,49 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.31.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.31.0 build 149](#1310-ownership-continuity): Ownership continuity in Light and Dark. |
-| 10.4.4 | Representative modern navigation and theme host | [1.31.0 build 149](#1310-ownership-continuity): Ownership continuity in Light and Dark. |
-| 10.6 | Newer runtime | Not qualified for 1.31.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.33.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | [1.33.0](#1330-mcp-foundation): build 155 disabled settings and build 154 restricted queries. |
+| 10.4.4 | Representative modern navigation and theme host | [1.33.0](#1330-mcp-foundation): build 155 disabled settings and build 154 restricted queries. |
+| 10.6 | Newer runtime | Not qualified for 1.33.0. |
+
+### 1.33.0 MCP Foundation
+
+The release archive (build 155) adds simple reload declarations for
+`content_hygiene_mcp.conf` and `tools.conf`. Both runtimes loaded both
+declarations, returned 403 on all three direct routes without the capability,
+and displayed the disabled state in Light and Dark. The keyboard, contrast
+and 720/1440-pixel layout checks passed. The packaged Python handlers are
+byte-for-byte identical to build 154; enabled calls were not repeated on 155.
+
+On Enterprise 10.2.8 and 10.4.4, build 154 passed end-to-end checks with
+Splunk MCP Server 2.2.0 and restricted tokens. The scope was Content Hygiene's
+own shared objects on a saved full baseline. On each runtime, the viewer
+found all seven dashboards across two pages and the 24 direct relationships
+matched the saved endpoints, direction, relation and confidence. Checks
+included a real viewer with read permission but no Web Manager listing flag.
+
+Each runtime passed nine successful calls (including an empty out-of-scope
+listing) and 17 rejection checks covering role policy, capability, scope,
+invalid parameters, stale scans and shutdown. The tools were disabled again,
+the local gate closed and temporary credentials and grants removed.
+All eleven collection digests matched. No restart was needed. Native Settings
+showed access off in both themes, with keyboard, contrast and fit checks at
+720 and 1440 pixels.
+
+This tests existing registrations, not automatic discovery, every object
+family or every role hierarchy. Earlier checks with MCP Server 2.0.0 and
+1.2.1 covered manual registration only.
+See [MCP Foundation](MCP.md) for permissions, scope and verification.
+
+### 1.32.0 role dependency and change impact
+
+Build 150 was installed over 1.31.0 on standalone Splunk Enterprise 10.2.8
+and 10.4.4. Both native themes passed a one-app, 30-day role investigation:
+account and object views, filtering, keyboard activation, read-path detail,
+the 720-pixel layout and same-scan Explorer navigation. Back cleared
+named results. The checks covered potential disruption, independent paths
+and unverified evidence across the two installations. Neither 10.2.5 nor
+10.6 was retested for this build.
 
 ### 1.31.0 ownership continuity
 

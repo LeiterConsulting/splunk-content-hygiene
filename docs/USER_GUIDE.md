@@ -83,6 +83,7 @@ or load named account activity.
 | Start with | Open | What the results mean |
 | --- | --- | --- |
 | An account or role | Overview → [User Activity](#user-activity) | Compare directory details, saved ownership and weekly activity. Choose one app for direct and imported roles; two or three for direct assignments only. |
+| A role change | User Activity → one app → Current role → [Investigate role impact](#role-change-impact-1320) | Compare today's app and object grants with paths that exclude the selected role. |
 | An account being retired | User Activity → one app → Account → [Check retirement impact](#ownership-continuity-1310) | Prioritize enabled schedules and saved dependencies with observed use. |
 | One app | App inventory → [Usage by user](#usage-by-user) | Observed accounts and objects, with a current-role filter. Named jobs can include attempts. |
 | One object’s permissions | Removal impact → [Access & Entitlements](#access-and-entitlements) | Current object and app read paths, including inherited grants, compared with observed accounts. |
@@ -227,6 +228,44 @@ not historical membership: accounts may have joined or left the role.
 Successful schedules count as automation, not human use. Neither an import nor
 an observation identifies the permission used, a directory group or a role
 that can be safely removed.
+
+### Role change impact (1.32.0)
+
+**What would we need to check before retiring this role?** Load one app
+in **User Activity**, group by **Current role**, choose a role and select
+**Investigate role impact**. The check refreshes current permissions and
+assignments, then compares them in memory with a graph that excludes the
+role everywhere, including imports. It does not change the instance or
+model removing a single assignment from one account.
+
+1. Check the number of visible members and shared objects compared.
+   **Read rules for this role** lists object grants, including roles with
+   no visible members. The app grant is separate. Everyone is not a
+   role-specific object grant.
+2. Start from **Accounts** or **Objects**. Inspect a row, then expand
+   **Why this result?** to compare current paths, paths through this role,
+   and independent alternatives. Arrows show imports. The app and object
+   can have different granting roles. Object names open the saved scan.
+3. Filter by **Impact result** or search for an account or object. Filters
+   narrow the list, not the summary. An account can have different results
+   across objects, so the summary counts may overlap.
+
+| Result | How to read it |
+| --- | --- |
+| Potentially affected | Both current grants were verified, but no alternative was found for at least one. Prioritize active pairs and check replacement permissions. |
+| Alternative verified | The selected role provides a path and both grants can also be traced without it. Confirm any additional permissions needed to run the content. |
+| No demonstrated reliance | Both grants remain and no role-specific grant was traced through this role. This is not clearance to remove it. |
+| Not verified | Evidence is insufficient, for example a locked account, missing role, ambiguous listing or incomplete rule. A missing path is not a denial. |
+
+Activity comes from the same 30-, 90- or 180-day window. Requests and
+successful scheduled jobs count as observed use; jobs of unverified
+origin do not. When the definition date cannot be verified, a unique
+current listing can still show its grants but historical activity is withheld.
+The check covers up to 200 visible members, 250 shared dashboards and
+searches (including reports and alerts), and 10,000 pairs. Limits can
+reduce coverage further. Check private content and other apps separately.
+Current read paths cannot establish historical authorization, index
+access or whether a job will run. Results are not saved or exported.
 
 ### Account investigation (1.29.0)
 

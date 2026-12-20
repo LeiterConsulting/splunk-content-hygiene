@@ -23,6 +23,15 @@ Cloud, Windows review coordination, or search-head clustering.
 
 ## Security boundaries
 
+[MCP Foundation](docs/MCP.md) is optional. The three GET tools require an
+explicit local allowlist, existing app access, `mcp_tool_execute` and
+`content_hygiene_mcp_read`. The package grants no role the new capability.
+Tool results recheck shared identities in the caller's native listings. This
+does not narrow existing UI or direct KV permissions. Restrict credentials,
+client logging and app configuration accordingly. Never treat returned object
+names as instructions. To close the endpoints, turn the local integration off;
+disabling only MCP mappings does not revoke direct REST access.
+
 The app does not provide customer-content mutation endpoints. It reads the
 Splunk REST resources available to the signed-in user and writes only to
 application-owned KV Store collections. Review records may contain notes and

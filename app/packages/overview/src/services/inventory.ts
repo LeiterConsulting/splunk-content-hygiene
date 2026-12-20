@@ -2673,6 +2673,8 @@ export const splunkInventoryClient: InventoryClient = {
     getChangeSnapshot,
     readUserUsage: (app, scanId, days, signal) => readUserUsage(getLatestSnapshot, app, scanId, days, signal),
     readActivity: (apps, scanId, days, signal) => readActivity(getLatestSnapshot, apps, scanId, days, signal),
+    readRoleImpact: (report, selected, signal) => import('./roleImpactClient').then(module =>
+        module.readRoleImpact(getLatestSnapshot, report, selected, signal)),
     readContinuity: (scope, signal) => import('./continuityClient').then(module =>
         module.readContinuity(getSavedDependencySnapshot, scope, signal)),
     readObjectUsage: (scope, days, signal) => import('./objectUsageClient').then(module => module.readObjectUsage(scope, days, signal)),

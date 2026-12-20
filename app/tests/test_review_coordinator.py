@@ -187,7 +187,8 @@ class ReviewCoordinatorTests(unittest.TestCase):
 
     def test_packaged_request_limit_has_an_explicit_binary_unit(self):
         config = source.parent.parent / 'default/restmap.conf'
-        setting = [line.strip() for line in config.read_text().splitlines()
+        stanza = config.read_text().split('[script:content_hygiene_reviews]')[1].split('\n[')[0]
+        setting = [line.strip() for line in stanza.splitlines()
                    if line.startswith('max_content_length')]
         self.assertEqual(setting, ['max_content_length = 4 MiB'])
 

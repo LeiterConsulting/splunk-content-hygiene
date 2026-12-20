@@ -3,7 +3,7 @@ import type { UsageTelemetry } from './userUsage';
 import { readHours, sourceCoverageForWindow } from './usageCoverage';
 
 export interface RoleImports { name: string; imports: string[] | null }
-export interface AccessRole extends RoleImports { bypass: boolean }
+export interface AccessRole extends RoleImports { bypass: boolean | null }
 export interface AccessUser { name: string; assigned: string[] | null; locked: boolean | null }
 export interface AccessRules {
     object: string[] | null; app: string[] | null; disabled: boolean | null;
@@ -69,10 +69,10 @@ export function roleImportGraph(roles: RoleImports[]) {
     return { visible, paths, incomplete: () => incomplete };
 }
 
-function grantResolver(roles: AccessRole[]) {
+export function grantResolver(roles: AccessRole[]) {
     const graph = roleImportGraph(roles);
     const { visible } = graph;
-    let incomplete = false;
+    let incomplete = roles.some(r => r.bypass === null);
     const paths = (roots: string[]) => {
         const proofs = graph.paths(roots);
         return (assigned: string[]) => {

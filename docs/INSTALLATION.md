@@ -83,6 +83,19 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.33.0
+
+No scan, review or KV migration is required. [MCP Foundation](MCP.md) is
+optional and off by default. Check local status in Settings, verify existing
+reviews and follow your deployment's normal restart guidance. If using MCP,
+check actual registration before creating definitions manually.
+
+### Role change impact (first released in 1.33.0)
+
+Keep the existing KV Store. No migration, scan or additional permission
+grant is required. In **Overview → User Activity**, load one app, choose
+**Current role** and [investigate role impact](USER_GUIDE.md#role-change-impact-1320).
+
 ### Upgrading to 1.31.0
 
 Preserve the existing KV Store. No migration, permission changes or fresh

@@ -12,7 +12,8 @@ const lockLabel = (locked: boolean | null) => {
     return locked ? 'Locked' : 'Not locked';
 };
 
-export function RoleActivity({ report, selected, data, investigate }: {
+export function RoleActivity({ report, selected, data, investigate, children }: {
+    children?: React.ReactNode;
     report: ActivityReport; selected: string; data: Summary; investigate: (account: string) => void;
 }) {
     const [page, setPage] = useState(0);
@@ -27,6 +28,7 @@ export function RoleActivity({ report, selected, data, investigate }: {
         counts.scheduled_jobs && !counts.dashboard_requests && !counts.unverified_jobs).length;
     return <section aria-label="Role investigation">
         <h3>Role activity · {selected}</h3>
+        {children}
         <SmallText>These are today’s visible assignments across Splunk. Activity is for {report.apps[0]} only.
             It does not show which role authorized a request or who held the role at the time.</SmallText>
         {role.incomplete || report.incompleteDirectory ? <InlineNotice>

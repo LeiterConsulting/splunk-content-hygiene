@@ -8,6 +8,7 @@ import { ActivityPanel } from '../components/ActivityPanel';
 import { OverviewWorkspace } from '../components/OverviewWorkspace';
 import type { ActivityReport } from '../services/activity';
 import { planContinuity } from '../services/continuity';
+import { compareRoleImpact } from '../services/roleImpact';
 import { edge, object, snapshot } from './milestoneFixtures';
 
 const data = snapshot([object('first', 'Dashboard'), { ...object('next', 'Report'), app: 'second' }]);
@@ -138,6 +139,57 @@ test('a named shared owner absent from scan directory is a check, not a disabled
     expect(screen.getByText(/Check visibility and scan coverage/)).toBeVisible();
     expect(screen.queryByText(/account is disabled/)).not.toBeInTheDocument();
 }, 20000);
+
+test.each(['light', 'dark'] as const)('role change impact compares current paths on demand and clears scoped results in %s', async colorScheme => {
+    const user = userEvent.setup();
+    const open = jest.fn();
+    const selected = 'fixture-role';
+    const single = { ...report, apps: ['example'], scanCompleted: data.scan.completedAt, rows: [first],
+        roleCatalog: [{ name: selected, imports: [] }, { name: 'empty', imports: [] }] };
+    const result = compareRoleImpact(single, selected, data, {
+        directory: [{ name: first.account, assigned: [selected], locked: false }],
+        roles: [{ name: selected, imports: [], bypass: false }], appRead: [selected], disabled: false,
+        dashboards: [{ name: 'first', owner: 'reviewer', app: 'example', sharing: 'app', readRoles: [selected], updated: '2026-10-01T12:00:00Z' }],
+        searches: [],
+    });
+    const impact = jest.fn().mockResolvedValue(result);
+    read.mockResolvedValue(single);
+    render(<SplunkThemeProvider family="enterprise" colorScheme={colorScheme}>
+        <ActivityPanel apps={report.apps} initialApp="example" scanId={report.scanId} read={read} readRoleImpact={impact} openExplorer={open} />
+    </SplunkThemeProvider>);
+    await user.click(screen.getByRole('button', { name: 'Load activity' }));
+    await userPick(user, 'Group by', 'Current role');
+    await userPick(user, 'Current role', selected);
+    expect(impact).not.toHaveBeenCalled();
+    const button = () => screen.getByRole('button', { name: 'Investigate role impact' });
+    button().focus();
+    await user.keyboard('{Enter}');
+    expect(impact).toHaveBeenCalledWith(single, selected, expect.any(AbortSignal));
+    const panel = within(screen.getByRole('region', { name: 'Role change impact' }));
+    const table = within(await panel.findByRole('region', { name: 'Role impact results' }));
+    expect(table.getByText(/1 potentially affected with observed use/)).toBeVisible();
+    await user.click(table.getByText('Inspect objects (1)'));
+    await user.click(table.getByText('Why this result?'));
+    expect(table.getByText(/No alternative app and object/)).toBeVisible();
+    await userPick(user, 'Start from', 'Objects');
+    await userPick(user, 'Impact result', 'Potentially affected');
+    const link = table.getByRole('link', { name: 'first' });
+    expect(link.getAttribute('href')).not.toMatch(/fixture-role|fixture-person/);
+    await user.click(link);
+    expect(open).toHaveBeenCalledWith({ object: 'first', scan: report.scanId, tab: 'object', evidenceScan: '1' });
+    await user.click(panel.getByRole('button', { name: 'Close role impact' }));
+    expect(panel.queryByRole('region', { name: 'Role impact results' })).not.toBeInTheDocument();
+    impact.mockResolvedValueOnce({ ...result, role: 'other' });
+    await user.click(button());
+    expect(await panel.findByText(/Could not verify this comparison/)).toBeVisible();
+    impact.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(button());
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(impact.mock.calls[2][2].aborted).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Role change impact' })).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify([window.history.state, { ...localStorage, ...sessionStorage }])).not.toMatch(/fixture-person|fixture-role/);
+}, 30000);
 
 test.each(['light', 'dark'] as const)('retirement checks are opt-in, scoped and discarded on exit in %s', async colorScheme => {
     const user = userEvent.setup();

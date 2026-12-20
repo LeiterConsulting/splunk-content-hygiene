@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.33.0 — 2026-12-20 (build 155)
+
+- **[MCP Foundation](docs/MCP.md):** three optional read-only tools for
+  baseline status, scoped object discovery and direct resolved dependencies.
+  Disabled by default. Includes app declarations and individual registration
+  payloads for servers without automatic tool discovery.
+- Local, explicit app scope and per-caller checks on both ends of every link.
+  No new grants, inventory writes, named activity or review access through MCP.
+- Verify current app and object read grants independently of Splunk Web
+  Manager listing flags. Restricted viewers can find authorized objects
+  without broader permissions.
+- Operators can verify local access in Settings without an MCP client.
+- Declare simple reload handling for the local MCP settings and tool
+  definitions. Changing the local gate does not require a restart.
+
+### Included in 1.33.0 from the 1.32.0 development build (150)
+
+- **Role Dependency & Change Impact:** investigate one current role in one
+  app. Compare current app and object read paths with paths that exclude
+  that role. Inspect direct, inherited, wildcard and administrative grants.
+- Start with accounts or objects, filter by result and open the same saved
+  object in Explorer. Observed use helps prioritize checks but does not
+  identify the role that authorized a request.
+- The comparison is in memory only. No role, permission, scan or review
+  changes and no named activity stored or exported.
+
 ## 1.31.0 — 2026-12-16 (build 149)
 
 - **Ownership continuity:** choose one app and account in User Activity

@@ -20,6 +20,7 @@ const buildApp = (command) => {
     cleanStage();
     const result = shell.exec(command);
     if (result.code === 0) {
+        require('./McpRegistration')(path.resolve(__dirname, '..', 'stage'));
         fs.copyFileSync(
             path.resolve(__dirname, '../../../../LICENSE'),
             path.join(__dirname, '..', 'stage', 'LICENSE')

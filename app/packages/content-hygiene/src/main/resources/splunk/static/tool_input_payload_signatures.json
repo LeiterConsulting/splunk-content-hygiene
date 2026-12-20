@@ -1,0 +1,90 @@
+{
+    "ch_scan_status": {
+        "type": "object",
+        "properties": {}
+    },
+    "ch_find_objects": {
+        "type": "object",
+        "properties": {
+            "scan_id": {
+                "title": "Scan ID",
+                "description": "Use the exact scan_id from ch_scan_status. A replaced baseline must be checked again.",
+                "type": "string",
+                "required": "true"
+            },
+            "app": {
+                "title": "Application",
+                "description": "Exact app ID, not the display label.",
+                "type": "string",
+                "required": "true"
+            },
+            "name": {
+                "title": "Name",
+                "description": "Literal part of a canonical object name, case insensitive.",
+                "type": "string",
+                "required": "false"
+            },
+            "object_type": {
+                "title": "Type",
+                "description": "Exact saved type, for example Dashboard, Macro or Report.",
+                "type": "string",
+                "required": "false"
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000,
+                "default": 0,
+                "description": "Start at 0, then use next_offset from an authorized page."
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20,
+                "description": "Maximum returned rows."
+            }
+        }
+    },
+    "ch_dependencies": {
+        "type": "object",
+        "properties": {
+            "scan_id": {
+                "title": "Scan ID",
+                "description": "Use the exact scan_id from ch_scan_status. A replaced baseline must be checked again.",
+                "type": "string",
+                "required": "true"
+            },
+            "object_id": {
+                "title": "Object ID",
+                "description": "Exact object_id from ch_find_objects.",
+                "type": "string",
+                "required": "true"
+            },
+            "direction": {
+                "type": "string",
+                "enum": [
+                    "incoming",
+                    "outgoing",
+                    "both"
+                ],
+                "default": "both",
+                "description": "Incoming sources reference this object. Outgoing targets are referenced by it."
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000,
+                "default": 0,
+                "description": "Start at 0, then use next_offset from an authorized page."
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20,
+                "description": "Maximum returned rows."
+            }
+        }
+    }
+}

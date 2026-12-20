@@ -1,5 +1,6 @@
 import type { DownstreamReport, DownstreamScope } from './services/downstreamUsage';
 import type { ActivityReport } from './services/activity';
+import type { RoleImpact } from './services/roleImpact';
 import type { ContinuityReport, ContinuityScope } from './services/continuity';
 import type { Entitlements } from './services/entitlements';
 
@@ -583,6 +584,7 @@ export interface InventoryClient {
     readUserUsage?: (app: string, scanId: string, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<UserUsageReport>;
     readActivity?: (apps: string[], scanId: string, days: UsageWindowDays, signal: AbortSignal) => Promise<ActivityReport>;
     readContinuity?: (scope: ContinuityScope, signal: AbortSignal) => Promise<ContinuityReport>;
+    readRoleImpact?: (report: ActivityReport, selected: string, signal: AbortSignal) => Promise<RoleImpact>;
     readObjectUsage?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<ObjectUsageReport>;
     readEntitlements?: (scope: ObjectUsageScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<Entitlements>;
     readDownstreamUsage?: (scope: DownstreamScope, windowDays: UsageWindowDays, signal: AbortSignal) => Promise<DownstreamReport>;

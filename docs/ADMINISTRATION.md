@@ -2,6 +2,10 @@
 
 ## Access model
 
+For optional agent queries, see [MCP Foundation](MCP.md). Existing role
+assignments do not turn it on. Operators can check local status in Settings;
+only administrators should manage the local override, capabilities and MCP tools.
+
 The app uses the signed-in user's Splunk session. Inventory completeness is
 therefore limited to REST resources that user is allowed to see.
 
@@ -74,6 +78,12 @@ prevents member attribution without removing saved owners or observed names.
 A missing app catalog
 withholds affected objects. Account and role selections never enter
 investigation history, exports, app diagnostics or the shared usage overlay.
+
+**Investigate role impact** rechecks the operator and all-object boundary.
+It reads current assignments, lock state, role imports and capabilities,
+app state, and app and object read rules using the caller's session.
+It compares paths in memory; it does not modify roles or run additional
+activity searches. The result cannot predict data access or job execution.
 
 **Check retirement impact** rechecks the same permissions for one app and
 reads the selected saved graph. Current listings come from `data/ui/views`

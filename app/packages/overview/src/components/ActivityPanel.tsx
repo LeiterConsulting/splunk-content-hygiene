@@ -11,6 +11,7 @@ import { UsageExplorerParams, viewPath } from '../utils/navigation';
 import { CellLabel, Filters, Results } from './InvestigationPerspective';
 import { ResultPagination } from './ResultPagination';
 import { RoleActivity } from './RoleActivity';
+import { RoleImpactPanel } from './RoleImpactPanel';
 import { ContinuityPanel } from './ContinuityPanel';
 import { useEphemeralUsage } from './useEphemeralUsage';
 
@@ -106,8 +107,9 @@ function Evidence({ report }: { report: ActivityReport }) {
     </>;
 }
 
-function ActivityResults({ report, openExplorer, readContinuity }: {
+function ActivityResults({ report, openExplorer, readContinuity, readRoleImpact }: {
     report: ActivityReport; openExplorer?: Open; readContinuity?: InventoryClient['readContinuity'];
+    readRoleImpact?: InventoryClient['readRoleImpact'];
 }) {
     const { names, observed } = useMemo(() => accountChoices(report), [report]);
     const [pivot, setPivot] = useState<Pivot>(names.length ? 'account' : 'role');
@@ -174,7 +176,10 @@ function ActivityResults({ report, openExplorer, readContinuity }: {
             <div tabIndex={-1} ref={resultHeading}>
                 {returnRole ? <RowButton type="button" onClick={() => switchTo(returnRole, 'role')}>Back to role · {returnRole}</RowButton> : null}
                 {data.role ? <RoleActivity key={selected} report={report} selected={selected} data={data}
-                    investigate={account => switchTo(account, 'account')} /> : null}
+                    investigate={account => switchTo(account, 'account')}>
+                    {readRoleImpact ? <RoleImpactPanel report={report} selected={selected} read={readRoleImpact}
+                        renderLink={item => <ObjectLink item={item} scanId={report.scanId} open={openExplorer} />} /> : null}
+                </RoleActivity> : null}
                 {byRole && selected && !data.role && !data.objects.length ?
                     <InlineNotice>No verified observations for visible direct assignments. This does not establish inactivity.</InlineNotice> : null}
                 {selected && !byRole ? <AccountBrief key={selected} report={report} selected={selected} data={data}
@@ -223,12 +228,13 @@ function ActivityResults({ report, openExplorer, readContinuity }: {
 }
 
 interface Props {
+    readRoleImpact?: InventoryClient['readRoleImpact'];
     readContinuity?: InventoryClient['readContinuity'];
     apps: string[]; initialApp: string; scanId: string;
     read: NonNullable<InventoryClient['readActivity']>; openExplorer?: Open;
 }
 
-export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer, readContinuity }: Props) {
+export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer, readContinuity, readRoleImpact }: Props) {
     const supported = apps.filter(app => USER_USAGE_APP.test(app));
     const [saved] = useState(() => readInvestigationHistory<{ apps: string[]; days: UsageWindowDays; scanId: string }>('activityScope'));
     const [selected, setSelected] = useState<string[]>(() => {
@@ -292,6 +298,7 @@ export function ActivityPanel({ apps, initialApp, scanId, read, openExplorer, re
         {supported.length !== apps.length ? <InlineNotice>{apps.length - supported.length} apps have unsupported identifiers.</InlineNotice> : null}
         {busy ? <SmallText role="status">Checking the saved inventory, current assignments and activity sources…</SmallText> : null}
         {failed ? <InlineNotice role="alert">Could not verify activity. Check your operator and all-object permissions, or reopen Overview if the scan changed.</InlineNotice> : null}
-        {result ? <ActivityResults report={result} openExplorer={openExplorer} readContinuity={readContinuity} /> : null}
+        {result ? <ActivityResults report={result} openExplorer={openExplorer}
+            readContinuity={readContinuity} readRoleImpact={readRoleImpact} /> : null}
     </>;
 }
