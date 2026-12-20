@@ -85,11 +85,12 @@ or load named account activity.
 ## Saved investigations
 
 **My Investigations** on Overview saves how to ask a question, not the
-answer. Open **Saved views & templates**. Choose one of six starting points
+answer. Open **Saved views & templates**. Choose one of seven starting points
 and select **Use template**. For example, choose **Decisions to revisit**,
 pick an app and select **Open investigation**. This shows reviews that need
 another look, not all unfinished work. **Weekly cleanup review** finds
-candidates that have not been started. The other templates cover broken
+candidates that have not been started. **Decisions at risk** checks for new
+dependents after a review. The other templates cover broken
 references, ownership gaps, retention conflicts and job problems.
 
 - **Save investigation** keeps the app scope, view, Show filter and sort order.
@@ -109,6 +110,40 @@ Their labels come from the filters. No results, typed searches, scan pairs,
 accounts, roles, notes or activity histories are part of a definition.
 If a save cannot be verified, reload Overview and check the list before
 trying again. A failed read does not mean your list is empty.
+
+### Decisions at risk
+
+**Does anything new depend on an object I marked for cleanup?** Open
+**Overview → My Investigations → Saved views & templates → Decisions at risk**.
+Select **Use template**, choose the app that owns the reviewed objects and
+select **Open investigation**. You can also use **Governance & Progress →
+Show → Decisions at risk**.
+
+The check covers active **Confirmed eligible** reviews, even if the object
+has left the candidate list. It compares the last evidence captured or
+reaffirmed for each review with the displayed inventory. That baseline
+may differ from the date you set the stage. Each decision counts once,
+under its strongest finding:
+
+- **New dependent** — a different object now directly references it.
+  Check that object's removal impact, including callers from other apps.
+- **Stronger evidence** — a possible caller now has a direct reference.
+- **Possible dependent** — inspect the source before assuming the new
+  reference is a dependency.
+- **Cannot verify dependents** — check the stated evidence gap. This is
+  not a confirmed change.
+
+Select the name to open the review in **Review Library**. When the object
+is present, **Inspect changes** opens **Changes since review** in Explorer
+on that scan. Check the dates and follow **Inspect** to see a caller.
+You can also filter by **Decisions at risk** in Library's **Review evidence
+status** or Explorer's **Center group**. Explorer can only show objects
+present in its inventory.
+
+**Awaiting a later scan** and **No new dependent observed** are counted
+separately, outside the queue. Neither means removal is safe. A reference
+does not prove use, and opening the view does not run a search, update a
+baseline or change a decision.
 
 ### Broken reference changes
 
@@ -620,7 +655,8 @@ substituted, and loading the queue does not run a scan or save a decision.
 Choose **Governance & Progress** in Overview, then select one app. From
 app inventory the app is already selected. This view reads the displayed
 inventory and active Review Library records. It does not run a scan or
-search for user activity.
+search for user activity. To check past cleanup confirmations for new
+dependents, see [Decisions at risk](#decisions-at-risk).
 
 1. **Check candidate progress.** Each object flagged by Cleanup Candidates
    counts once. **Retain** and **Confirmed eligible** are recorded decisions.

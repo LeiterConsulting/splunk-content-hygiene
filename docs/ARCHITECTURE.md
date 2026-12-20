@@ -101,6 +101,27 @@ saved inventory, reviews and policies. Normal Back still restores the
 temporary investigation scope. These are different operations; a saved
 investigation never pins or preserves an evidence snapshot.
 
+### Decisions at risk (1.37.0)
+
+Governance, Review Library and Explorer use the same assessment over existing
+review evidence. Only active Confirmed eligible records get a dependent check.
+Index the displayed inventory across apps, then scope the decisions by the
+reviewed app, not by the caller. No stage transition, history rewrite, new
+collection or activity query is part of this check.
+
+The comparison requires a matched subject, version 2 baselines with compatible
+scope and policy, complete inbound coverage and intact relationship lists
+on both sides. A fresh full scan must postdate evidence capture, not just the
+original scan. The same fresh baseline is waiting, not a later observation.
+Missing or stale evidence, truncated lists, inconsistent counts or digests,
+unmatched sources and unverified history cannot establish a new dependent.
+
+Count inbound sources by object ID. Ignore self, membership and ownership
+links. A stronger reference from a previously possible caller is distinct
+from a new caller. Keep potential and low-confidence references separate.
+Summarize each review once, with direct additions first. The drill-down
+keeps the displayed scan and can show several callers per decision.
+
 ### Broken reference changes (1.36.0)
 
 The Broken references view loads the comparison only on request. The

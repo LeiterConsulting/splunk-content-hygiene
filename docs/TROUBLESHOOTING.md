@@ -54,6 +54,20 @@ link can take two Back presses. Content Hygiene 1.17.2 fixes this: one Back
 restores the same scan pair and open finding. Unsaved review edits still prompt
 before you leave Explorer.
 
+## Decisions at risk is empty or cannot verify dependents
+
+Check the selected app and the count marked **Confirmed eligible**. Other
+stages and archived reviews are outside this check. **Awaiting a later scan**
+means the displayed inventory is still the review baseline. A new stage
+alone does not supply new evidence.
+
+For **Cannot verify dependents**, open the review and check **Changes since
+review**. Look for an older or missing baseline, an inventory more than
+seven days old, changed visibility, incomplete incoming coverage or a
+truncated relationship list. If the object is absent, check visibility and
+identity before assuming it was removed. Do not reaffirm a decision just to
+clear a warning. See [Decisions at risk](USER_GUIDE.md#decisions-at-risk).
+
 ## Broken reference changes are unavailable or cannot be verified
 
 In **Environment Health**, choose **Broken references**, one app and a

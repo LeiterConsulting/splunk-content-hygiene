@@ -2,7 +2,7 @@ import { Perspective, perspectives, PerspectiveSort } from './perspectives';
 
 export const governanceFilters = {
     all: 'All candidates and reviews', unreviewed: 'Not started', open: 'In progress', blocked: 'Blocked',
-    decided: 'Decision recorded', uncertain: 'Check record', needs_review: 'Needs re-review',
+    decisions_at_risk: 'Decisions at risk', decided: 'Decision recorded', uncertain: 'Check record', needs_review: 'Needs re-review',
     cannot_verify: 'Cannot verify', conflict: 'Retention conflict', outside: 'Reviewed outside candidates',
 };
 export type GovernanceFilter = keyof typeof governanceFilters;
@@ -33,6 +33,7 @@ export function ordersFor(view: InvestigationView): [PerspectiveSort, string][] 
 export const templates: { title: string; view: InvestigationView; filter: string }[] = [
     { title: 'Weekly cleanup review', view: 'governance', filter: 'unreviewed' },
     { title: 'Broken references', view: 'health', filter: 'repair' },
+    { title: 'Decisions at risk', view: 'governance', filter: 'decisions_at_risk' },
     { title: 'Decisions to revisit', view: 'governance', filter: 'needs_review' },
     { title: 'Ownership gaps', view: 'health', filter: 'owner' },
     { title: 'Retention conflicts', view: 'governance', filter: 'conflict' },

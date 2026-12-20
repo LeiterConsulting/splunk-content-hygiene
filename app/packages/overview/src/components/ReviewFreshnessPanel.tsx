@@ -11,7 +11,9 @@ import {
     Table,
     TableScroller,
 } from '../AppStyles';
-import { ReviewFreshness, reviewValidityLabels, ReviewValidity } from '../services/reviewEvidence';
+import type { AssessedReview } from '../services/decisionRisk';
+import { RiskEvidence } from './DecisionRisk';
+import { reviewValidityLabels, ReviewValidity } from '../services/reviewEvidence';
 import { HealthStatus } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
 import { downloadJson } from '../utils/downloadJson';
@@ -41,7 +43,7 @@ export function ReviewFreshnessPanel({
     canDrillTo,
 }: {
     objectId: string;
-    comparison: ReviewFreshness;
+    comparison: AssessedReview;
     onDrillTo: (id: string) => void;
     canDrillTo: (id: string) => boolean;
 }): React.ReactElement {
@@ -59,6 +61,7 @@ export function ReviewFreshnessPanel({
             <SmallText>
                 Your decision is unchanged. “Current” means the scan found no change in the evidence it could check. It does not mean the object is safe to remove.
             </SmallText>
+            {comparison.risk ? <RiskEvidence comparison={comparison} canDrillTo={canDrillTo} onDrillTo={onDrillTo} /> : null}
             <ReviewCoveragePanel current={comparison.current?.coverage} baseline={comparison.baseline?.evidence.coverage}
                 canDrillTo={canDrillTo} onDrillTo={onDrillTo} />
             <DefinitionList>

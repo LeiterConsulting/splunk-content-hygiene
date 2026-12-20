@@ -8,6 +8,7 @@ import {
     ReviewEvidenceScope,
 } from '../services/reviewEvidence';
 import { analyzeRemovalImpact } from '../services/removalImpact';
+import { assessReview } from '../services/decisionRisk';
 import { ContentObject, DependencyEdge, ReviewRecord, ScanSummary } from '../types';
 
 const scope: ReviewEvidenceScope = {
@@ -201,6 +202,21 @@ test('ignores only data-model editor calculation IDs while preserving functional
     expect(configurationFingerprint(model('generated-b', 'field+2'), {}, 'data_models').digest).not.toBe(first.digest);
     expect(configurationFingerprint(model('generated-a'), {}, 'dashboards').digest)
         .not.toBe(configurationFingerprint(model('generated-b'), {}, 'dashboards').digest);
+});
+
+test('captured scan evidence distinguishes a replacement caller even at the same inbound count', async () => {
+    const target = object();
+    const first = object('macro::search::b');
+    const next = object('macro::search::c');
+    const rows = [target, first, next];
+    const [initial] = await attachReviewEvidence(rows, [edge(first.objectId, target.objectId)], scope);
+    const saved = review(initial);
+    const later = { ...scope, scanId: 'scan-b', observedAt: '2026-07-28T11:30:00Z' };
+    const current = await attachReviewEvidence(rows, [edge(next.objectId, target.objectId)], later);
+    const inventory = new Map(current.map(o => [o.objectId, { ...o, inventoryScanId: later.scanId }]));
+    const result = assessReview(saved, inventory, { ...scan, scanId: later.scanId, completedAt: later.observedAt },
+        Date.parse(later.observedAt));
+    expect(result.risk).toMatchObject({ kind: 'added', callers: [{ id: next.objectId }] });
 });
 
 test('a new scan ID, timestamps, object order and edge order do not invalidate a review', async () => {

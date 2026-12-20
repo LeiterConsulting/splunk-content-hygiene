@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.37.0 — 2026-12-20 (build 160)
+
+- Open **Decisions at risk** in My Investigations or Governance & Progress.
+  Check active **Confirmed eligible** reviews, including those no longer
+  listed as candidates, against their own captured evidence.
+- Separate newly observed direct callers, stronger evidence for existing
+  callers, possible dependencies and comparisons that cannot be verified.
+  Follow the saved object and scan into Explorer, or open the review in Library.
+- Keep the existing stages, history and scans intact. No new store, live
+  activity query or automatic review update.
+
 ## 1.36.0 — 2026-12-20 (build 159)
 
 - Compare broken references for one app across two retained full scans

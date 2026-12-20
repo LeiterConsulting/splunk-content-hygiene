@@ -83,6 +83,13 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.37.0
+
+Keep all KV Store records and local settings. [Decisions at risk](USER_GUIDE.md#decisions-at-risk)
+uses the existing review baselines and saved inventory. No new scan, migration,
+permission or collection is required to open the view. Older or incomplete
+records may not support a comparison.
+
 ### Upgrading to 1.36.0
 
 Keep your existing KV Store and local settings. No migration, new permission

@@ -5,6 +5,12 @@ without changing what the evidence means. **Milestones 1–4 shipped in 1.25.0
 through [1.28.0](../CHANGELOG.md)**. The checks below describe their scope.
 [Milestone 5](#subsequent-slices-in-order) shipped in 1.34.0.
 
+**Change Intelligence — [1.37.0](../CHANGELOG.md), milestone 7 continued.**
+[Decisions at risk](USER_GUIDE.md#decisions-at-risk) checks active cleanup
+confirmations against their own saved baselines. Separate new callers,
+stronger evidence, possible callers and comparisons that cannot be verified.
+Keep these signals independent of the review stage and removal readiness.
+
 **Change Intelligence — [1.36.0](../CHANGELOG.md), milestone 7.** Start with
 [broken reference changes](USER_GUIDE.md#broken-reference-changes) in one app
 and two retained scans. This is an on-demand comparison, not a new historical
@@ -125,7 +131,7 @@ changing assignments, modifying role imports or predicting effective access.
 | --- | --- | --- |
 | 5. Application Adoption & Governance | “Is use changing, and what did our reviews resolve?” Compare one app across comparable periods. | Gaps, scope changes and retention differences interrupt trends. Review progress is distinct from removals. Only non-identifying aggregates are candidates for history. |
 | 6. Custom perspectives | “Can I reuse this investigation?” Start with approved dimensions, filters and layout only. | Save definitions, never named results or identity-bearing filters. Recheck access on every open. No arbitrary SPL or customer-content writes. |
-| 7. Change Intelligence | “Which broken references changed?” Compare one app across two retained scans. | Explain new, repeated, different and absent flags with exact evidence. Withhold conclusions if scope or coverage prevents comparison. |
+| 7. Change Intelligence | “Which broken references changed? Which cleanup decisions need another look?” | Compare retained scans for broken references and review baselines for new callers. Withhold conclusions if scope or coverage prevents comparison. |
 
 ## Navigation direction
 

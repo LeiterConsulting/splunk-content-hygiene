@@ -17,6 +17,7 @@ import {
     MetricGrid,
     RowButton,
     Select,
+    SmallText,
     StyledButton,
     Table,
     TableScroller,
@@ -50,7 +51,8 @@ import { PathPairPicker } from '../components/PathPairPicker';
 import { buildDependencyIndex } from '../services/dependencyGraph';
 import { UsageEvidencePanel } from '../components/UsageEvidencePanel';
 import { reviewStageOptions } from '../services/reviews';
-import { compareReviewEvidence, ReviewFreshness, reviewValidityLabels } from '../services/reviewEvidence';
+import { assessReview, AssessedReview, needsRiskCheck, riskLabels } from '../services/decisionRisk';
+import { reviewValidityLabels } from '../services/reviewEvidence';
 import { assessUsage, usageValidity } from '../services/usage';
 import { ContentObject, InventorySnapshot, ReviewInput, ReviewRecord } from '../types';
 import { downloadCsv } from '../utils/downloadCsv';
@@ -111,7 +113,7 @@ function formatDateTime(value: string): string {
           }).format(date);
 }
 
-function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObject>, freshness: Map<string, ReviewFreshness>, inventoryAvailable: boolean,
+function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObject>, freshness: Map<string, AssessedReview>, inventoryAvailable: boolean,
     protection: ReadonlyMap<string, PolicyProtection>): void {
     const presence = (id: string): string => {
         if (!inventoryAvailable) { return 'unavailable'; }
@@ -131,6 +133,7 @@ function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObje
             'Changes since review',
             'Verification limits',
             'Evidence baseline scan',
+            'Dependent check', 'Dependent check reason', 'Compared scan',
             'Assigned to',
             'Note',
             'Current inventory status',
@@ -165,6 +168,8 @@ function exportReviews(rows: ReviewRecord[], objectById: Map<string, ContentObje
             freshness.get(review.objectId)?.reasons.join('; ') ?? '',
             freshness.get(review.objectId)?.limitations.join('; ') ?? '',
             review.evidenceBaseline?.evidence.scanId ?? '',
+            freshness.get(review.objectId)?.risk?.kind ?? '', freshness.get(review.objectId)?.risk?.reason ?? '',
+            freshness.get(review.objectId)?.comparedScanId ?? '',
             review.assignedTo,
             review.note,
             presence(review.objectId),
@@ -228,8 +233,8 @@ export function ReviewLibraryPage({
         (snapshot?.objects ?? []).map((contentObject) => [contentObject.objectId, contentObject]),
     ), [snapshot]);
     const freshness = useMemo(() => new Map(reviews.map((review) => [review.objectId,
-        compareReviewEvidence(loadError ? { ...review, persistenceIssue: 'The saved library could not be verified. Refresh before relying on this confirmation.' } : review,
-            objectById.get(review.objectId), snapshot?.scan, evidenceNow),
+        assessReview(loadError ? { ...review, persistenceIssue: 'The saved library could not be verified. Refresh before relying on this confirmation.' } : review,
+            objectById, snapshot?.scan, evidenceNow),
     ])), [reviews, objectById, snapshot?.scan, evidenceNow, loadError]);
     const apps = Array.from(new Set(reviews.map((review) => review.app))).sort();
     const objectTypes = Array.from(new Set(reviews.map((review) => review.objectType))).sort();
@@ -241,7 +246,8 @@ export function ReviewLibraryPage({
             return (
                 (libraryFilter === 'all' || (libraryFilter === 'archived' ? review.removed : !review.removed)) &&
                 (stageFilter === 'all' || review.stage === stageFilter) &&
-                (validityFilter === 'all' || freshness.get(review.objectId)?.status === validityFilter) &&
+                (validityFilter === 'all' || freshness.get(review.objectId)?.status === validityFilter ||
+                    (validityFilter === 'decisions_at_risk' && needsRiskCheck(freshness.get(review.objectId)?.risk))) &&
                 (appFilter === 'all' || review.app === appFilter) &&
                 (typeFilter === 'all' || review.objectType === typeFilter) &&
                 (presenceFilter === 'all' ||
@@ -281,7 +287,8 @@ export function ReviewLibraryPage({
         ? (objectById.get(selectedReview.objectId) ?? lastObservedObject(selectedReview))
         : null;
     const selectedIsPresent = Boolean(selectedReview && objectById.has(selectedReview.objectId));
-    const preferredPanel = selectedReview && ['needs_review', 'cannot_verify'].includes(freshness.get(selectedReview.objectId)!.status) ? 'evidence' : 'decision';
+    const preferredPanel = selectedReview && (needsRiskCheck(freshness.get(selectedReview.objectId)?.risk) ||
+        ['needs_review', 'cannot_verify'].includes(freshness.get(selectedReview.objectId)!.status)) ? 'evidence' : 'decision';
     const activePanel = workspaceTab.objectId === selectedId && workspaceTab.panel ? workspaceTab.panel : preferredPanel;
     // Freeze the initial evidence-led choice per object. A later reload must not
     // switch an investigator away from a selected tab or an unsaved decision.
@@ -458,6 +465,7 @@ export function ReviewLibraryPage({
                         setValidityFilter(event.currentTarget.value); setPage(0);
                     }}>
                         <option value="all">All evidence statuses</option>
+                        <option value="decisions_at_risk">Decisions at risk</option>
                         {(['needs_review', 'cannot_verify', 'current'] as const).map((status) => (
                             <option key={status} value={status}>{reviewValidityLabels[status]}</option>
                         ))}
@@ -527,6 +535,10 @@ export function ReviewLibraryPage({
                     Clear filters
                 </StyledButton>
             </FilterBar>
+            {validityFilter === 'decisions_at_risk' && <SmallText role="status">
+                Active Confirmed eligible reviews with new or stronger caller evidence, possible dependents or an unverified comparison.
+                Decisions are unchanged. An empty list does not mean it is safe to remove anything.
+            </SmallText>}
             </div>
 
             <DetailLayout>
@@ -594,7 +606,10 @@ export function ReviewLibraryPage({
                                                     <div><AppRetentionLabel objectId={review.objectId} /></div>
                                                     {review.removed ? <div>Archived · decision retained</div> : null}
                                                 </td>
-                                                <td><ReviewFreshnessBadge status={freshness.get(review.objectId)!.status} /></td>
+                                                <td><ReviewFreshnessBadge status={freshness.get(review.objectId)!.status} />
+                                                    {freshness.get(review.objectId)?.risk ?
+                                                        <SmallText>{riskLabels[freshness.get(review.objectId)!.risk!.kind]}</SmallText> : null}
+                                                </td>
                                                 <td>{review.assignedTo ?? 'Unassigned'}</td>
                                                 <td>
                                                     {currentObject ? (
@@ -677,7 +692,7 @@ export function ReviewLibraryPage({
                                 objectId={selectedReview.objectId}
                                 comparison={freshness.get(selectedReview.objectId)!}
                                 canDrillTo={(id) => objectById.has(id)}
-                                onDrillTo={(id) => navigate(() => navigateToView('dependencies', { object: id, scan: snapshot?.scan.scanId }))}
+                                onDrillTo={(id) => navigate(() => navigateToView('dependencies', { object: id, scan: snapshot?.scan.scanId, evidenceScan: '1' }))}
                             />
                             </div>
                         </WorkspaceTabs.Panel>

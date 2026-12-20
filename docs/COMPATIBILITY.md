@@ -27,10 +27,28 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.36.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.36.0 build 159: independent findings for non-comparable scans. Both themes. |
-| 10.4.4 | Representative modern navigation and theme host | 1.36.0 build 159: repeated observations with limited coverage. Both themes. |
-| 10.6 | Newer runtime | Not qualified for 1.36.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.37.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.37.0 build 160: Decisions at risk navigation, filters and empty state. Both themes. |
+| 10.4.4 | Representative modern navigation and theme host | 1.37.0 build 160: Decisions at risk navigation, filters and empty state. Both themes. |
+| 10.6 | Newer runtime | Not qualified for 1.37.0. |
+
+### 1.37.0 Decisions at risk (build 160)
+
+The same archive ran on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+Checks covered keyboard selection of the template, single-app scope,
+switching the Governance filter and clearing filters in Review Library
+and Explorer. The Governance summary was checked at 390, 720 and 1440
+pixels, and the Library and Explorer messages at 390 and 1440 pixels.
+Both original theme settings were restored.
+
+Neither installation had an active Confirmed eligible review. The live
+checks verified the empty queue against existing reviews. Populated
+results, cross-app callers, changes in evidence strength, incomplete
+evidence and navigation to the exact scan were tested locally with
+fixtures. No review was created or changed to produce a live warning.
+Neither upgrade required a restart. Content hashes for all 12 checked
+collections matched before and after on each installation, including
+saved scans and review history.
 
 ### 1.36.0 Broken reference changes (build 159)
 

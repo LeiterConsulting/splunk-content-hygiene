@@ -1,6 +1,7 @@
 import type { ContentObject, InventorySnapshot, ReviewRecord, ReviewStage } from '../types';
 import { candidateIndex } from './candidateIndex';
-import { compareReviewEvidence, type ReviewValidity } from './reviewEvidence';
+import type { ReviewValidity } from './reviewEvidence';
+import { assessReview, type DecisionRisk } from './decisionRisk';
 import type { PolicyProtection } from './appPolicies';
 import type { SnapshotChange } from './snapshotChanges';
 
@@ -9,6 +10,7 @@ export const workLabels = {
 };
 export type Work = keyof typeof workLabels;
 export interface GovernanceRow {
+    risk?: DecisionRisk;
     id: string; name: string; type: string; candidate: boolean; present: boolean; work: Work;
     stage?: ReviewStage; validity: ReviewValidity; reason: string; policyConflict: boolean;
 }
@@ -23,7 +25,9 @@ export function governanceScope(snapshot: InventorySnapshot, app: string, review
     const candidates = new Set(candidateIndex(objects, snapshot.findings).candidates.map(item => item.objectId));
     const ids = [...new Set([...byId.keys(), ...candidates])];
     const toCheck = [...byId.keys()].filter(id => present.has(id) && !byId.get(id)?.persistenceIssue);
-    return { present, byId, candidates, ids, toCheck };
+    const inventory = new Map(snapshot.objects.map(item => [item.objectId, item]));
+    if (inventory.size !== snapshot.objects.length) { return null; }
+    return { present, byId, candidates, ids, toCheck, inventory };
 }
 
 function workFor(review?: ReviewRecord): Work {
@@ -38,6 +42,7 @@ export type GovernanceScope = NonNullable<ReturnType<typeof governanceScope>>;
 export type EvidenceMap = ReadonlyMap<string, ContentObject['reviewEvidence']>;
 const priority = (row: GovernanceRow) => {
     if (row.policyConflict || row.work === 'uncertain') { return 0; }
+    if (row.risk?.kind === 'added') { return 0; }
     if (row.validity === 'needs_review') { return 1; }
     if (row.validity === 'cannot_verify') { return 2; }
     if (row.work === 'decided') { return 4; }
@@ -61,13 +66,12 @@ export function governanceReport(scope: GovernanceScope, scan: InventorySnapshot
         if (!review) {
             return { ...base, validity: 'unreviewed', reason: 'Open the candidate and check its evidence.' };
         }
+        const check = assessReview(review, scope.inventory, scan, now, { value: evidence.get(id) });
         if (review.persistenceIssue) {
-            return { ...base, validity: 'cannot_verify', reason: 'Review history needs attention. Check the original record in the library.' };
+            return { ...base, validity: 'cannot_verify', risk: check.risk, reason: 'Review history needs attention. Check the original record in the library.' };
         }
-        const current = object && { ...object, reviewEvidence: evidence.get(id) };
-        const check = compareReviewEvidence(review, current, scan, now);
         const reason = check.status === 'cannot_verify' ? check.limitations[0] ?? check.reasons[0] : check.reasons[0];
-        return { ...base, stage: review.stage, validity: check.status, reason };
+        return { ...base, stage: review.stage, validity: check.status, risk: check.risk, reason };
     }).sort((a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return { rows, counts, total: scope.candidates.size, active: scope.byId.size };
 }

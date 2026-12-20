@@ -62,6 +62,7 @@ import { createPathContextTracker, PathContextEvidence, PATH_CONTEXT_LABELS } fr
 import { RemovalImpactAnalysis, analyzeRemovalImpact } from '../services/removalImpact';
 import { reviewStageOptions } from '../services/reviews';
 import { compareReviewEvidence, ReviewFreshness } from '../services/reviewEvidence';
+import { assessReview, AssessedReview, needsRiskCheck } from '../services/decisionRisk';
 import { assessUsage, usageEvidenceState, usageValidity } from '../services/usage';
 import {
     ContentObject,
@@ -138,11 +139,12 @@ function matchesGroup(
     group: string,
     candidateIds: Set<string>,
     reviewByObject: Map<string, ReviewRecord>,
-    freshness: Map<string, ReviewFreshness>,
+    freshness: Map<string, AssessedReview>,
 ): boolean {
     if (group === 'all') {
         return true;
     }
+    if (group === 'decisions_at_risk') { return needsRiskCheck(freshness.get(contentObject.objectId)?.risk); }
     if (group.startsWith('validity:')) {
         return freshness.get(contentObject.objectId)?.status === group.slice(9);
     }
@@ -352,6 +354,7 @@ function groupOptions(allLabel: string): React.ReactNode {
                 </option>
             ))}
             <option value="in_library">Any review-library record</option>
+            <option value="decisions_at_risk">Decisions at risk</option>
             <option value="validity:needs_review">Review evidence: needs re-review</option>
             <option value="validity:cannot_verify">Review evidence: cannot verify</option>
             <option value="validity:current">Review evidence: current</option>
@@ -425,7 +428,7 @@ export function DependencyPage({
         [reviews],
     );
     const freshness = useMemo(() => new Map(reviews.map((review) => [review.objectId,
-        compareReviewEvidence(review, index.objects.get(review.objectId), snapshot?.scan, evidenceNow),
+        assessReview(review, index.objects, snapshot?.scan, evidenceNow),
     ])), [reviews, index, snapshot?.scan, evidenceNow]);
     const selectedFreshness = (id: string): ReviewFreshness => freshness.get(id) ??
         compareReviewEvidence(null, index.objects.get(id), snapshot?.scan);
@@ -864,6 +867,10 @@ export function DependencyPage({
                 </StyledButton>
                 {showCenterFilters && (centerGroup !== 'all' || query) ? <StyledButton onClick={clear}>Clear filters</StyledButton> : null}
             </FilterBar>
+            {centerGroup === 'decisions_at_risk' || relatedGroup === 'decisions_at_risk' ?
+                <SmallText role="status">{policies.reviewsVerified ?
+                    'Shows Confirmed eligible objects with new, stronger, possible or unverified dependent evidence. Check Review Library for objects missing from this scan.' :
+                    'Review Library is loading or unavailable. Decisions at risk cannot be verified.'}</SmallText> : null}
             {!isLoading && pinEvidenceScan && snapshot && activityRun && activityRun !== (snapshot.usage?.runId ?? 'none') ? (
                 <InlineNotice role="alert">
                     <strong>The usage check differs from the one in Overview.</strong> The selected inventory is pinned, but

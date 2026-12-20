@@ -15,8 +15,8 @@ const saved = { id, ...item };
 const base = '/viewer/content_hygiene/storage/collections/data/ch_investigations';
 beforeEach(() => { api.mockReset(); });
 
-test('six templates resolve to supported filters; unsafe scopes and mismatched controls are refused', () => {
-    expect(templates).toHaveLength(6);
+test('seven templates resolve to supported filters; unsafe scopes and mismatched controls are refused', () => {
+    expect(templates).toHaveLength(7);
     templates.forEach(({ view, filter }) => {
         expect(validInvestigation({ view, filter, order: 'priority', app: 'sample' })).toBe(true);
     });
