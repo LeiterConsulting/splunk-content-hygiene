@@ -101,6 +101,25 @@ saved inventory, reviews and policies. Normal Back still restores the
 temporary investigation scope. These are different operations; a saved
 investigation never pins or preserves an evidence snapshot.
 
+### Broken reference changes (1.36.0)
+
+The Broken references view loads the comparison only on request. The
+picker lists at most 20 retained full scans. Each exact queue read checks
+the manifest, row counts, scan IDs and endpoints, with limits of 60,000
+objects, 150,000 edges and 150,000 findings per scan. The projection includes
+object health and finding type, not review details, ownership or activity.
+Both scans must still appear with the same metadata after the reads.
+
+Group by exact source app and object ID. Compare the distinct relationship
+and scoped target ID pairs supported by explicit missing-catalog receipts.
+Edge IDs link to Explorer but do not establish identity across scans.
+Unknown receipts, potential links, ambiguous resolution and dynamic selectors
+cannot prove a missing target. Comparable scans require matching recorded
+scope and collector versions, including supported dependency analysis.
+Limited scans can corroborate positive observations, not one-sided changes.
+Browser history holds navigation settings only. There is no new KV schema,
+automatic collector, review mutation or named activity history.
+
 ### Access & Entitlements (1.28.0)
 
 Explorer checks caller privileges, saved scope and exact live definition

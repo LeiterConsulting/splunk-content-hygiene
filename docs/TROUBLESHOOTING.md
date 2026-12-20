@@ -54,6 +54,20 @@ link can take two Back presses. Content Hygiene 1.17.2 fixes this: one Back
 restores the same scan pair and open finding. Unsaved review edits still prompt
 before you leave Explorer.
 
+## Broken reference changes are unavailable or cannot be verified
+
+In **Environment Health**, choose **Broken references**, one app and a
+blank object search. Select **Compare broken references**. The comparison
+needs two retained full scans with different completion times. If the pair
+is unavailable, select **Refresh scan list** and choose both scans again.
+Check retention, access, analysis status and the
+[saved graph limits](ARCHITECTURE.md#broken-reference-changes-1360).
+
+Equal totals do not mean equal targets. If the scans cannot establish
+matching scope and versions, check their individual findings in Explorer.
+Limited coverage allows repeated observations, not conclusions about new or
+cleared issues. Do not reset KV Store or modify saved reviews to force a match.
+
 ## Dependency evidence and the relationship list show different counts
 
 **Dependency evidence** counts all direct links to and from the named object in

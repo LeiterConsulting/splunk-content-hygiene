@@ -83,6 +83,13 @@ existing Review Library and retained scans are readable. Run a new complete
 scan when you need fresher evidence or when upgrading from a version that
 did not collect the evidence you need.
 
+### Upgrading to 1.36.0
+
+Keep your existing KV Store and local settings. No migration, new permission
+or inventory refresh is required. To check [broken reference changes](USER_GUIDE.md#broken-reference-changes),
+open a single app's Broken references view. If the two scans do not have
+comparable coverage, inspect their recorded findings separately.
+
 ### Upgrading to 1.35.0
 
 Keep existing KV Store data and local settings. No new scan or migration

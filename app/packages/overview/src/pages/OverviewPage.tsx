@@ -339,6 +339,7 @@ export function OverviewPage({
     if (investigation.scope.view) {
         const { view, app, filter, order, query } = investigation.scope;
         return <InvestigationPerspective state={investigation} snapshot={snapshot} appScope={appScope} apps={comparisonApps}
+            client={inventoryClient}
             saveControl={saveControl({ view, app, filter, order }, query)}
             reviews={reviews} reviewsVerified={reviewsVerified} openExplorer={openComparisonExplorer} />;
     }

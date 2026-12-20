@@ -20,6 +20,14 @@ See [how to interpret usage evidence](docs/USER_GUIDE.md#collect-usage-evidence)
 
 ## Start an investigation
 
+**[1.36.0 (build 159)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.36.0) · Which broken references changed?**
+
+Open **Overview → My Investigations → Saved views & templates**, choose
+**Broken references**, select **Use template**, pick one app
+and [compare two retained full scans](docs/USER_GUIDE.md#broken-reference-changes).
+Follow each missing target into Explorer for that exact scan. The comparison
+separates repeated findings from differences that the evidence cannot verify.
+
 **[1.35.0 (build 158)](https://github.com/LeiterConsulting/splunk-content-hygiene/releases/tag/v1.35.0) · Repeat a check without saving its results**
 
 Open **Overview → My Investigations** to choose a template, or save filters
@@ -118,16 +126,16 @@ exact saved reference in Explorer. See the [user guide](docs/USER_GUIDE.md).
    shared metadata and review notes are visible to the hygiene audience.
 
 The minimum is **Splunk Enterprise 10.2.5** on a standalone Linux x86-64 search
-head with healthy KV Store. See [the 1.35.0 validation matrix](docs/COMPATIBILITY.md#representative-runtime-matrix)
+head with healthy KV Store. See [the 1.36.0 validation matrix](docs/COMPATIBILITY.md#representative-runtime-matrix)
 for Enterprise **10.2.8 and 10.4.4**, including the limits of live dashboard comparisons.
-The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.35.0.
+The minimum was qualified on earlier builds; 10.2.5 and 10.6 were not tested for 1.36.0.
 See [installation and upgrades](docs/INSTALLATION.md) and the
 [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Screenshots
 
 The example below shows **Unresolved references → By target** in 1.20.0.
-The workflow is still available in 1.35.0. The gallery omits screens that
+The workflow is still available in 1.36.0. The gallery omits screens that
 can display named activity.
 
 ![By target: source evidence and scoped exports in Dark mode](docs/images/v1.20.0-unresolved-target-dark.jpg)

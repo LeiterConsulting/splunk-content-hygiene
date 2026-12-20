@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.36.0 — 2026-12-20 (build 159)
+
+- Compare broken references for one app across two retained full scans
+  from a saved investigation, template or Environment Health.
+- Count affected objects once per scan. Compare missing targets and relationships,
+  filter findings and open the exact saved reference in Explorer.
+- Keep uncertain differences separate. A missing flag is not a verified repair.
+  No new scan, named activity query, stored result or review change is required.
+
 ## 1.35.0 — 2026-12-20 (build 158)
 
 - Open **My Investigations** on Overview to reuse a private view or start

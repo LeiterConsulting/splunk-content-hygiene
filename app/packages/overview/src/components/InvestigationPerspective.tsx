@@ -5,7 +5,8 @@ import {
     ButtonRow, Card, CardBody, CardHeader, CardTitle, EmptyState, FilterBar, FilterField, InlineNotice,
     Input, RowButton, Select, SmallText, StyledButton, Table, TableScroller,
 } from '../AppStyles';
-import { InventorySnapshot, ReviewRecord } from '../types';
+import { InventoryClient, InventorySnapshot, ReviewRecord } from '../types';
+import type { ReferenceSettings } from './ReferenceChangesPanel';
 import { matchesFocus, Perspective, perspectiveIds, perspectiveRows, perspectives, PerspectiveSort, sortPerspectiveRows } from '../services/perspectives';
 import { readInvestigationHistory, useInvestigationHistory } from '../utils/investigationHistory';
 import { OverviewExplorerParams, PerspectiveExplorerParams, viewPath } from '../utils/navigation';
@@ -16,6 +17,8 @@ import { ResultPagination } from './ResultPagination';
 import { ReviewStageBadge } from './ReviewStageBadge';
 import { useEvidenceClock } from './useEvidenceClock';
 import { Investigation, ordersFor } from '../services/investigations';
+
+const ReferenceChangesPanel = React.lazy(() => import('./ReferenceChangesPanel'));
 
 const Choices = styled.div`
     display: grid;
@@ -94,6 +97,7 @@ export const Results = styled(TableScroller)`
 `;
 
 interface Scope {
+    comparison?: ReferenceSettings;
     view: Perspective | null;
     app: string;
     query: string;
@@ -108,6 +112,7 @@ const initialScope: Scope = { view: null, app: '', query: '', filter: '', order:
 const pageSize = 20;
 
 interface Props {
+    client?: InventoryClient;
     snapshot: InventorySnapshot;
     appScope: string;
     apps: string[];
@@ -148,7 +153,9 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
         }
         previous.current = current;
     }, [scope.view, visible, activity, governance]);
-    const change = (patch: Partial<Scope>) => setScope(current => ({ ...current, page: 0, ...patch }));
+    const change = (patch: Partial<Scope>) => setScope(current => ({
+        ...current, page: patch.comparison ? current.page : 0, comparison: undefined, ...patch,
+    }));
     const choose = (view: Perspective | null) => {
         if (!snapshot) { return; }
         setActivity(false);
@@ -177,7 +184,7 @@ export function usePerspective(snapshot: InventorySnapshot | null, appScope: str
     return { scope, change, choose, chooser, visible, activity, governance };
 }
 
-export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer, saveControl,
+export function InvestigationPerspective({ snapshot, appScope, apps, reviews, reviewsVerified, openExplorer, saveControl, client,
     state }: Props & { state: ReturnType<typeof usePerspective> }): React.ReactElement {
     const { scope, choose, change, chooser } = state;
     const view = scope.view!;
@@ -210,6 +217,15 @@ export function InvestigationPerspective({ snapshot, appScope, apps, reviews, re
     const analysisReady = ['complete', 'partial'].includes(snapshot.scan.analysisStatus);
     const health = view === 'health';
     const impact = view === 'impact';
+    const canCompare = health && scope.filter === 'repair' && !missingApp && client?.listChangeSnapshots && client.getSavedDependencySnapshot;
+    if (canCompare && client && scope.app && !query && scope.comparison) {
+        return <>{header}{chooser}
+            <React.Suspense fallback={<SmallText role="status">Opening broken reference changes…</SmallText>}>
+                <ReferenceChangesPanel client={client} app={scope.app} settings={scope.comparison} openExplorer={openExplorer}
+                    update={comparison => change({ comparison, page: scope.page })} />
+            </React.Suspense>
+        </>;
+    }
     const action = health ? 'Select an object to inspect the issue.' : 'Select an object to assess removal impact.';
     return <>
         {header}
@@ -231,6 +247,10 @@ export function InvestigationPerspective({ snapshot, appScope, apps, reviews, re
                 {ordersFor(view).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select></FilterField>
             <StyledButton type="button" onClick={reset}>Reset filters</StyledButton>
+            {canCompare && (!scope.app || query ? <SmallText>Choose one app and clear the object search to compare broken references.</SmallText> :
+                <StyledButton type="button" onClick={() => change({ comparison: { filter: '', page: 0 } })}>
+                    Compare broken references
+                </StyledButton>)}
             {!missingApp ? saveControl : null}
         </Filters>
         <Card aria-label={`${definition.label} results`}>

@@ -1903,7 +1903,7 @@ async function loadSnapshot(
             // A queue needs every endpoint and the unabridged edges (including
             // conflicts), but not Explorer's per-object context or review detail.
             getCollectionRecords<KvObjectRecord>('ch_objects', record.scan_id,
-                queueOnly ? 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1' :
+                queueOnly ? 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1,health_status:1' :
                     `source:0,${omitConfiguration}${includeReviewEvidence ? '' : ',review_evidence:0'}${includeCallerContext ? '' : ',caller_context:0'}`,
                 includeReviewEvidence ? DETAIL_SNAPSHOT_PAGE_SIZE : SNAPSHOT_PAGE_SIZE,
                 savedDependency ? record.object_count : undefined),

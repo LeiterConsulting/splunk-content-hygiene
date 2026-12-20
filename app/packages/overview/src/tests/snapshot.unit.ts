@@ -375,7 +375,7 @@ test('queue reads preserve exact current and historical evidence without fetchin
     expect(requests.every(row => row.method === 'GET' && !/ch_(usage|review|owner)/.test(row.path))).toBe(true);
     const reads = requests.filter(row => row.path.endsWith('/ch_objects'));
     expect(reads).toHaveLength(2);
-    expect(reads[0]).toMatchObject({ limit: '1000', fields: 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1' });
+    expect(reads[0]).toMatchObject({ limit: '1000', fields: 'object_id:1,name:1,display_name:1,object_type:1,app:1,scan_id:1,health_status:1' });
     collections.get('ch_scan_runs')!.get(first.scan.scanId)!.finding_count += 1;
     await expect(load(first.scan.scanId)).rejects.toThrow('integrity verification');
     const corrupt = [...collections.get('ch_objects')!.values()].find(row => row.scan_id === second.scan.scanId)!;

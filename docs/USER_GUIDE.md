@@ -110,6 +110,37 @@ accounts, roles, notes or activity histories are part of a definition.
 If a save cannot be verified, reload Overview and check the list before
 trying again. A failed read does not mean your list is empty.
 
+### Broken reference changes
+
+1. Open **Overview → My Investigations → Saved views & templates**.
+   Open a saved Broken references investigation, or select **Broken references →
+   Use template**, choose one app and select **Open investigation**.
+2. Select **Compare broken references**. You can also start from **Environment
+   Health → Show → Broken references**. Choose one app and clear any object
+   search first. The comparison covers all affected objects in that app.
+3. Check the earlier and later dates, then select **Compare findings**. The
+   default pair is the two most recent full scans with distinct completion
+   times. Quick scans and usage checks do not count.
+4. Use **Finding status** when available. Select a target in either column
+   to inspect that exact reference in Explorer. **Back** returns to the
+   pair, filter and page. **Close comparison** restores the usual view.
+
+Each scan counts a flagged source object once, even if it references several
+missing targets. **New finding** and **No longer flagged** describe what the
+scans reported, not a confirmed outage or repair. **Different missing targets**
+includes changes to the relationship or target namespace. **Recorded in both**
+means the same missing references were recorded twice. A location change alone
+does not make a new finding. Each side previews up to five references.
+
+**Cannot verify** means there is not enough evidence to classify the change.
+If coverage is limited, check repeated observations but do not infer a change
+from a missing result. If visibility, app scope or collector versions do not
+match, read each column independently. Check the source definition and the
+target in its intended app before deciding what to do.
+
+If a scan expires or cannot be read, use **Refresh scan list** and explicitly
+choose another pair. The saved investigation does not store the pair or results.
+
 ## Choose an activity view
 
 | Start with | Open | What the results mean |

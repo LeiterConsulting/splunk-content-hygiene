@@ -27,10 +27,29 @@ the minimum is not a recommendation to downgrade or remain on an old patch.
 
 | Runtime | Purpose | Current evidence |
 | --- | --- | --- |
-| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.35.0. |
-| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.35.0 build 158: Saved Investigations and Governance filter recovery. Both themes. |
-| 10.4.4 | Representative modern navigation and theme host | 1.35.0 build 158: Saved Investigations and Governance filter recovery. Both themes. |
-| 10.6 | Newer runtime | Not qualified for 1.35.0. |
+| 10.2.5 | Exact supported minimum; classic navigation | Historical qualification, including [1.16.0 build 113](#1160-investigation-brief-qualification) on an isolated Linux VM. Not retested for 1.36.0. |
+| 10.2.8 | Representative 10.2 maintenance release; classic navigation | 1.36.0 build 159: independent findings for non-comparable scans. Both themes. |
+| 10.4.4 | Representative modern navigation and theme host | 1.36.0 build 159: repeated observations with limited coverage. Both themes. |
+| 10.6 | Newer runtime | Not qualified for 1.36.0. |
+
+### 1.36.0 Broken reference changes (build 159)
+
+The same archive ran on Enterprise 10.2.8 and 10.4.4 in Light and Dark.
+Checks covered the Broken references template, same-scan selection
+prevention, per-scan counts, pagination, exact saved-reference links and one
+Back to the selected page. The populated comparison was checked at 390,
+720 and 1440 pixels. One pair supported matching observations and the
+status filter. The other pair did not confirm matching scope and versions,
+so its individual observations could not establish change.
+
+Neither live pair established a new or cleared finding. Complete-scan
+transitions, different targets, incomplete receipts, expired scans and
+denied reads were checked with local fixtures. No new scan was needed.
+Both browsers also simulated a failed findings read in each theme. The old
+rows disappeared, an error replaced the report and a retry recovered the
+selected scope. This was not a change to server permissions.
+The upgrade required no restart. Content hashes for the 12 checked app
+collections matched before and after, including scan rows and review history.
 
 ### 1.35.0 Saved Investigations (build 158)
 
